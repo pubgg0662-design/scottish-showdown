@@ -1,0 +1,698 @@
+let THREE;
+try {
+  THREE = await import('https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js');
+} catch (firstError) {
+  try { THREE = await import('https://unpkg.com/three@0.161.0/build/three.module.js'); }
+  catch (secondError) {
+    document.body.innerHTML = '<main style="min-height:100vh;display:grid;place-items:center;background:#07101b;color:#f5f7fb;font:16px system-ui;padding:24px;text-align:center"><section><h1>Scottish Showdown could not load</h1><p>Three.js could not be downloaded. Connect to the internet and reload the page.</p></section></main>';
+    throw secondError;
+  }
+}
+
+// The School Playground is an original Three.js environment informed by the school
+// Game Court gallery; no school photograph is used as the fighting backdrop.
+const roster = [
+  {id:1,name:'Chandra Mohan',role:'Math Teacher',superName:'ALGEBRA ASSAULT',photo:'chandra-mohan.webp',skin:'#a86f53',hair:'#24201e',shirt:'#aeb9cb',pants:'#202e45',build:.94,hairStyle:'short',moustache:true,glasses:true,accessory:'lanyard'},
+  {id:2,name:'Sahil',role:'Science Teacher',superName:'MOLECULAR MAYHEM',photo:'sahil.webp',skin:'#9a684e',hair:'#17191a',shirt:'#e9e8e2',pants:'#3e4e3a',build:1.24,hairStyle:'short',beard:true,sleeveless:true},
+  {id:3,name:'Namodip',role:'SST Teacher',superName:'HISTORY SHOCKWAVE',photo:'namodip.webp',skin:'#ad7658',hair:'#211a19',shirt:'#a94338',pants:'#e5ded0',build:1.02,hairStyle:'short',moustache:true},
+  {id:4,name:'Sanjay Biswas',role:'SST Teacher',superName:'CIVICS CLASH',photo:'sanjay-biswas.webp',skin:'#a56f50',hair:'#272320',shirt:'#f1eee8',pants:'#253143',build:1.02,hairStyle:'short',moustache:true,glasses:true},
+  {id:5,name:'Suprita',role:'Exam Manager · Science',superName:'EXAM SHOCK',photo:'suprita.webp',skin:'#c58d6d',hair:'#151314',shirt:'#a93438',pants:'#d5bc8e',build:.92,hairStyle:'long',female:true,accessory:'dupatta'},
+  {id:6,name:'Shree Niwas',role:'Principal',superName:'PRINCIPAL’S DECREE',photo:'shree-niwas.webp',skin:'#a7775c',hair:'#5b5148',shirt:'#777d83',pants:'#30343b',build:1.10,hairStyle:'short',moustache:true,beard:true,glasses:true,coat:true},
+  {id:7,name:'Kausik',role:'Art Teacher',superName:'MASTERPIECE SMASH',photo:'kausik.webp',skin:'#9c6d55',hair:'#1e1a19',shirt:'#18212c',pants:'#252b34',build:1.06,hairStyle:'short',moustache:true,glasses:true,coat:true},
+  {id:8,name:'Jaydeep',role:'Vice Principal',superName:'VICE-PRINCIPAL VERDICT',photo:'jaydeep.webp',skin:'#a9785b',hair:'#292320',shirt:'#e7e8e6',pants:'#283a4a',build:.97,hairStyle:'short',moustache:true,accessory:'lanyard'},
+  {id:9,name:'Sanjay',role:'Sanskrit Teacher',superName:'SANSKRIT SHASTRA',photo:'sanjay-sanskrit.webp',skin:'#a97858',hair:'#26201b',shirt:'#a6b4bd',pants:'#26364a',build:1.0,hairStyle:'short',moustache:true,accessory:'lanyard'},
+  {id:10,name:'Avinash',role:'Founder',superName:'FOUNDER’S FORCE',photo:'avinash.webp',skin:'#a87557',hair:'#26201f',shirt:'#547fa0',pants:'#233246',build:1.02,hairStyle:'short',moustache:true,glasses:true},
+  {id:11,name:'Geet Avinash',role:'Director',superName:'DIRECTOR’S DECISION',photo:'geet-avinash.webp',skin:'#986c51',hair:'#211d1b',shirt:'#c5d3da',pants:'#252b34',build:1.13,hairStyle:'short',beard:true,glasses:true,coat:true},
+  {id:12,name:'Pradip',role:'Math Teacher',superName:'NUMBER CRUNCH',photo:'pradip.webp',skin:'#9c6a4e',hair:'#201b1a',shirt:'#e5e8e7',pants:'#252c37',build:.94,hairStyle:'short',moustache:true},
+  {id:13,name:'I.W.',role:'English Teacher',superName:'WORD STORM',photo:'iw.webp',skin:'#a9785e',hair:'#272321',shirt:'#d18e9d',pants:'#252e37',build:1.02,hairStyle:'short',beard:true,glasses:true,accessory:'lanyard'},
+  {id:14,name:'S.K.T.',role:'Sanskrit Teacher',superName:'SHLOKA STRIKE',photo:'skt.webp',skin:'#a27359',hair:'#28211e',shirt:'#71899a',pants:'#303745',build:.98,hairStyle:'short',moustache:true,accessory:'lanyard'},
+  {id:15,name:'Salace',role:'Math Teacher',superName:'GEOMETRY BARRAGE',photo:'salace.webp',skin:'#a06e52',hair:'#24201e',shirt:'#c6c8c7',pants:'#252a31',build:1.08,hairStyle:'short',moustache:true,coat:true},
+  {id:16,name:'Pawan',role:'Teacher',superName:'PAWAN POWER',photo:'pawan.webp',skin:'#a8755a',hair:'#171719',shirt:'#b7c4cd',pants:'#292b30',build:1.01,hairStyle:'side',moustache:true,moustacheStyle:'thin',glasses:true,glassesStyle:'rect',accessory:'lanyard',lanyardColor:'#a52e3a',tie:true,tieColor:'#1c2d4b',pinstripe:true,faceWidth:.92,faceHeight:1.06},
+  {id:17,name:'Coach 3',role:'Physical Education',superName:'SPRINT SMASH',photo:'coach-3.webp',skin:'#a9785c',hair:'#25201d',shirt:'#a4aeb5',pants:'#293b45',build:1.12,hairStyle:'short',moustache:true,accessory:'lanyard'},
+  {id:18,name:'Kunal',role:'English Teacher',superName:'VOCABULARY VOLLEY',photo:'kunal.webp',skin:'#946448',hair:'#16191c',shirt:'#404b53',pants:'#242c36',build:1.0,hairStyle:'short',beard:true},
+  {id:19,name:'Naresh',role:'Hindi · Sanskrit',superName:'DOHA DRUMROLL',photo:'naresh.webp',skin:'#a87659',hair:'#29211d',shirt:'#a8b8c5',pants:'#283443',build:1.04,hairStyle:'short',moustache:true,glasses:true},
+  {id:20,name:'Huk',role:'Urdu Teacher',superName:'ALFAAZ ASSAULT',photo:'huk.webp',skin:'#a57557',hair:'#292421',shirt:'#9eabb2',pants:'#1f2935',build:1.0,hairStyle:'short',moustache:true,coat:true},
+  {id:21,name:'Bihu',role:'Robotics',superName:'ROBOTICS RUSH',photo:'bihu.webp',skin:'#a7775c',hair:'#151719',shirt:'#344c65',pants:'#202832',build:.97,hairStyle:'short',accessory:'lanyard'}
+];
+
+const stages = [
+  {id:'playground',name:'PLAYGROUND',subtitle:'SCOTTISH PUBLIC SCHOOL',detail:'Open-air school court',thumb:'stage-thumb--playground'}
+];
+const difficulties = {
+  easy:{label:'EASY',think:.95,range:1.35,attackChance:.36,blockChance:.08,damageScale:.78},
+  normal:{label:'NORMAL',think:.62,range:1.5,attackChance:.58,blockChance:.18,damageScale:1},
+  hard:{label:'HARD',think:.36,range:1.65,attackChance:.77,blockChance:.32,damageScale:1.12}
+};
+
+const $ = (id) => document.getElementById(id);
+const el = {
+  backdrop:$('arena-backdrop'), canvas:$('game-canvas'), start:$('start-screen'), select:$('select-screen'), hud:$('fight-hud'),
+  playerGrid:$('player-grid'), cpuGrid:$('cpu-grid'), playerPreview:$('player-preview'), cpuPreview:$('cpu-preview'),
+  fightButton:$('fight-button'), touch:$('touch-controls'), banner:$('combat-banner'), toast:$('toast'),
+  pause:$('pause-overlay'), result:$('result-overlay'), help:$('help-overlay')
+};
+
+let selectedPlayer = roster[0];
+let selectedCpu = roster[1];
+let selectedStage = stages[0];
+let difficultyKey = 'easy';
+let gameState = 'start';
+let paused = false;
+let roundPlayer = 0, roundCpu = 0, roundNumber = 1;
+let playerFighter = null, cpuFighter = null;
+let keys = new Set();
+let lastTime = 0, aiTimer = 0, roundTimer = 0, matchOver = false;
+let bannerTimer = null, toastTimer = null;
+let audioCtx = null;
+const effects = [];
+
+// Three.js scene: perspective 2.5D camera with a deep, fully modelled school playground.
+const renderer = new THREE.WebGLRenderer({canvas:el.canvas,alpha:false,antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+renderer.setSize(window.innerWidth, window.innerHeight, false);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xa9c9d7);
+scene.fog = new THREE.Fog(0xa9c9d7, 28, 58);
+const camera = new THREE.PerspectiveCamera(27, window.innerWidth/window.innerHeight, .1, 120);
+camera.position.set(0,7.2,18.0);
+camera.lookAt(0,1.45,-2.0);
+scene.add(new THREE.HemisphereLight(0xe4f4ff,0x455c4b,1.15));
+const keyLight = new THREE.DirectionalLight(0xffe4bd,2.35);
+keyLight.position.set(-7,13,8);
+keyLight.castShadow=true;
+keyLight.shadow.mapSize.set(1024,1024);
+keyLight.shadow.camera.left=-13;keyLight.shadow.camera.right=13;
+keyLight.shadow.camera.top=12;keyLight.shadow.camera.bottom=-9;
+keyLight.shadow.camera.near=.5;keyLight.shadow.camera.far=38;
+keyLight.shadow.bias=-.00018;keyLight.shadow.normalBias=.025;
+scene.add(keyLight);
+const fillLight = new THREE.DirectionalLight(0xa9d8ed,.72);fillLight.position.set(8,6,-5);scene.add(fillLight);
+const rimLight = new THREE.PointLight(0xffd18a,.42,25);rimLight.position.set(0,6,-5);scene.add(rimLight);
+
+const stageGroup = new THREE.Group();
+scene.add(stageGroup);
+const stageMaterialCache = new Map();
+const stageBoxGeometry = new THREE.BoxGeometry(1,1,1);
+const stageSphereGeometry = new THREE.SphereGeometry(1,16,12);
+const stageDummy = new THREE.Object3D();
+function stageMaterial(color,roughness=.82,metalness=.02,transparent=false,opacity=1){
+  const key=[color,roughness,metalness,transparent,opacity].join(':');
+  if(!stageMaterialCache.has(key))stageMaterialCache.set(key,new THREE.MeshStandardMaterial({color,roughness,metalness,transparent,opacity}));
+  return stageMaterialCache.get(key);
+}
+function stageBox(parent,w,h,d,color,x,y,z,opts={}){
+  const m=new THREE.Mesh(stageBoxGeometry,stageMaterial(color,opts.roughness??.82,opts.metalness??.02,opts.transparent??false,opts.opacity??1));
+  m.position.set(x,y,z);m.scale.set(w,h,d);m.castShadow=opts.castShadow!==false;m.receiveShadow=opts.receiveShadow!==false;parent.add(m);return m;
+}
+function stageSphere(parent,r,color,x,y,z,sx=1,sy=1,sz=1){
+  const m=new THREE.Mesh(stageSphereGeometry,stageMaterial(color,.9));m.position.set(x,y,z);m.scale.set(r*sx,r*sy,r*sz);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+}
+const stageCylinderGeometryCache=new Map();
+function stageCylinder(parent,rTop,rBottom,h,color,x,y,z,segments=14){
+  const key=[rTop,rBottom,h,segments].join(':');
+  if(!stageCylinderGeometryCache.has(key))stageCylinderGeometryCache.set(key,new THREE.CylinderGeometry(rTop,rBottom,h,segments));
+  const m=new THREE.Mesh(stageCylinderGeometryCache.get(key),stageMaterial(color,.76,.08));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+}
+function stageInstancedBoxes(parent,color,items,opts={}){
+  if(!items.length)return null;
+  const mesh=new THREE.InstancedMesh(stageBoxGeometry,stageMaterial(color,opts.roughness??.8,opts.metalness??.04),items.length);
+  items.forEach((v,i)=>{stageDummy.position.set(v[0],v[1],v[2]);stageDummy.rotation.set(v[6]||0,v[7]||0,v[8]||0);stageDummy.scale.set(v[3],v[4],v[5]);stageDummy.updateMatrix();mesh.setMatrixAt(i,stageDummy.matrix)});
+  mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
+}
+function stageLabel(text,x,y,z,width=3.6,color='#f4d59b',height=.46){
+  const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=180;const c=canvas.getContext('2d');
+  c.clearRect(0,0,1024,180);c.textAlign='center';c.textBaseline='middle';c.font='900 78px Arial';c.fillStyle=color;c.shadowColor='#17232c';c.shadowBlur=8;c.fillText(text,512,90);
+  const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width,height),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}));mesh.position.set(x,y,z);stageGroup.add(mesh);return mesh;
+}
+function addWindow(x,y,z,w=1.12,h=.92,frameInstances=[]){
+  stageBox(stageGroup,w+.16,h+.16,.12,0x675b4c,x,y,z+.025);
+  stageBox(stageGroup,w,h,.035,0x6d9fb1,x,y,z+.105,{roughness:.28,metalness:.08});
+  const t=.055,front=z+.15;
+  frameInstances.push([x,y+h/2+t/2,front,w+.17,t,.08],[x,y-h/2-t/2,front,w+.17,t,.08],
+    [x-w/2-t/2,y,front,t,h,t*.9],[x+w/2+t/2,y,front,t,h,t*.9],
+    [x,y,front,t*.72,h,.075],[x,y,front+.006,w,.025,.075]);
+}
+function addTree(x,z,scale=1){
+  stageCylinder(stageGroup,.15*scale,.22*scale,1.65*scale,0x76553c,x,.82*scale,z,12);
+  stageSphere(stageGroup,.78*scale,0x397a50,x,1.82*scale,z,1.05,1.1,.95);
+  stageSphere(stageGroup,.52*scale,0x4b8a58,x-.34*scale,2.13*scale,z+.10*scale,1.0,1.05,.95);
+  stageSphere(stageGroup,.5*scale,0x2e6d48,x+.38*scale,2.12*scale,z-.13*scale,1.0,1.05,.95);
+  stageSphere(stageGroup,.38*scale,0x609566,x+.02*scale,2.48*scale,z-.02*scale,1.08,.9,1.0);
+}
+function addBasketballHoop(x,z){
+  stageCylinder(stageGroup,.09,.13,3.0,0x4e5b60,x,1.48,z,14);
+  stageBox(stageGroup,1.02,.70,.12,0xe7e8df,x,2.63,z-.08);
+  stageBox(stageGroup,.77,.49,.04,0x8db6c6,x,2.63,z+.0,{roughness:.38});
+  stageBox(stageGroup,.055,.49,.05,0xdfe8e8,x,2.63,z+.04);
+  stageBox(stageGroup,.77,.055,.05,0xdfe8e8,x,2.63,z+.04);
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(.31,.028,8,28),stageMaterial(0xd86a43,.42,.28));
+  rim.rotation.x=Math.PI/2;rim.position.set(x,2.29,z+.34);rim.castShadow=true;stageGroup.add(rim);
+  stageCylinder(stageGroup,.018,.018,.34,0xdfe5df,x,2.12,z+.34,8);
+}
+function addBench(x,z){
+  stageBox(stageGroup,1.75,.12,.48,0x805b3f,x,.52,z);
+  stageBox(stageGroup,1.75,.10,.10,0x986f4a,x,.78,z-.17);
+  stageInstancedBoxes(stageGroup,0x505c62,[[-.68,.25,z-.15,.09,.5,.09],[.68,.25,z-.15,.09,.5,.09],[-.68,.25,z+.15,.09,.5,.09],[.68,.25,z+.15,.09,.5,.09]].map(v=>[v[0]+x,v[1],v[2],v[3],v[4],v[5]]));
+}
+function addSchoolCourt(){
+  // Full site slab and open concrete apron create a real foreground and depth plane.
+  stageBox(stageGroup,26,.34,30,0x87958d,0,-.17,-3.25);
+  stageBox(stageGroup,25.2,.035,29.2,0xa9b2a8,0,.012,-3.25,{roughness:.96});
+  // Main school sports court, inset into the wider playground.
+  stageBox(stageGroup,14.6,.055,9.65,0x315f5b,0,.045,.20,{roughness:.88});
+  stageBox(stageGroup,14.25,.012,9.30,0x426e68,0,.078,.20,{roughness:.88});
+  stageBox(stageGroup,6.98,.013,9.26,0x3d6661,-3.57,.086,.20);
+  stageBox(stageGroup,6.98,.013,9.26,0x466f69,3.57,.086,.20);
+  const line=(w,d,x,z,color=0xf2e6cf)=>stageBox(stageGroup,w,.016,d,color,x,.099,z,{roughness:.7,castShadow:false});
+  line(13.92,.045,0,-4.36);line(13.92,.045,0,4.76);line(.045,9.1,-6.96,.20);line(.045,9.1,6.96,.20);line(.035,9.1,0,.20);
+  const markingMat=stageMaterial(0xf0e8d7,.72);
+  const centre=new THREE.Mesh(new THREE.TorusGeometry(.88,.018,8,56),markingMat);centre.rotation.x=Math.PI/2;centre.position.set(0,.108,.20);stageGroup.add(centre);
+  for(const x of [-5.2,5.2]){const arc=new THREE.Mesh(new THREE.TorusGeometry(1.55,.017,8,48,Math.PI),markingMat);arc.rotation.x=Math.PI/2;arc.position.set(x,.108,.20);stageGroup.add(arc)}
+  // Foreground walkway tiles and drains provide scale around the playing surface.
+  const tileRows=[];
+  for(let r=0;r<3;r++)for(let c=-7;c<=7;c++)tileRows.push([c*1.55,-.004,5.55+r*.70,1.48,.018,.62]);
+  stageInstancedBoxes(stageGroup,0x9ca99e,tileRows,{roughness:.96});
+  stageBox(stageGroup,13.9,.055,.18,0x596b68,0,-.01,5.05);
+  // School building: separate wings, central entrance block, roof fascia and recessed veranda.
+  stageBox(stageGroup,17.3,4.05,.92,0xdacbb1,0,2.08,-10.05);
+  stageBox(stageGroup,5.7,4.85,1.05,0xe9ddc8,0,2.44,-9.72);
+  stageBox(stageGroup,17.65,.24,1.12,0x9b5145,0,4.24,-9.98);
+  stageBox(stageGroup,6.05,.18,1.2,0x754b42,0,4.92,-9.66);
+  stageBox(stageGroup,17.15,.18,1.1,0xf1e6d4,0,.30,-9.95);
+  // Wing windows: glass, recess, masonry frames and mullions are separate 3D geometry.
+  const frames=[];
+  for(const side of [-1,1])for(const xAbs of [3.85,6.55]){
+    const x=side*xAbs;
+    addWindow(x,2.78,-9.54,1.24,1.0,frames);
+    addWindow(x,1.18,-9.54,1.24,.78,frames);
+  }
+  stageInstancedBoxes(stageGroup,0xf0e5d2,frames,{roughness:.72});
+  // Central entry portal, double doors, glazing and porch canopy.
+  stageBox(stageGroup,2.35,2.55,.12,0x665346,0,1.62,-9.08);
+  stageBox(stageGroup,1.02,2.22,.075,0x4a5a58,-.54,1.50,-8.99);
+  stageBox(stageGroup,1.02,2.22,.075,0x3e504f,.54,1.50,-8.99);
+  stageBox(stageGroup,.055,2.18,.09,0xc3aa83,0,1.50,-8.92);
+  stageBox(stageGroup,.06,.06,.12,0xe6c57e,-.82,1.48,-8.90);
+  stageBox(stageGroup,.06,.06,.12,0xe6c57e,.82,1.48,-8.90);
+  stageBox(stageGroup,3.55,.18,1.55,0xb65f4c,0,3.14,-8.40);
+  stageBox(stageGroup,3.28,.10,1.35,0xf0dfc5,0,3.27,-8.40);
+  for(const x of [-1.48,1.48]){
+    stageCylinder(stageGroup,.13,.17,2.85,0xeadbc2,x,1.68,-8.08,16);
+    stageCylinder(stageGroup,.22,.22,.14,0x9c8570,x,.29,-8.08,16);
+    stageCylinder(stageGroup,.20,.20,.14,0x9c8570,x,3.12,-8.08,16);
+  }
+  // Entry steps and ramp sit behind the fighting plane, not in the combat lane.
+  stageBox(stageGroup,4.1,.18,1.0,0xb7a68d,0,.10,-7.68);
+  stageBox(stageGroup,3.5,.16,.68,0xc8b79e,0,.26,-7.30);
+  stageBox(stageGroup,2.9,.13,.40,0xd7c7ad,0,.405,-7.05);
+  stageBox(stageGroup,5.85,.52,.14,0x9b5145,0,3.72,-8.96);
+  stageLabel('SCOTTISH PUBLIC SCHOOL',0,3.73,-8.865,4.65,'#fff2d8',.44);
+  // Wall pilasters and ventilator windows make the façade read as a school building.
+  const pilasters=[];
+  for(const x of [-8.1,-5.0,-2.65,2.65,5.0,8.1])pilasters.push([x,2.05,-9.47,.13,3.85,.18]);
+  stageInstancedBoxes(stageGroup,0xf0e3cc,pilasters);
+  // Perimeter wall and metal fencing, with a central gate opening aligned to the entrance.
+  stageBox(stageGroup,7.65,.64,.24,0xbaa98f,-5.65,.34,-6.30);
+  stageBox(stageGroup,7.65,.64,.24,0xbaa98f,5.65,.34,-6.30);
+  const fencePosts=[],fenceRails=[];
+  for(let x=-9.15;x<=9.151;x+=.52){if(Math.abs(x)<1.72)continue;fencePosts.push([x,.98,-6.28,.055,1.05,.055]);}
+  fenceRails.push([-5.5,.70,-6.28,7.4,.07,.075],[5.5,.70,-6.28,7.4,.07,.075],[-5.5,1.39,-6.28,7.4,.07,.075],[5.5,1.39,-6.28,7.4,.07,.075]);
+  stageInstancedBoxes(stageGroup,0x5c6b70,fencePosts,{metalness:.24});
+  stageInstancedBoxes(stageGroup,0x75858a,fenceRails,{metalness:.2});
+  for(const x of [-1.72,1.72]){
+    stageBox(stageGroup,.17,1.52,.24,0x8f6551,x,.83,-6.28);
+    stageBox(stageGroup,.30,.14,.34,0xc7ac86,x,1.64,-6.28);
+  }
+  // Side gate piers and subtle school colour bands.
+  for(const x of [-9.5,9.5]){
+    stageBox(stageGroup,.42,1.55,.42,0xdacbb1,x,.78,-6.25);
+    stageBox(stageGroup,.52,.16,.52,0x9b5145,x,1.62,-6.25);
+  }
+  // Basketball hoops at the court ends, beyond the clear fighter lane.
+  addBasketballHoop(-6.35,-3.55);addBasketballHoop(6.35,-3.55);
+  // Trees, planters and low landscaping frame the school without obscuring fighters.
+  for(const [x,z,scale] of [[-9.5,-7.4,1.12],[9.5,-7.6,1.10],[-9.8,-1.2,.95],[9.8,-1.0,.98],[-8.6,4.2,.82],[8.6,4.0,.84]])addTree(x,z,scale);
+  for(const x of [-8.1,-6.9,6.9,8.1]){
+    stageBox(stageGroup,1.15,.32,.72,0x9b8d77,x,.16,-4.55);
+    stageSphere(stageGroup,.38,0x4d8258,x,.48,-4.55,1.45,.72,1.0);
+    stageSphere(stageGroup,.27,0x67936a,x-.23,.55,-4.45,1.0,.9,1.0);
+  }
+  addBench(-7.55,-3.45);addBench(7.55,-3.45);
+  // A small notice board and water station add familiar school-ground details.
+  stageBox(stageGroup,1.32,1.10,.12,0x79583d,-8.25,1.55,-5.35);
+  stageBox(stageGroup,1.16,.78,.035,0x315345,-8.25,1.55,-5.27);
+  stageLabel('SPORTS',-8.25,1.56,-5.235,.82,'#f1e5ca',.20);
+  stageBox(stageGroup,.52,.82,.48,0x81969a,8.22,.41,-5.15);
+  stageBox(stageGroup,.58,.10,.53,0x566e75,8.22,.86,-5.15);
+  // Distant treeline breaks the horizon and reinforces environmental depth.
+  const distant=[];
+  for(let x=-12;x<=12;x+=1.6)distant.push([x,2.9,-13.1,1.1,2.6,1.0]);
+  stageInstancedBoxes(stageGroup,0x54795f,distant,{roughness:1});
+}
+function clearStageEnvironment(){
+  while(stageGroup.children.length){const child=stageGroup.children[0];stageGroup.remove(child);}
+}
+let stageEnvironmentBuilt=false;
+function buildStageEnvironment(){
+  if(stageEnvironmentBuilt)return;
+  clearStageEnvironment();addSchoolCourt();stageEnvironmentBuilt=true;
+}
+
+function limb(parent,mat,kind,skinColor='#b98261'){
+  const pivot=new THREE.Group();parent.add(pivot);
+  const isArm=kind==='arm';
+  const length=isArm?.62:.72;
+  const rad=isArm?.112:.145;
+  const part=new THREE.Mesh(new THREE.CapsuleGeometry(rad,length*.68,6,12),mat);
+  part.position.y=-length*.36;part.castShadow=true;part.receiveShadow=true;pivot.add(part);
+  if(isArm){
+    const cuff=new THREE.Mesh(new THREE.CylinderGeometry(rad*.94,rad*1.02,.085,14),mat);
+    cuff.position.y=-length*.60;pivot.add(cuff);
+    const hand=ball(pivot,.105,material(skinColor),0,-length*.76,.035,.88,.95,.9);
+    pivot.userData.hand=hand;
+  }
+  return pivot;
+}
+function addHair(head,p){
+  const hairMat=material(p.hair||'#272321',.94);
+  if(p.hairStyle==='bald')return;
+  // A solid 3D hair cap with a real silhouette; no part of the portrait is pasted onto it.
+  const cap=new THREE.Mesh(new THREE.SphereGeometry(.285,28,18,0,Math.PI*2,0,Math.PI*.57),hairMat);
+  cap.position.set(0,.105,-.012);cap.scale.set(1.02,.86,.96);cap.castShadow=true;head.add(cap);
+  if(p.hairStyle==='long'){
+    const back=ball(head,.245,hairMat,0,-.12,-.115,.96,1.38,.78);
+    const left=ball(head,.105,hairMat,-.205,-.18,-.055,.88,1.65,.82);
+    const right=ball(head,.105,hairMat,.205,-.18,-.055,.88,1.65,.82);
+    back.castShadow=left.castShadow=right.castShadow=true;
+  }else{
+    // Small swept locks shape the front hairline and make the head read in profile.
+    for(let i=-2;i<=2;i++){
+      const lock=ball(head,.082,hairMat,i*.085,.205,.158,.78,.58,.72);
+      lock.rotation.z=-i*.09;lock.castShadow=true;
+    }
+    if(p.hairStyle==='side'){
+      const side=ball(head,.105,hairMat,.19,.12,.055,.72,.92,.88);side.rotation.z=-.35;
+    }
+  }
+}
+function addFaceCurve(parent,points,radius,mat){
+  const curve=new THREE.CatmullRomCurve3(points.map(v=>new THREE.Vector3(v[0],v[1],v[2])));
+  const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,20,radius,7,false),mat);
+  mesh.castShadow=true;parent.add(mesh);return mesh;
+}
+function addFacialHair(head,p,hairMat,skin){
+  if(p.beard){
+    const beardShape=new THREE.Shape();
+    beardShape.moveTo(-.218,.025);beardShape.quadraticCurveTo(-.205,-.10,-.135,-.205);
+    beardShape.quadraticCurveTo(0,-.295,.135,-.205);beardShape.quadraticCurveTo(.205,-.10,.218,.025);
+    beardShape.quadraticCurveTo(.12,-.035,0,-.055);beardShape.quadraticCurveTo(-.12,-.035,-.218,.025);
+    const beard=new THREE.Mesh(new THREE.ShapeGeometry(beardShape,24),hairMat);
+    beard.position.set(0,-.035,.205);beard.castShadow=true;head.add(beard);
+    for(const x of [-1,1])ball(head,.075,hairMat,x*.205,-.055,.085,.7,1.35,.7);
+  }
+  if(p.moustache){
+    if(p.moustacheStyle==='thin'){
+      addFaceCurve(head,[[-.112,-.104,.245],[-.064,-.119,.272],[0,-.112,.281],[.064,-.119,.272],[.112,-.104,.245]],.009,hairMat);
+    }else{
+      for(const sign of [-1,1]){
+        const half=ball(head,.078,hairMat,sign*.062,-.112,.245,1.08,.43,.44);
+        half.rotation.z=sign*.13;
+      }
+    }
+  }
+}
+function addSculptedFace(head,p,skin,hairMat){
+  const featureDark=material('#332724',.94),white=material('#f2e9dd',.48),iris=material(p.eyeColor||'#4b3428',.48),pupil=material('#171717',.35),lip=material('#7d4b43',.78);
+  // Head is an actual ellipsoid mesh. Every feature is separate, volumetric geometry.
+  const skull=new THREE.Mesh(new THREE.SphereGeometry(.285,40,32),skin);
+  skull.scale.set(p.faceWidth||.88,p.faceHeight||1.08,p.faceDepth||.84);skull.castShadow=true;skull.receiveShadow=true;head.add(skull);
+  // Cheeks, jaw and ears add a more human silhouette than a sphere with a flat image.
+  for(const sign of [-1,1]){
+    ball(head,.105,skin,sign*.158,-.065,.125,.85,.76,.62);
+    ball(head,.072,skin,sign*.245,-.015,-.005,.72,1.15,.75);
+  }
+  // Eye sockets, sclera, irises and pupils are modelled as layered spheres.
+  const spacing=p.eyeSpacing||.094;
+  for(const sign of [-1,1]){
+    const eye=ball(head,.055,white,sign*spacing,.035,.219,1.0,.67,.48);
+    ball(head,.027,iris,sign*spacing,.032,.253,.92,.92,.55);
+    ball(head,.013,pupil,sign*spacing,.031,.268,1,1,.55);
+    const brow=addFaceCurve(head,[[sign*spacing-.058,.102,.226],[sign*spacing,.12,.238],[sign*spacing+.056,.105,.226]],.012,featureDark);
+  }
+  // Nose bridge, tip and nostrils project from the face in 3D.
+  ball(head,.044,skin,0,-.015,.237,.82,1.6,1.0);
+  ball(head,.055,skin,0,-.078,.267,1.0,.77,.92);
+  for(const sign of [-1,1])ball(head,.012,featureDark,sign*.031,-.095,.297,.9,.65,.35);
+  // A subtle mouth line and lower lip remain visible unless covered by a beard.
+  addFaceCurve(head,[[-.067,-.158,.225],[-.033,-.166,.235],[0,-.169,.237],[.033,-.166,.235],[.067,-.158,.225]],.008,featureDark);
+  addFaceCurve(head,[[-.045,-.185,.222],[0,-.19,.228],[.045,-.185,.222]],.009,lip);
+  addFacialHair(head,p,hairMat,skin);
+}
+function addShirtDetails(body,p,shirtMat,accentMat){
+  // Subtle collar, button placket, seams and folds make the torso read as clothing rather than a capsule.
+  const collarMat=material('#e7e7e1',.86);
+  const collarL=box(body,.16,.14,.065,collarMat,-.105,1.91,.31);collarL.rotation.z=.20;
+  const collarR=box(body,.16,.14,.065,collarMat,.105,1.91,.31);collarR.rotation.z=-.20;
+  box(body,.035,.48,.018,accentMat,0,1.62,.373);
+  for(let i=0;i<4;i++)ball(body,.018,material('#d9d4c4'),0,1.80-i*.12,.393,.8,.8,.8);
+  const seam=material('#ffffff',.9);
+  for(const side of [-1,1]){
+    const fold=box(body,.018,.42,.012,seam,side*.25,1.54,.354);fold.rotation.z=side*.05;
+  }
+}
+const CAMERA_FACING_BIAS=.16; // Near-profile opponent facing; only a slight camera-side component remains.
+function updateFighterFacing(fighter,opponent,dt=0,snap=false){
+  if(!fighter||!opponent)return;
+  const dx=opponent.position.x-fighter.position.x;
+  if(Math.abs(dx)<.025)return;
+  // Character local forward is +Z. The opponent side is the primary target; a small +Z bias
+  // creates the same readable three-quarter combat profile on both sides.
+  const targetYaw=Math.atan2(Math.sign(dx),CAMERA_FACING_BIAS);
+  if(snap){fighter.rotation.y=targetYaw;return;}
+  const delta=Math.atan2(Math.sin(targetYaw-fighter.rotation.y),Math.cos(targetYaw-fighter.rotation.y));
+  fighter.rotation.y+=delta*Math.min(1,dt*14);
+}
+
+function buildFighter(p,side){
+  const root=new THREE.Group();scene.add(root);root.position.set(side==='left'?-2.45:2.45,0,side==='left'?.12:-.12);
+  const body=new THREE.Group();root.add(body);
+  const skin=material(p.skin||'#a9785b',.9),shirt=material(p.shirt||'#55728b',.82),pants=material(p.pants||'#263545',.9),hair=material(p.hair||'#241f1d',.92);
+  const dark=material('#202832'),accent=material('#d5b779',.48,.16);
+  // Legs use tapered, rounded geometry and separate shoes instead of block-like toy limbs.
+  const legL=limb(body,pants,'leg'),legR=limb(body,pants,'leg');
+  legL.position.set(-.185,.89,0);legR.position.set(.185,.89,0);
+  const shoesMat=material(p.shoeColor||'#242a30',.68);
+  for(const leg of [legL,legR]){
+    const cuff= new THREE.Mesh(new THREE.CylinderGeometry(.137,.145,.105,16),pants);cuff.position.set(0,-.665,0);leg.add(cuff);
+    const shoe=ball(leg,.155,shoesMat,0,-.73,.115,1.0,.48,1.48);shoe.castShadow=true;
+    const sole=ball(leg,.145,material('#171b20'),0,-.79,.125,1.0,.19,1.48);
+  }
+  // Natural waist and a tailored torso built from a lathed silhouette.
+  const hips=new THREE.Mesh(new THREE.CapsuleGeometry(.235,.18,6,16),pants);hips.position.set(0,1.05,0);hips.castShadow=true;body.add(hips);
+  const torsoProfile=[new THREE.Vector2(.19,0),new THREE.Vector2(.27,.08),new THREE.Vector2(.31,.24),new THREE.Vector2(.365,.48),new THREE.Vector2(.355,.66),new THREE.Vector2(.285,.83),new THREE.Vector2(.16,.90)];
+  const torsoGeo=new THREE.LatheGeometry(torsoProfile,32);torsoGeo.computeVertexNormals();
+  const torso=new THREE.Mesh(torsoGeo,shirt);torso.position.set(0,1.10,0);torso.scale.set((p.build||1)*(p.female?.95:1),1,.78);torso.castShadow=true;torso.receiveShadow=true;body.add(torso);
+  // Soft shoulder forms blend into upper arms and retain the selected body silhouette.
+  const shoulderL=ball(body,.185,shirt,-.355,1.82,0,1.0,.94,.92),shoulderR=ball(body,.185,shirt,.355,1.82,0,1.0,.94,.92);
+  if(p.coat){
+    const coatMat=material(p.coatColor||'#333c45',.82);
+    const jacket=box(body,.69*(p.build||1),.72,.11,coatMat,0,1.57,.17);
+    const lapelL=box(body,.105,.45,.04,accent,-.12,1.69,.235);lapelL.rotation.z=.20;
+    const lapelR=box(body,.105,.45,.04,accent,.12,1.69,.235);lapelR.rotation.z=-.20;
+    for(let i=0;i<3;i++)ball(body,.018,material('#d7d4c7'),0,1.75-i*.13,.24);
+  }else if(!p.sleeveless){
+    const collarMat=material(p.collarColor||'#e7e5df',.86);
+    const collarL=box(body,.14,.13,.045,collarMat,-.095,1.91,.225);collarL.rotation.z=.2;
+    const collarR=box(body,.14,.13,.045,collarMat,.095,1.91,.225);collarR.rotation.z=-.2;
+    box(body,.025,.40,.018,accent,0,1.63,.282);
+    for(let i=0;i<4;i++)ball(body,.014,material('#e9e2d0'),0,1.78-i*.105,.3);
+    for(const sign of [-1,1]){
+      const seam=box(body,.012,.40,.012,material('#ffffff',.92),sign*.24,1.54,.25);seam.rotation.z=sign*.035;
+    }
+    if(p.pinstripe){
+      const stripeMat=material(p.stripeColor||'#e3e8eb',.92);
+      for(const x of [-.205,-.135,.135,.205]){
+        addFaceCurve(body,[[x*.55,1.91,.18],[x*.82,1.74,.255],[x,1.52,.278],[x*.92,1.29,.20]],.0055,stripeMat);
+      }
+    }
+  }else{
+    box(body,.68,.61,.10,shirt,0,1.57,.20);
+    const edge=material('#c9c3b8');for(const x of [-.30,.30])box(body,.06,.39,.025,edge,x,1.76,.26);
+  }
+  if(p.tie){
+    const tieMat=material(p.tieColor||'#1c2d4b',.66,.04);
+    const tieShape=new THREE.Shape();
+    tieShape.moveTo(-.045,1.91);tieShape.lineTo(.045,1.91);tieShape.lineTo(.052,1.48);tieShape.lineTo(0,1.36);tieShape.lineTo(-.052,1.48);tieShape.closePath();
+    const tieMesh=new THREE.Mesh(new THREE.ShapeGeometry(tieShape),tieMat);tieMesh.position.z=.326;tieMesh.castShadow=true;body.add(tieMesh);
+    const knot=box(body,.086,.072,.025,tieMat,0,1.91,.337);knot.rotation.z=.02;
+  }
+  // Sleeves and arms are articulated; neutral pose is a guarded fighting stance.
+  const armL=limb(body,shirt,'arm',p.skin||'#a9785b'),armR=limb(body,shirt,'arm',p.skin||'#a9785b');
+  armL.position.set(-.415,1.79,.005);armR.position.set(.415,1.79,.005);
+  armL.rotation.set(-.48,0,-.10);armR.rotation.set(-.40,0,.10);
+  // A small sleeve cuff and forearm seam give the arms a tailored finish.
+  for(const a of [armL,armR]){
+    const wrist=ball(a,.108,skin,0,-.48,.035,.94,.9,.94);
+    const seam= new THREE.Mesh(new THREE.TorusGeometry(.112,.012,6,18),accent);seam.position.set(0,-.42,.02);seam.rotation.x=Math.PI/2;a.add(seam);
+  }
+  cylinder(body,.095,.115,.19,skin,0,2.00,0);
+  const head=new THREE.Group();body.add(head);head.position.set(0,2.27,.015);
+  addHair(head,p);addSculptedFace(head,p,skin,hair);
+  if(p.accessory==='lanyard'){
+    const strap=box(body,.025,.50,.018,material(p.lanyardColor||'#9c3338'),-.045,1.57,.30);strap.rotation.z=-.12;
+    box(body,.10,.10,.025,material('#e5e7e2'),.015,1.30,.32);
+  }
+  if(p.accessory==='dupatta'){
+    const dupatta=box(body,.12,.70,.055,material('#e7d3a7'),.34,1.54,.22);dupatta.rotation.z=-.16;
+  }
+  if(p.glasses){
+    const spectacleMat=material('#25282b',.35,.25);
+    if(p.glassesStyle==='rect'){
+      for(const x of [-.10,.10]){
+        box(head,.142,.012,.012,spectacleMat,x,.095,.278);
+        box(head,.142,.012,.012,spectacleMat,x,-.025,.278);
+        box(head,.012,.12,.012,spectacleMat,x-.071,.035,.278);
+        box(head,.012,.12,.012,spectacleMat,x+.071,.035,.278);
+      }
+    }else{
+      for(const x of [-.10,.10]){
+        const lens=new THREE.Mesh(new THREE.TorusGeometry(.075,.008,6,24),spectacleMat);lens.position.set(x,.035,.26);lens.scale.set(1.04,.72,.5);head.add(lens);
+      }
+    }
+    addFaceCurve(head,[[-.025,.035,.276],[0,.045,.282],[.025,.035,.276]],.008,spectacleMat);
+  }
+  // Badge, belt and cloth hem complete the silhouette.
+  box(body,.105,.105,.025,accent,.24,1.70,.29);
+  box(body,.49*(p.build||1),.055,.30,material('#25292d'),0,1.08,.01);
+  // Facing is assigned from the opponent's world position after both fighters exist.
+  const shadow=new THREE.Mesh(new THREE.CircleGeometry(.55,28),new THREE.MeshBasicMaterial({color:0x02070c,transparent:true,opacity:.34,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.026;shadow.scale.set(1.2,.65,1);root.add(shadow);
+  root.userData={profile:p,side,body,armL,armR,legL,legR,head,shadow,action:'idle',actionTime:0,cooldown:0,health:100,meter:0,blocking:false,crouching:false,vy:0,hitFlash:0,aiThink:0,move:0,alive:true};
+  return root;
+}
+function disposeFighter(f){if(!f)return;scene.remove(f);f.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}})}
+
+function showScreen(name){
+  gameState=name;
+  el.start.classList.toggle('active',name==='start');
+  el.select.classList.toggle('active',name==='select');
+  el.hud.classList.toggle('hidden',name!=='fight');
+  el.touch.classList.toggle('hidden',name!=='fight'||!isTouchDevice());
+  $('footer-note').classList.toggle('hidden',name==='fight');
+  if(name!=='fight') {el.canvas.style.opacity=name==='start'||name==='select'?'.18':'1'} else el.canvas.style.opacity='1';
+}
+function isTouchDevice(){return ('ontouchstart' in window)||navigator.maxTouchPoints>0}
+function updateStageBackdrop(){el.backdrop.className='';el.backdrop.style.background='linear-gradient(180deg,#a9c9d7 0%,#d0d9c9 65%,#87958d 100%)';$('stage-label').textContent='PLAYGROUND';buildStageEnvironment();}
+function rosterCard(p,side){
+  const card=document.createElement('button');card.className='roster-card'+((side==='player'?selectedPlayer.id:selectedCpu.id)===p.id?' selected':'');
+  const portrait=p.photo?`<img loading="lazy" src="./assets/teachers/${p.photo}" alt="${escapeHtml(p.name)} portrait">`:`<span class="portrait-placeholder">${escapeHtml(p.name.split(/\s+/).map(x=>x[0]).join('').slice(0,2).toUpperCase())}</span>`;
+  card.innerHTML=`<span class="roster-number">${String(p.id).padStart(2,'0')}</span>${portrait}<b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.role)}</small>`;
+  card.addEventListener('click',()=>{if(side==='player')selectedPlayer=p;else selectedCpu=p;renderRoster();});
+  return card;
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function previewHTML(p){const portrait=p.photo?`<img src="./assets/teachers/${p.photo}" alt="">`:`<span class="preview-placeholder">${escapeHtml(p.name.split(/\s+/).map(x=>x[0]).join('').slice(0,2).toUpperCase())}</span>`;return `${portrait}<div><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.role)}</small></div>`}
+function renderRoster(){
+  el.playerGrid.replaceChildren();el.cpuGrid.replaceChildren();
+  roster.forEach(p=>{el.playerGrid.appendChild(rosterCard(p,'player'));el.cpuGrid.appendChild(rosterCard(p,'cpu'))});
+  el.playerPreview.innerHTML=previewHTML(selectedPlayer);el.cpuPreview.innerHTML=previewHTML(selectedCpu);
+  $('selection-count').textContent=`${roster.length} CHARACTERS AVAILABLE`;
+}
+function renderOptions(){
+  document.querySelectorAll('[data-difficulty]').forEach(b=>b.classList.toggle('selected',b.dataset.difficulty===difficultyKey));
+}
+function showBanner(text,duration=1100){el.banner.textContent=text;el.banner.classList.remove('hidden');clearTimeout(bannerTimer);bannerTimer=setTimeout(()=>el.banner.classList.add('hidden'),duration)}
+function showToast(text,duration=950){el.toast.textContent=text;el.toast.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.toast.classList.add('hidden'),duration)}
+function startMatch(){
+  if(playerFighter)disposeFighter(playerFighter);if(cpuFighter)disposeFighter(cpuFighter);
+  roundPlayer=0;roundCpu=0;roundNumber=1;matchOver=false;paused=false;roundTimer=0;aiTimer=0;keys.clear();
+  selectedStage=stages[0];updateStageBackdrop();
+  playerFighter=buildFighter(selectedPlayer,'left');cpuFighter=buildFighter(selectedCpu,'right');
+  playerFighter.position.x=-2.45;cpuFighter.position.x=2.45;
+  updateFighterFacing(playerFighter,cpuFighter,0,true);updateFighterFacing(cpuFighter,playerFighter,0,true);
+  $('player-name').textContent=selectedPlayer.name.toUpperCase();$('cpu-name').textContent=selectedCpu.name.toUpperCase();
+  $('player-score').textContent='0';$('cpu-score').textContent='0';
+  updateHUD();showScreen('fight');showBanner('ROUND 1 · FIGHT!',1400);playTone(420,.12);
+}
+function updateHUD(){
+  if(!playerFighter||!cpuFighter)return;
+  const p=playerFighter.userData,c=cpuFighter.userData;
+  $('player-health').style.width=`${Math.max(0,p.health)}%`;$('cpu-health').style.width=`${Math.max(0,c.health)}%`;
+  $('player-meter').style.width=`${p.meter}%`;$('cpu-meter').style.width=`${c.meter}%`;
+  $('player-score').textContent=String(roundPlayer);$('cpu-score').textContent=String(roundCpu);
+  $('round-label').textContent=`ROUND ${roundNumber}`;
+  for(let i=1;i<=2;i++){$(`p-round-${i}`).classList.toggle('won',roundPlayer>=i);$(`c-round-${i}`).classList.toggle('won',roundCpu>=i)}
+}
+function playTone(freq=260,duration=.08,type='triangle'){
+  try{audioCtx ||= new (window.AudioContext||window.webkitAudioContext)();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(.07,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+duration);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+duration)}catch{}
+}
+function setAction(f,action){
+  if(!f||f.userData.cooldown>0||paused||matchOver)return false;
+  const u=f.userData;const target=f===playerFighter?cpuFighter:playerFighter;const tu=target?.userData;
+  if(action==='super'&&u.meter<100){showToast('SHAKTI METER NOT FULL');return false}
+  const data={punch:{damage:7,range:1.62,duration:.24,cool:.34,meter:13,hitTime:.12},kick:{damage:10,range:1.82,duration:.32,cool:.5,meter:16,hitTime:.17},grab:{damage:13,range:1.45,duration:.38,cool:.62,meter:18,hitTime:.2},super:{damage:24,range:2.65,duration:.72,cool:1.1,meter:0,hitTime:.31}}[action];
+  u.action=action;u.actionTime=data.duration;u.cooldown=data.cool;u.actionDone=false;
+  if(action==='super')u.meter=0;
+  if(tu&&Math.abs(f.position.x-target.position.x)<=data.range){
+    const hitHeight=Math.abs(f.position.y-target.position.y)<1.15;
+    if(hitHeight){
+      let damage=data.damage;
+      if(tu.blocking&&action!=='grab'&&action!=='super')damage*=.15;
+      else if(tu.blocking&&action==='super')damage*=.08;
+      else if(tu.blocking&&action==='grab')damage*=1;
+      if(damage>1){
+        tu.health=Math.max(0,tu.health-damage);tu.hitFlash=.2;tu.action='hit';tu.actionTime=.24;tu.vy=action==='super'?1.25:.35;
+        u.meter=Math.min(100,u.meter+data.meter);
+        spawnImpact(target.position.clone().add(new THREE.Vector3(0,1.55,.5)),action==='super');
+        if(action==='super')showBanner(u.profile.superName||'SPECIAL MOVE!',900);
+        else if(action==='grab')showToast('GRAB CONNECTED');
+        playTone(action==='super'?110:action==='kick'?170:220,action==='super'?.28:.08,action==='super'?'sawtooth':'triangle');
+      }else{showToast('BLOCKED!');playTone(130,.05)}
+    }
+  }
+  updateHUD();return true;
+}
+function spawnImpact(pos,big=false){
+  const count=big?22:9;
+  const colors=big?[0xffd16b,0x5ce0d1,0xffffff]:[0xffd16b,0xffffff];
+  for(let i=0;i<count;i++){
+    const mesh=new THREE.Mesh(new THREE.SphereGeometry(big?.065:.04,7,6),new THREE.MeshBasicMaterial({color:colors[i%colors.length]}));mesh.position.copy(pos);scene.add(mesh);
+    effects.push({mesh,v:new THREE.Vector3((Math.random()-.5)*(big?5:3),Math.random()*(big?4:2.5),(Math.random()-.5)*2),life:big?.5:.3});
+  }
+  if(big){const ring=new THREE.Mesh(new THREE.TorusGeometry(.6,.06,8,32),new THREE.MeshBasicMaterial({color:0xffcd70,transparent:true,opacity:.95}));ring.position.copy(pos);ring.rotation.x=Math.PI/2;scene.add(ring);effects.push({mesh:ring,v:new THREE.Vector3(0,0,0),life:.45,ring:true})}
+}
+function updateEffects(dt){for(let i=effects.length-1;i>=0;i--){const e=effects[i];e.life-=dt;if(e.ring){e.mesh.scale.multiplyScalar(1+dt*3);e.mesh.material.opacity=Math.max(0,e.life/.45)}else{e.mesh.position.addScaledVector(e.v,dt);e.v.y-=6*dt;e.mesh.material.opacity=Math.max(0,e.life/.5)}if(e.life<=0){scene.remove(e.mesh);e.mesh.geometry.dispose();e.mesh.material.dispose();effects.splice(i,1)}}}
+function playerInput(dt){
+  if(!playerFighter)return;const f=playerFighter,u=f.userData;
+  const left=keys.has('a')||keys.has('arrowleft'),right=keys.has('d')||keys.has('arrowright'),up=keys.has('w')||keys.has('arrowup'),down=keys.has('s')||keys.has('arrowdown');
+  u.blocking=left&&!right;u.crouching=down;let move=0;if(left&&!u.blocking)move-=1;if(right)move+=1;
+  if(u.cooldown<=0){if(up&&u.vy===0){u.vy=6;playTone(300,.06)} }
+  if(!u.blocking&&!u.crouching&&move!==0){f.position.x+=move*3.45*dt;u.move=move}else u.move=0;
+  f.position.x=THREE.MathUtils.clamp(f.position.x,-4.85,-.62);
+}
+function cpuAI(dt){
+  if(!cpuFighter||!playerFighter)return;const f=cpuFighter,u=f.userData,p=playerFighter.userData;
+  const d=f.position.x-playerFighter.position.x;u.aiThink-=dt;u.blocking=false;u.crouching=false;u.move=0;
+  if(u.aiThink<=0&&u.cooldown<=.05){
+    const cfg=difficulties[difficultyKey];u.aiThink=cfg.think*(.68+Math.random()*.7);
+    const dist=Math.abs(d);
+    if(dist>cfg.range+.2){u.move=-1;u.blocking=false}
+    else if(Math.random()<cfg.blockChance&&p.action!=='idle'&&p.actionTime>0){u.blocking=true;u.move=0}
+    else if(Math.random()<cfg.attackChance){
+      const r=Math.random();let action=r<.48?'punch':r<.82?'kick':r<.94?'grab':'super';if(action==='super'&&u.meter<100)action='kick';setAction(f,action);
+    }else if(dist>1.4){u.move=-1}
+  }
+  if(u.move&&Math.abs(d)>1.15)f.position.x-=2.6*dt*(difficultyKey==='hard'?1.12:1);
+  f.position.x=THREE.MathUtils.clamp(f.position.x,.62,4.85);
+}
+function animateModel(f,time,dt){
+  if(!f)return;const u=f.userData;u.cooldown=Math.max(0,u.cooldown-dt);u.actionTime=Math.max(0,u.actionTime-dt);u.hitFlash=Math.max(0,u.hitFlash-dt);
+  if(u.actionTime<=0&&['punch','kick','grab','super','hit'].includes(u.action)){u.action='idle'}
+  u.vy-=17*dt;f.position.y+=u.vy*dt;if(f.position.y<0){f.position.y=0;u.vy=0}
+  const t=time;const moving=Math.abs(u.move)>.01;const block=u.blocking;const crouch=u.crouching;
+  u.body.position.y=(Math.sin(t*3.3+(u.side==='left'?0:1))*.025)+(crouch?-.28:0);
+  u.body.scale.y=crouch?.88:1;
+  u.armL.rotation.x=-.48;u.armR.rotation.x=-.40;u.armL.rotation.z=-.10;u.armR.rotation.z=.10;
+  u.legL.rotation.x=moving?Math.sin(t*11)*.58:Math.sin(t*2)*.035;u.legR.rotation.x=moving?-Math.sin(t*11)*.58:-Math.sin(t*2)*.035;
+  if(block){u.armL.rotation.z=-.9;u.armR.rotation.z=.9;u.armL.rotation.x=-.25;u.armR.rotation.x=-.25}
+  if(u.action==='punch'){u.armR.rotation.x=-1.6*(1-u.actionTime/.24);u.armR.rotation.z=.05;u.body.rotation.y=.08}
+  if(u.action==='kick'){u.legR.rotation.x=-1.65*(1-u.actionTime/.32);u.armL.rotation.z=-.5;u.armR.rotation.z=.5}
+  if(u.action==='grab'){u.armL.rotation.x=-1.1;u.armR.rotation.x=-1.1;u.armL.rotation.z=-.55;u.armR.rotation.z=.55}
+  if(u.action==='super'){u.armL.rotation.x=-1.5;u.armR.rotation.x=-1.5;u.armL.rotation.z=-.35;u.armR.rotation.z=.35;u.body.rotation.y=Math.sin(t*28)*.06}
+  if(u.action==='hit'){u.body.rotation.z=.18*Math.sin(u.actionTime*20);u.armL.rotation.x=.8;u.armR.rotation.x=.8}else u.body.rotation.z=0;
+  if(u.action!=='punch'&&u.action!=='super')u.body.rotation.y=0;
+  u.head.rotation.z=Math.sin(t*1.7)*.018;
+  if(u.hitFlash>0){u.body.traverse(o=>{if(o.isMesh&&o.material&&o.material.emissive){o.material.emissive.setHex(0x44120a);o.material.emissiveIntensity=u.hitFlash*3}})}
+  u.shadow.material.opacity=.32-f.position.y*.07;u.shadow.scale.set(1.2+f.position.y*.06,.65+f.position.y*.06,1);
+}
+function endRound(winner){
+  if(roundTimer>0||matchOver)return;roundTimer=2.35;
+  if(winner==='player')roundPlayer++;else roundCpu++;
+  updateHUD();showBanner(winner==='player'?'ROUND WON!':'ROUND LOST',1800);playTone(winner==='player'?520:130,.3,'sawtooth');
+  if(roundPlayer>=2||roundCpu>=2){matchOver=true;return}
+}
+function advanceRound(){
+  roundTimer=0;roundNumber++;playerFighter.userData.health=100;cpuFighter.userData.health=100;playerFighter.userData.meter=0;cpuFighter.userData.meter=0;
+  playerFighter.position.set(-2.45,0,.12);cpuFighter.position.set(2.45,0,-.12);
+  updateFighterFacing(playerFighter,cpuFighter,0,true);updateFighterFacing(cpuFighter,playerFighter,0,true);
+  for(const f of [playerFighter,cpuFighter]){const u=f.userData;u.cooldown=0;u.action='idle';u.actionTime=0;u.vy=0;u.blocking=false;u.move=0}
+  updateHUD();showBanner(`ROUND ${roundNumber} · FIGHT!`,1300);
+}
+function finishMatch(){
+  showScreen('fight');el.touch.classList.add('hidden');
+  $('result-kicker').textContent='MATCH COMPLETE';const won=roundPlayer>roundCpu;
+  $('result-title').textContent=won?'YOU WIN!':'CPU WINS!';$('result-subtitle').textContent=won?'The arena belongs to you.':'The rival takes this round. Call for a rematch.';
+  $('result-player-score').textContent=roundPlayer;$('result-cpu-score').textContent=roundCpu;
+  $('result-player-name').textContent=selectedPlayer.name.toUpperCase();$('result-cpu-name').textContent=selectedCpu.name.toUpperCase();
+  el.result.classList.remove('hidden');
+}
+function updateGame(dt,time){
+  if(gameState!=='fight'||paused||!playerFighter||!cpuFighter||(matchOver&&roundTimer<=0))return;
+  if(roundTimer>0){roundTimer-=dt;if(roundTimer<=0){if(matchOver)finishMatch();else advanceRound()}return}
+  playerInput(dt);cpuAI(dt);
+  updateFighterFacing(playerFighter,cpuFighter,dt);updateFighterFacing(cpuFighter,playerFighter,dt);
+  animateModel(playerFighter,time,dt);animateModel(cpuFighter,time,dt);
+  if(playerFighter.userData.health<=0){endRound('cpu')}else if(cpuFighter.userData.health<=0){endRound('player')}
+  updateHUD();
+}
+function frame(t){requestAnimationFrame(frame);const time=t/1000;const dt=Math.min(.033,(t-lastTime)/1000||.016);lastTime=t;updateGame(dt,time);updateEffects(dt);renderer.render(scene,camera)}
+requestAnimationFrame(frame);
+
+function setPause(value){paused=value;el.pause.classList.toggle('hidden',!value);keys.clear()}
+function openHelp(){el.help.classList.remove('hidden')}
+function closeHelp(){el.help.classList.add('hidden')}
+$('start-button').addEventListener('click',()=>{renderRoster();renderOptions();showScreen('select')});
+$('how-button').addEventListener('click',openHelp);$('select-help').addEventListener('click',openHelp);$('close-help').addEventListener('click',closeHelp);
+$('back-start').addEventListener('click',()=>showScreen('start'));
+$('fight-button').addEventListener('click',()=>{closeHelp();startMatch()});
+document.querySelectorAll('[data-difficulty]').forEach(b=>b.addEventListener('click',()=>{difficultyKey=b.dataset.difficulty;renderOptions()}));
+$('pause-button').addEventListener('click',()=>setPause(true));$('resume-button').addEventListener('click',()=>setPause(false));
+$('quit-button').addEventListener('click',()=>{setPause(false);el.result.classList.add('hidden');showScreen('select');renderRoster();renderOptions()});
+$('rematch-button').addEventListener('click',()=>{el.result.classList.add('hidden');startMatch()});
+$('result-select-button').addEventListener('click',()=>{el.result.classList.add('hidden');showScreen('select');renderRoster();renderOptions()});
+
+const keyAliases={' ':'space'};
+window.addEventListener('keydown',e=>{
+  const k=keyAliases[e.key]||e.key.toLowerCase();
+  if(['arrowleft','arrowright','arrowup','arrowdown',' '].includes(e.key.toLowerCase()))e.preventDefault();
+  if(e.key==='Escape'){
+    if(!el.help.classList.contains('hidden'))closeHelp();else if(gameState==='fight'&&!matchOver)setPause(!paused);return;
+  }
+  if(k==='?'||k==='/'){openHelp();return}
+  if(gameState==='select'){
+    if(k==='arrowleft'||k==='arrowright'){
+      const current=roster.findIndex(p=>p.id===selectedPlayer.id);selectedPlayer=roster[(current+(k==='arrowright'?1:-1)+roster.length)%roster.length];renderRoster();return;
+    }
+    if(k==='arrowup'||k==='arrowdown'){
+      const current=roster.findIndex(p=>p.id===selectedCpu.id);selectedCpu=roster[(current+(k==='arrowdown'?1:-1)+roster.length)%roster.length];renderRoster();return;
+    }
+    if(['1','2','3'].includes(k)){difficultyKey=({1:'easy',2:'normal',3:'hard'})[k];renderOptions();return;}
+    if(k==='enter'){closeHelp();startMatch();return;}
+    return;
+  }
+  if(gameState!=='fight'||paused||matchOver)return;
+  if(!keys.has(k)){
+    if(k==='j')setAction(playerFighter,'punch');if(k==='k')setAction(playerFighter,'kick');if(k==='i')setAction(playerFighter,'grab');if(k==='l'||k==='space')setAction(playerFighter,'super');
+  }
+  keys.add(k);
+});
+window.addEventListener('keyup',e=>{const k=keyAliases[e.key]||e.key.toLowerCase();keys.delete(k)});
+window.addEventListener('blur',()=>keys.clear());
+// Mobile controls: momentary directional keys and action buttons.
+document.querySelectorAll('.touch-movement [data-key]').forEach(btn=>{
+  const key=btn.dataset.key.toLowerCase();const down=e=>{e.preventDefault();keys.add(key)};const up=e=>{e.preventDefault();keys.delete(key)};
+  btn.addEventListener('pointerdown',down);btn.addEventListener('pointerup',up);btn.addEventListener('pointercancel',up);btn.addEventListener('pointerleave',up);
+});
+document.querySelectorAll('.touch-actions [data-action]').forEach(btn=>btn.addEventListener('pointerdown',e=>{e.preventDefault();const a=btn.dataset.action;setAction(playerFighter,a)}));
+window.addEventListener('resize',()=>{camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight,false);renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5))});
+
+// Build the single school playground once; it remains loaded for the whole session.
+updateStageBackdrop();renderRoster();renderOptions();showScreen('start');
+
+// Read-only inspection hook used by the local acceptance test; it does not alter gameplay.
+window.__SCOTTISH_SHOWDOWN__ = { get stage(){return selectedStage.id;}, get stageCount(){return stages.length;}, get fighters(){return {player:playerFighter,cpu:cpuFighter};}, get camera(){return camera;} };
