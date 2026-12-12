@@ -1,0 +1,185 @@
+const { test, expect } = require('@playwright/test');
+const path = require('path');
+const fs = require('fs');
+
+const ROOT = path.resolve(__dirname, '..');
+const THREE_LOCAL = path.join(ROOT, 'node_modules', 'three', 'build', 'three.module.js');
+
+function hasLocalThree() {
+  return fs.existsSync(THREE_LOCAL);
+}
+
+test.describe('Scottish Showdown - Fight button regression', () => {
+  test.beforeEach(async ({ page }) => {
+    // Serve three.js locally when the CDN is unreachable (CI/sandbox/offline).
+    await page.route('https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js', async (route) => {
+      if (hasLocalThree()) {
+        const body = fs.readFileSync(THREE_LOCAL);
+        await route.fulfill({ status: 200, contentType: 'application/javascript', body });
+      } else {
+        await route.continue();
+      }
+    });
+    await page.route('https://unpkg.com/three@0.161.0/build/three.module.js', async (route) => {
+      if (hasLocalThree()) {
+        const body = fs.readFileSync(THREE_LOCAL);
+        await route.fulfill({ status: 200, contentType: 'application/javascript', body });
+      } else {
+        await route.continue();
+      }
+    });
+  });
+
+  test('clicking Fight starts a playable match (no silent failure)', async ({ page }) => {
+    const pageErrors = [];
+    const consoleErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(String(err)));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+
+    // Serve the game from a static server root.
+    await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+    // Wait for the app to initialize (Three.js module loads async).
+    await expect(page.locator('#start-screen')).toHaveClass(/active/, { timeout: 15000 });
+
+    // Start screen is visible (asserted above after load).
+    await expect(page.locator('#select-screen')).not.toHaveClass(/active/);
+
+    // Enter the arena (select screen).
+    await page.locator('#start-button').click();
+    await expect(page.locator('#select-screen')).toHaveClass(/active/);
+    await expect(page.locator('#start-screen')).not.toHaveClass(/active/);
+
+    // Roster is populated.
+    await expect(page.locator('#player-grid .roster-card')).toHaveCount(21);
+    await expect(page.locator('#cpu-grid .roster-card')).toHaveCount(21);
+
+    // Click Fight.
+    await page.locator('#fight-button').click();
+
+    // The match must actually start: select screen hidden, HUD visible.
+    await expect(page.locator('#select-screen')).not.toHaveClass(/active/);
+    await expect(page.locator('#fight-hud')).toBeVisible();
+    await expect(page.locator('#start-screen')).not.toHaveClass(/active/);
+
+    // HUD is populated with real names.
+    await expect(page.locator('#player-name')).toHaveText('CHANDRA MOHAN');
+    await expect(page.locator('#cpu-name')).toHaveText('SAHIL');
+    await expect(page.locator('#stage-label')).toHaveText('PLAYGROUND');
+    await expect(page.locator('#round-label')).toHaveText('ROUND 1');
+
+    // The fight banner announces the round.
+    await expect(page.locator('#combat-banner')).toContainText('ROUND 1');
+
+    // The debug hook confirms both fighters exist and are positioned.
+    const state = await page.evaluate(() => {
+      const g = window.__SCOTTISH_SHOWDOWN__;
+      return {
+        stage: g?.stage,
+        stageCount: g?.stageCount,
+        hasPlayer: !!g?.fighters?.player,
+        hasCpu: !!g?.fighters?.cpu,
+        playerX: g?.fighters?.player?.position?.x ?? null,
+        cpuX: g?.fighters?.cpu?.position?.x ?? null,
+        playerHealth: g?.fighters?.player?.userData?.health ?? null,
+        cpuHealth: g?.fighters?.cpu?.userData?.health ?? null,
+        playerName: g?.fighters?.player?.userData?.profile?.name ?? null,
+        cpuName: g?.fighters?.cpu?.userData?.profile?.name ?? null,
+      };
+    });
+
+    expect(state.stage).toBe('playground');
+    expect(state.stageCount).toBe(1);
+    expect(state.hasPlayer).toBe(true);
+    expect(state.hasCpu).toBe(true);
+    expect(state.playerX).toBeLessThan(0);
+    expect(state.cpuX).toBeGreaterThan(0);
+    expect(state.playerHealth).toBe(100);
+    expect(state.cpuHealth).toBe(100);
+    expect(state.playerName).toBe('Chandra Mohan');
+    expect(state.cpuName).toBe('Sahil');
+
+    // No fatal page errors / no match-start failure.
+    const fatal = pageErrors.filter(e => !/favicon/i.test(e));
+    expect(fatal, `page errors: ${fatal.join(' | ')}`).toEqual([]);
+    const startFailures = consoleErrors.filter(e => /failed to start match|ReferenceError|TypeError/i.test(e));
+    expect(startFailures, `console errors: ${startFailures.join(' | ')}`).toEqual([]);
+  });
+
+  test('quit to select then start a second match works (no duplicate listeners/loops)', async ({ page }) => {
+    await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#start-screen')).toHaveClass(/active/, { timeout: 15000 });
+    await page.locator('#start-button').click();
+    await page.locator('#fight-button').click();
+    await expect(page.locator('#fight-hud')).toBeVisible();
+
+    // Quit to select and start again.
+    await page.keyboard.press('Escape'); // pause
+    await expect(page.locator('#pause-overlay')).toBeVisible();
+    await page.locator('#quit-button').click();
+    await expect(page.locator('#select-screen')).toHaveClass(/active/);
+
+    // Start a second match.
+    await page.locator('#fight-button').click();
+    await expect(page.locator('#fight-hud')).toBeVisible();
+
+    const state = await page.evaluate(() => {
+      const g = window.__SCOTTISH_SHOWDOWN__;
+      return {
+        hasPlayer: !!g?.fighters?.player,
+        hasCpu: !!g?.fighters?.cpu,
+        playerHealth: g?.fighters?.player?.userData?.health ?? null,
+        cpuHealth: g?.fighters?.cpu?.userData?.health ?? null,
+      };
+    });
+    expect(state.hasPlayer).toBe(true);
+    expect(state.hasCpu).toBe(true);
+    expect(state.playerHealth).toBe(100);
+    expect(state.cpuHealth).toBe(100);
+  });
+
+  test('rematch after a completed match restarts cleanly', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+    await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#start-screen')).toHaveClass(/active/, { timeout: 15000 });
+    await page.locator('#start-button').click();
+    await page.locator('#fight-button').click();
+    await expect(page.locator('#fight-hud')).toBeVisible();
+
+    // Force a decisive 2-round result so the result overlay appears (test-only state nudge).
+    for (let round = 0; round < 2; round++) {
+      await page.evaluate(() => {
+        const g = window.__SCOTTISH_SHOWDOWN__;
+        if (g?.fighters?.cpu?.userData) g.fighters.cpu.userData.health = 0;
+      });
+      // Allow the game loop to process the KO and the round transition.
+      await page.waitForTimeout(2600);
+    }
+    await expect(page.locator('#result-overlay')).toBeVisible({ timeout: 10000 });
+
+    // Rematch.
+    await page.locator('#rematch-button').click();
+    await expect(page.locator('#result-overlay')).toBeHidden();
+    await expect(page.locator('#fight-hud')).toBeVisible();
+
+    const state = await page.evaluate(() => {
+      const g = window.__SCOTTISH_SHOWDOWN__;
+      return {
+        hasPlayer: !!g?.fighters?.player,
+        hasCpu: !!g?.fighters?.cpu,
+        playerHealth: g?.fighters?.player?.userData?.health ?? null,
+        cpuHealth: g?.fighters?.cpu?.userData?.health ?? null,
+      };
+    });
+    expect(state.hasPlayer).toBe(true);
+    expect(state.hasCpu).toBe(true);
+    expect(state.playerHealth).toBe(100);
+    expect(state.cpuHealth).toBe(100);
+
+    const fatal = pageErrors.filter(e => !/favicon/i.test(e));
+    expect(fatal, `page errors: ${fatal.join(' | ')}`).toEqual([]);
+  });
+});

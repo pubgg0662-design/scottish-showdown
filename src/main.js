@@ -62,12 +62,20 @@ let roundPlayer = 0, roundCpu = 0, roundNumber = 1;
 let playerFighter = null, cpuFighter = null;
 let keys = new Set();
 let lastTime = 0, aiTimer = 0, roundTimer = 0, matchOver = false;
+let matchStarting = false;
 let bannerTimer = null, toastTimer = null;
 let audioCtx = null;
 const effects = [];
 
 // Three.js scene: perspective 2.5D camera with a deep, fully modelled school playground.
-const renderer = new THREE.WebGLRenderer({canvas:el.canvas,alpha:false,antialias:true,powerPreference:'high-performance'});
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({canvas:el.canvas,alpha:false,antialias:true,powerPreference:'high-performance'});
+} catch (webglErr) {
+  console.error('Scottish Showdown: WebGL renderer could not be created', webglErr);
+  document.body.innerHTML = '<main style="min-height:100vh;display:grid;place-items:center;background:#07101b;color:#f5f7fb;font:16px system-ui;padding:24px;text-align:center"><section><h1>Scottish Showdown could not start</h1><p>Your browser could not create the 3D renderer (WebGL). Please try a modern browser with hardware acceleration enabled.</p></section></main>';
+  throw webglErr;
+}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -264,6 +272,36 @@ function buildStageEnvironment(){
   clearStageEnvironment();addSchoolCourt();stageEnvironmentBuilt=true;
 }
 
+// Fighter-model helpers (procedural 3D character parts; no image textures).
+function material(color, roughness = .8, metalness = .05) {
+  return new THREE.MeshStandardMaterial({ color, roughness, metalness });
+}
+function ball(parent, radius, mat, x, y, z, sx = 1, sy = 1, sz = 1) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(radius, 16, 12), mat);
+  m.position.set(x, y, z);
+  m.scale.set(sx, sy, sz);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+function box(parent, w, h, d, mat, x, y, z) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+function cylinder(parent, rTop, rBottom, h, mat, x, y, z, segments = 14) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBottom, h, segments), mat);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+
 function limb(parent,mat,kind,skinColor='#b98261'){
   const pivot=new THREE.Group();parent.add(pivot);
   const isArm=kind==='arm';
@@ -380,7 +418,7 @@ function updateFighterFacing(fighter,opponent,dt=0,snap=false){
 }
 
 function buildFighter(p,side){
-  const root=new THREE.Group();scene.add(root);root.position.set(side==='left'?-2.45:2.45,0,side==='left'?.12:-.12);
+  const root=new THREE.Group();root.position.set(side==='left'?-2.45:2.45,0,side==='left'?.12:-.12);
   const body=new THREE.Group();root.add(body);
   const skin=material(p.skin||'#a9785b',.9),shirt=material(p.shirt||'#55728b',.82),pants=material(p.pants||'#263545',.9),hair=material(p.hair||'#241f1d',.92);
   const dark=material('#202832'),accent=material('#d5b779',.48,.16);
@@ -473,6 +511,7 @@ function buildFighter(p,side){
   // Facing is assigned from the opponent's world position after both fighters exist.
   const shadow=new THREE.Mesh(new THREE.CircleGeometry(.55,28),new THREE.MeshBasicMaterial({color:0x02070c,transparent:true,opacity:.34,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.026;shadow.scale.set(1.2,.65,1);root.add(shadow);
   root.userData={profile:p,side,body,armL,armR,legL,legR,head,shadow,action:'idle',actionTime:0,cooldown:0,health:100,meter:0,blocking:false,crouching:false,vy:0,hitFlash:0,aiThink:0,move:0,alive:true};
+  scene.add(root);
   return root;
 }
 function disposeFighter(f){if(!f)return;scene.remove(f);f.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}})}
@@ -509,15 +548,82 @@ function renderOptions(){
 function showBanner(text,duration=1100){el.banner.textContent=text;el.banner.classList.remove('hidden');clearTimeout(bannerTimer);bannerTimer=setTimeout(()=>el.banner.classList.add('hidden'),duration)}
 function showToast(text,duration=950){el.toast.textContent=text;el.toast.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.toast.classList.add('hidden'),duration)}
 function startMatch(){
-  if(playerFighter)disposeFighter(playerFighter);if(cpuFighter)disposeFighter(cpuFighter);
-  roundPlayer=0;roundCpu=0;roundNumber=1;matchOver=false;paused=false;roundTimer=0;aiTimer=0;keys.clear();
-  selectedStage=stages[0];updateStageBackdrop();
-  playerFighter=buildFighter(selectedPlayer,'left');cpuFighter=buildFighter(selectedCpu,'right');
-  playerFighter.position.x=-2.45;cpuFighter.position.x=2.45;
-  updateFighterFacing(playerFighter,cpuFighter,0,true);updateFighterFacing(cpuFighter,playerFighter,0,true);
-  $('player-name').textContent=selectedPlayer.name.toUpperCase();$('cpu-name').textContent=selectedCpu.name.toUpperCase();
-  $('player-score').textContent='0';$('cpu-score').textContent='0';
-  updateHUD();showScreen('fight');showBanner('ROUND 1 · FIGHT!',1400);playTone(420,.12);
+  if (matchStarting) return;
+  matchStarting = true;
+  try {
+    closeHelp();
+    // Validate selections and stage before tearing down any existing match.
+    const player = roster.find(p => p.id === selectedPlayer?.id) || null;
+    const cpu = roster.find(p => p.id === selectedCpu?.id) || null;
+    if (!player || !cpu) {
+      throw new Error('Choose both a player and a CPU rival before starting the match.');
+    }
+    selectedPlayer = player;
+    selectedCpu = cpu;
+    if (!Array.isArray(stages) || stages.length === 0) {
+      throw new Error('The School Playground stage is unavailable.');
+    }
+    selectedStage = stages.find(s => s.id === 'playground') || stages[0];
+    if (!selectedStage) {
+      throw new Error('The School Playground stage is unavailable.');
+    }
+
+    // Clean up any previous match before building the next one.
+    if (playerFighter) { disposeFighter(playerFighter); playerFighter = null; }
+    if (cpuFighter) { disposeFighter(cpuFighter); cpuFighter = null; }
+    roundPlayer = 0; roundCpu = 0; roundNumber = 1; matchOver = false; paused = false; roundTimer = 0; aiTimer = 0;
+    keys.clear();
+    el.result.classList.add('hidden');
+    el.pause.classList.add('hidden');
+    // Clear leftover impact particles / timers from an interrupted match.
+    for (const e of effects) {
+      try { scene.remove(e.mesh); e.mesh.geometry?.dispose?.(); e.mesh.material?.dispose?.(); } catch {}
+    }
+    effects.length = 0;
+    clearTimeout(bannerTimer);
+    clearTimeout(toastTimer);
+    el.banner.classList.add('hidden');
+    el.toast.classList.add('hidden');
+
+    updateStageBackdrop();
+
+    // Build fighters and confirm the arena is ready before switching screens.
+    playerFighter = buildFighter(selectedPlayer, 'left');
+    cpuFighter = buildFighter(selectedCpu, 'right');
+    if (!playerFighter || !cpuFighter) {
+      throw new Error('The fighters could not be created.');
+    }
+    playerFighter.position.set(-2.45, 0, .12);
+    cpuFighter.position.set(2.45, 0, -.12);
+    updateFighterFacing(playerFighter, cpuFighter, 0, true);
+    updateFighterFacing(cpuFighter, playerFighter, 0, true);
+
+    $('player-name').textContent = selectedPlayer.name.toUpperCase();
+    $('cpu-name').textContent = selectedCpu.name.toUpperCase();
+    $('player-score').textContent = '0';
+    $('cpu-score').textContent = '0';
+    updateHUD();
+    showScreen('fight');
+    showBanner('ROUND 1 · FIGHT!', 1400);
+    playTone(420, .12);
+  } catch (err) {
+    console.error('Scottish Showdown: failed to start match', err);
+    // Leave the game in a safe, selectable state and surface the error.
+    try { if (playerFighter) disposeFighter(playerFighter); } catch (disposeErr) { console.error(disposeErr); }
+    try { if (cpuFighter) disposeFighter(cpuFighter); } catch (disposeErr) { console.error(disposeErr); }
+    playerFighter = null;
+    cpuFighter = null;
+    matchOver = false;
+    paused = false;
+    roundTimer = 0;
+    keys.clear();
+    showScreen('select');
+    renderRoster();
+    renderOptions();
+    showToast((err && err.message) ? `Match could not start: ${err.message}` : 'Match could not start. Please try again.', 3200);
+  } finally {
+    matchStarting = false;
+  }
 }
 function updateHUD(){
   if(!playerFighter||!cpuFighter)return;
@@ -649,7 +755,7 @@ function closeHelp(){el.help.classList.add('hidden')}
 $('start-button').addEventListener('click',()=>{renderRoster();renderOptions();showScreen('select')});
 $('how-button').addEventListener('click',openHelp);$('select-help').addEventListener('click',openHelp);$('close-help').addEventListener('click',closeHelp);
 $('back-start').addEventListener('click',()=>showScreen('start'));
-$('fight-button').addEventListener('click',()=>{closeHelp();startMatch()});
+$('fight-button').addEventListener('click',()=>{ startMatch(); });
 document.querySelectorAll('[data-difficulty]').forEach(b=>b.addEventListener('click',()=>{difficultyKey=b.dataset.difficulty;renderOptions()}));
 $('pause-button').addEventListener('click',()=>setPause(true));$('resume-button').addEventListener('click',()=>setPause(false));
 $('quit-button').addEventListener('click',()=>{setPause(false);el.result.classList.add('hidden');showScreen('select');renderRoster();renderOptions()});
@@ -672,7 +778,7 @@ window.addEventListener('keydown',e=>{
       const current=roster.findIndex(p=>p.id===selectedCpu.id);selectedCpu=roster[(current+(k==='arrowdown'?1:-1)+roster.length)%roster.length];renderRoster();return;
     }
     if(['1','2','3'].includes(k)){difficultyKey=({1:'easy',2:'normal',3:'hard'})[k];renderOptions();return;}
-    if(k==='enter'){closeHelp();startMatch();return;}
+    if(k==='enter'){ startMatch(); return; }
     return;
   }
   if(gameState!=='fight'||paused||matchOver)return;
