@@ -1705,9 +1705,9 @@ $('back-start').addEventListener('click',()=>showScreen('start'));
 $('fight-button').addEventListener('click',()=>{ startMatch(); });
 document.querySelectorAll('[data-difficulty]').forEach(b=>b.addEventListener('click',()=>{difficultyKey=b.dataset.difficulty;renderOptions()}));
 $('pause-button').addEventListener('click',()=>setPause(true));$('resume-button').addEventListener('click',()=>setPause(false));
-$('quit-button').addEventListener('click',()=>{setPause(false);el.result.classList.add('hidden');showScreen('select');renderRoster();renderOptions()});
+$('quit-button').addEventListener('click',()=>{setPause(false);disposeSuperSequence();el.result.classList.add('hidden');showScreen('select');renderRoster();renderOptions()});
 $('rematch-button').addEventListener('click',()=>{el.result.classList.add('hidden');startMatch()});
-$('result-select-button').addEventListener('click',()=>{el.result.classList.add('hidden');showScreen('select');renderRoster();renderOptions()});
+$('result-select-button').addEventListener('click',()=>{disposeSuperSequence();el.result.classList.add('hidden');showScreen('select');renderRoster();renderOptions()});
 
 const keyAliases={' ':'space'};
 window.addEventListener('keydown',e=>{
