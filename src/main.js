@@ -108,7 +108,7 @@ let playerFighter = null, cpuFighter = null;
 let keys = new Set();
 let lastTime = 0, aiTimer = 0, roundTimer = 0, matchOver = false;
 let matchStarting = false;
-let bannerTimer = null, toastTimer = null, matchFinishTimer = null;
+let bannerTimer = null, toastTimer = null, roundTransitionTimer = null;
 let audioCtx = null;
 const effects = [];
 
@@ -954,7 +954,7 @@ async function startMatch(){
     // Clean up any previous match before building the next one.
     if (playerFighter) { disposeFighter(playerFighter); playerFighter = null; }
     if (cpuFighter) { disposeFighter(cpuFighter); cpuFighter = null; }
-    clearTimeout(matchFinishTimer); matchFinishTimer = null;
+    clearTimeout(roundTransitionTimer); roundTransitionTimer = null;
     roundPlayer = 0; roundCpu = 0; roundNumber = 1; matchOver = false; paused = false; roundTimer = 0; aiTimer = 0;
     keys.clear();
     el.result.classList.add('hidden');
@@ -1276,19 +1276,22 @@ function endRound(winner){
   if(winningFighter?.userData){winningFighter.userData.action='victory';winningFighter.userData.actionTime=RIGGED_ACTION_SECONDS.victory||1}
   if(losingFighter?.userData){losingFighter.userData.action='defeat';losingFighter.userData.actionTime=RIGGED_ACTION_SECONDS.defeat||1.05}
   updateHUD();showBanner(winner==='player'?'ROUND WON!':'ROUND LOST',1800);playTone(winner==='player'?520:130,.3,'sawtooth');
-  if(roundPlayer>=2||roundCpu>=2){
-    matchOver=true;
-    // Keep the round-end animation, but do not make the result screen depend
-    // exclusively on requestAnimationFrame continuing to advance.
-    clearTimeout(matchFinishTimer);
-    matchFinishTimer=window.setTimeout(()=>{
-      matchFinishTimer=null;
-      finishMatch();
-    },2350);
-    return;
-  }
+  if(roundPlayer>=2||roundCpu>=2)matchOver=true;
+
+  // Resolve every round using both the animation-frame countdown and a
+  // wall-clock fallback. Rendering pressure must not strand the match in
+  // ROUND 1 when multiple WebGL tests are running in parallel.
+  clearTimeout(roundTransitionTimer);
+  roundTransitionTimer=window.setTimeout(()=>{
+    roundTransitionTimer=null;
+    if(gameState!=='fight'||!playerFighter||!cpuFighter)return;
+    roundTimer=0;
+    if(matchOver)finishMatch();
+    else advanceRound();
+  },2350);
 }
 function advanceRound(){
+  if(roundTransitionTimer!==null){clearTimeout(roundTransitionTimer);roundTransitionTimer=null;}
   roundTimer=0;
   roundNumber++;
   playerFighter.userData.health=100;
@@ -1323,7 +1326,7 @@ function advanceRound(){
 function finishMatch(){
   if(!matchOver||!playerFighter||!cpuFighter)return;
   if(!el.result.classList.contains('hidden'))return;
-  if(matchFinishTimer!==null){clearTimeout(matchFinishTimer);matchFinishTimer=null;}
+  if(roundTransitionTimer!==null){clearTimeout(roundTransitionTimer);roundTransitionTimer=null;}
   roundTimer=0;
   showScreen('fight');el.touch.classList.add('hidden');
   $('result-kicker').textContent='MATCH COMPLETE';const won=roundPlayer>roundCpu;
