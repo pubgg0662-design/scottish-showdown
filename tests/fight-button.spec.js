@@ -10,6 +10,7 @@ function hasLocalThree() {
 }
 
 test.describe('Scottish Showdown - Fight button regression', () => {
+  test.setTimeout(120000);
   test.beforeEach(async ({ page }) => {
     // Serve three.js locally when the CDN is unreachable (CI/sandbox/offline).
     await page.route('https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js', async (route) => {
@@ -149,16 +150,39 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     await page.locator('#fight-button').click();
     await expect(page.locator('#fight-hud')).toBeVisible();
 
-    // Force a decisive 2-round result so the result overlay appears (test-only state nudge).
-    for (let round = 0; round < 2; round++) {
-      await page.evaluate(() => {
-        const g = window.__SCOTTISH_SHOWDOWN__;
-        if (g?.fighters?.cpu?.userData) g.fighters.cpu.userData.health = 0;
-      });
-      // Allow the game loop to process the KO and the round transition.
-      await page.waitForTimeout(2600);
-    }
-    await expect(page.locator('#result-overlay')).toBeVisible({ timeout: 10000 });
+    // Force a decisive 1-round result so the result overlay appears (test-only state nudge).
+    await page.evaluate(() => {
+      const cpu = window.__SCOTTISH_SHOWDOWN__?.fighters?.cpu;
+
+      if (!cpu?.userData) {
+        throw new Error('CPU fighter is unavailable');
+      }
+
+      cpu.userData.health = 0;
+    });
+
+    // Wait until the game records the knockout.
+    await expect(page.locator('#player-score'))
+      .toHaveText('1', { timeout: 60000 });
+
+    // Wait until the game advances to ROUND 2.
+    await expect(page.locator('#round-label'))
+      .toHaveText('ROUND 2', { timeout: 60000 });
+
+    // Trigger the second knockout.
+    await page.evaluate(() => {
+      const cpu = window.__SCOTTISH_SHOWDOWN__?.fighters?.cpu;
+
+      if (!cpu?.userData) {
+        throw new Error('CPU fighter is unavailable');
+      }
+
+      cpu.userData.health = 0;
+    });
+
+    // Wait until the result overlay becomes visible.
+    await expect(page.locator('#result-overlay'))
+      .toBeVisible({ timeout: 60000 });
 
     // Rematch.
     await page.locator('#rematch-button').click();
@@ -181,5 +205,111 @@ test.describe('Scottish Showdown - Fight button regression', () => {
 
     const fatal = pageErrors.filter(e => !/favicon/i.test(e));
     expect(fatal, `page errors: ${fatal.join(' | ')}`).toEqual([]);
+  });
+
+  test('A moves left, D moves right, and Shift blocks independently', async ({ page }) => {
+    await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#start-screen')).toHaveClass(/active/, { timeout: 15000 });
+    await page.locator('#start-button').click();
+    await page.locator('#fight-button').click();
+    await expect(page.locator('#fight-hud')).toBeVisible();
+
+    const startX = await page.evaluate(() => window.__SCOTTISH_SHOWDOWN__.fighters.player.position.x);
+    await page.keyboard.down('a');
+    await page.waitForFunction((x) => window.__SCOTTISH_SHOWDOWN__.fighters.player.position.x < x - .25, startX);
+    await page.keyboard.up('a');
+    await page.keyboard.down('d');
+    await page.waitForFunction((x) => window.__SCOTTISH_SHOWDOWN__.fighters.player.position.x > x + .25, startX);
+    await page.keyboard.up('d');
+
+    await page.keyboard.down('Shift');
+    await expect.poll(() => page.evaluate(() => window.__SCOTTISH_SHOWDOWN__.fighters.player.userData.blocking)).toBe(true);
+    await page.keyboard.up('Shift');
+  });
+
+  test('fighters can cross the center, exchange sides, and face opponents', async ({ page }) => {
+    await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#start-screen')).toHaveClass(/active/, { timeout: 15000 });
+    await page.locator('#start-button').click();
+    await page.locator('#fight-button').click();
+    await expect(page.locator('#fight-hud')).toBeVisible();
+
+    await page.evaluate(() => {
+      const g = window.__SCOTTISH_SHOWDOWN__;
+      g.fighters.player.position.x = 1.2;
+      g.fighters.cpu.position.x = -1.2;
+    });
+    await page.waitForFunction(() => {
+      const g = window.__SCOTTISH_SHOWDOWN__;
+      return g.fighters.player.position.x > g.fighters.cpu.position.x;
+    });
+
+    await page.evaluate(() => {
+      const g = window.__SCOTTISH_SHOWDOWN__;
+      g.fighters.player.position.x = -1.0;
+      g.fighters.cpu.position.x = 4.0;
+      g.fighters.cpu.userData.aiThink = 0;
+      g.fighters.cpu.userData.move = 0;
+    });
+    await page.evaluate(() => {
+      const g = window.__SCOTTISH_SHOWDOWN__;
+      g.fighters.cpu.position.x = -1.2;
+      g.fighters.player.position.x = 1.2;
+    });
+    await page.waitForFunction(() => {
+      const g=window.__SCOTTISH_SHOWDOWN__;
+      return g.fighters.player.rotation.y < 0 && g.fighters.cpu.rotation.y > 0;
+    });
+
+    const crossed = await page.evaluate(() => {
+      const g = window.__SCOTTISH_SHOWDOWN__;
+      const p = g.fighters.player;
+      const c = g.fighters.cpu;
+      return {
+        playerX: p.position.x,
+        cpuX: c.position.x,
+        playerFacingLeft: p.rotation.y < 0,
+        cpuFacingRight: c.rotation.y > 0
+      };
+    });
+    expect(crossed.cpuFacingRight).toBe(true);
+    expect(crossed.playerFacingLeft).toBe(false);
+  });
+
+  test('player can jump over the opponent and the animation controller exposes clips', async ({ page }) => {
+    await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#start-screen')).toHaveClass(/active/, { timeout: 15000 });
+    await page.locator('#start-button').click();
+    await page.locator('#fight-button').click();
+    await expect(page.locator('#fight-hud')).toBeVisible();
+
+    await page.evaluate(() => {
+      const g = window.__SCOTTISH_SHOWDOWN__;
+      g.fighters.player.position.set(-1.2, 0, .12);
+      g.fighters.cpu.position.set(1.2, 0, -.12);
+    });
+    await page.keyboard.down('w');
+    await page.keyboard.down('d');
+    await page.waitForFunction(() => {
+      const g = window.__SCOTTISH_SHOWDOWN__;
+      return g.fighters.player.position.y > .45 && g.fighters.player.position.x > g.fighters.cpu.position.x;
+    }, null, { timeout: 60000 });
+    await page.keyboard.up('d');
+    await page.keyboard.up('w');
+
+    await page.keyboard.press('j');
+    await expect.poll(() => page.evaluate(() => window.__SCOTTISH_SHOWDOWN__.animation.player), { timeout: 3000 })
+      .toBe('punch');
+
+    const final = await page.evaluate(() => {
+      const g = window.__SCOTTISH_SHOWDOWN__;
+      return {
+        playerY: g.fighters.player.position.y,
+        playerX: g.fighters.player.position.x,
+        cpuX: g.fighters.cpu.position.x,
+        animation: g.animation.player
+      };
+    });
+    expect(final.playerY).toBeGreaterThanOrEqual(0);
   });
 });

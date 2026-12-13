@@ -86,9 +86,9 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xa9c9d7);
 scene.fog = new THREE.Fog(0xa9c9d7, 28, 58);
-const camera = new THREE.PerspectiveCamera(27, window.innerWidth/window.innerHeight, .1, 120);
-camera.position.set(0,7.2,18.0);
-camera.lookAt(0,1.45,-2.0);
+const camera = new THREE.PerspectiveCamera(32, window.innerWidth/window.innerHeight, .1, 120);
+camera.position.set(0,3.15,15.5);
+camera.lookAt(0,1.35,-.75);
 scene.add(new THREE.HemisphereLight(0xe4f4ff,0x455c4b,1.15));
 const keyLight = new THREE.DirectionalLight(0xffe4bd,2.35);
 keyLight.position.set(-7,13,8);
@@ -404,14 +404,71 @@ function addShirtDetails(body,p,shirtMat,accentMat){
     const fold=box(body,.018,.42,.012,seam,side*.25,1.54,.354);fold.rotation.z=side*.05;
   }
 }
-const CAMERA_FACING_BIAS=.16; // Near-profile opponent facing; only a slight camera-side component remains.
+function setupFighterMixer(body,armL,armR,legL,legR,head){
+  const mixer=new THREE.AnimationMixer(body);
+  const animations={};
+  const clipNames=[
+    'idleBreathing','idleCombat','walkForward','walkBackward','running',
+    'jumpAnticipation','jumpRise','airborneMovement','landing','crouching',
+    'blocking','punch','kick','grab','hitReaction','knockback',
+    'airborneHit','knockdown','getUp','victory','defeat','superAttack'
+  ];
+  const eulerTrack=(objectName,eulerAtTimes)=>{
+    const times=[],values=[];
+    for(const key of eulerAtTimes){
+      times.push(key[0]);
+      const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(key[1],key[2],key[3],'XYZ'));
+      values.push(q.x,q.y,q.z,q.w);
+    }
+    return new THREE.QuaternionKeyframeTrack(`${objectName}.quaternion`,times,values);
+  };
+  const createClip=(name,duration,tracks)=>animations[name]=new THREE.AnimationClip(name,duration,tracks);
+
+  createClip('idleBreathing',1.2,[eulerTrack('LeftShoulderArm',[[0,-.48,0,-.10],[.6,-.43,0,-.08],[1.2,-.48,0,-.10]]),eulerTrack('RightShoulderArm',[[0,-.40,0,.10],[.6,-.35,0,.08],[1.2,-.40,0,.10]])]);
+  createClip('idleCombat',1.2,[eulerTrack('LeftShoulderArm',[[0,-.48,0,-.10],[.6,-.52,0,-.12],[1.2,-.48,0,-.10]]),eulerTrack('RightShoulderArm',[[0,-.40,0,.10],[.6,-.44,0,.12],[1.2,-.40,0,.10]])]);
+  createClip('walkForward',.76,[eulerTrack('LeftUpperLeg',[[0,.48,0,0],[.38,-.52,0,0],[.76,.48,0,0]]),eulerTrack('RightUpperLeg',[[0,-.52,0,0],[.38,.48,0,0],[.76,-.52,0,0]]),eulerTrack('LeftShoulderArm',[[0,.32,0,-.10],[.38,-.30,0,-.10],[.76,.32,0,-.10]]),eulerTrack('RightShoulderArm',[[0,-.30,0,.10],[.38,.32,0,.10],[.76,-.30,0,.10]])]);
+  createClip('walkBackward',.76,[eulerTrack('LeftUpperLeg',[[0,-.48,0,0],[.38,.52,0,0],[.76,-.48,0,0]]),eulerTrack('RightUpperLeg',[[0,.52,0,0],[.38,-.48,0,0],[.76,.52,0,0]])]);
+  createClip('running',.48,[eulerTrack('LeftUpperLeg',[[0,.78,0,0],[.24,-.82,0,0],[.48,.78,0,0]]),eulerTrack('RightUpperLeg',[[0,-.82,0,0],[.24,.78,0,0],[.48,-.82,0,0]]),eulerTrack('HipsAndTorso',[[0,.05,0,0],[.24,.02,0,0],[.48,.05,0,0]])]);
+  createClip('jumpAnticipation',.18,[eulerTrack('HipsAndTorso',[[0,0,0,0],[.18,.18,0,0]]),eulerTrack('LeftUpperLeg',[[0,0,0,0],[.18,-.25,0,0]]),eulerTrack('RightUpperLeg',[[0,0,0,0],[.18,-.25,0,0]])]);
+  createClip('jumpRise',.5,[eulerTrack('LeftUpperLeg',[[0,-.25,0,0],[.5,.48,0,0]]),eulerTrack('RightUpperLeg',[[0,-.25,0,0],[.5,.48,0,0]])]);
+  createClip('airborneMovement',.8,[eulerTrack('LeftUpperLeg',[[0,.48,0,0],[.4,-.25,0,0],[.8,.48,0,0]]),eulerTrack('RightUpperLeg',[[0,-.25,0,0],[.4,.48,0,0],[.8,-.25,0,0]])]);
+  createClip('landing',.32,[eulerTrack('HipsAndTorso',[[0,.22,0,0],[.32,0,0,0]]),eulerTrack('LeftUpperLeg',[[0,.35,0,0],[.32,0,0,0]]),eulerTrack('RightUpperLeg',[[0,.35,0,0],[.32,0,0,0]])]);
+  createClip('crouching',.35,[eulerTrack('HipsAndTorso',[[0,0,0,0],[.35,.18,0,0]]),eulerTrack('LeftUpperLeg',[[0,0,0,0],[.35,.58,0,0]]),eulerTrack('RightUpperLeg',[[0,0,0,0],[.35,.58,0,0]])]);
+  createClip('blocking',.5,[eulerTrack('LeftShoulderArm',[[0,-.48,0,-.10],[.12,-.25,0,-.90],[.5,-.25,0,-.90]]),eulerTrack('RightShoulderArm',[[0,-.40,0,.10],[.12,-.25,0,.90],[.5,-.25,0,.90]])]);
+  createClip('punch',.24,[eulerTrack('RightShoulderArm',[[0,-.40,0,.10],[.10,-1.55,.15,.05],[.24,-.40,0,.10]]),eulerTrack('HipsAndTorso',[[0,0,0,0],[.10,0,.10,.10],[.24,0,0,0]])]);
+  createClip('kick',.32,[eulerTrack('RightUpperLeg',[[0,-.52,0,0],[.17,-1.65,.12,0],[.32,-.52,0,0]]),eulerTrack('HipsAndTorso',[[0,0,0,0],[.17,0,-.12,-.08],[.32,0,0,0]])]);
+  createClip('grab',.38,[eulerTrack('LeftShoulderArm',[[0,-.48,0,-.10],[.18,-1.12,0,-.55],[.38,-.48,0,-.10]]),eulerTrack('RightShoulderArm',[[0,-.40,0,.10],[.18,-1.12,0,.55],[.38,-.40,0,.10]])]);
+  createClip('hitReaction',.24,[eulerTrack('HipsAndTorso',[[0,0,0,0],[.12,0,.05,.18],[.24,0,0,0]]),eulerTrack('LeftShoulderArm',[[0,-.48,0,-.10],[.12,.8,0,-.10],[.24,-.48,0,-.10]]),eulerTrack('RightShoulderArm',[[0,-.40,0,.10],[.12,.8,0,.10],[.24,-.40,0,.10]])]);
+  createClip('knockback',.5,[eulerTrack('HipsAndTorso',[[0,0,0,0],[.25,.25,0,-.35],[.5,.15,0,-.55]])]);
+  createClip('airborneHit',.44,[eulerTrack('HipsAndTorso',[[0,0,0,0],[.22,.55,0,-.28],[.44,.72,0,-.48]]),eulerTrack('NeckAndHead',[[0,0,0,0],[.44,0,0,-.18]])]);
+  createClip('knockdown',.7,[eulerTrack('HipsAndTorso',[[0,0,0,0],[.35,1.35,0,-.25],[.7,1.55,0,-.75]]),eulerTrack('LeftUpperLeg',[[0,0,0,0],[.7,.8,0,0]]),eulerTrack('RightUpperLeg',[[0,0,0,0],[.7,.8,0,0]])]);
+  createClip('getUp',.8,[eulerTrack('HipsAndTorso',[[0,1.55,0,-.75],[.8,0,0,0]])]);
+  createClip('victory',1.4,[eulerTrack('LeftShoulderArm',[[0,-.48,0,-.10],[.35,-2.35,0,-.25],[1.4,-2.35,0,-.25]]),eulerTrack('RightShoulderArm',[[0,-.40,0,.10],[.35,-2.35,0,.25],[1.4,-2.35,0,.25]])]);
+  createClip('defeat',1.0,[eulerTrack('HipsAndTorso',[[0,0,0,0],[.5,.75,0,.35],[1,1.55,0,.65]])]);
+  createClip('superAttack',.72,[eulerTrack('LeftShoulderArm',[[0,-.48,0,-.10],[.31,-1.5,0,-.35],[.72,-.48,0,-.10]]),eulerTrack('RightShoulderArm',[[0,-.40,0,.10],[.31,-1.5,0,.35],[.72,-.40,0,.10]]),eulerTrack('HipsAndTorso',[[0,0,0,0],[.31,0,.25,.06],[.72,0,0,0]])]);
+
+  const actions={};
+  for(const name of clipNames)actions[name]=mixer.clipAction(animations[name]);
+  mixer.animations=animations;
+  actions.idleCombat.play();
+  mixer.currentAction=actions.idleCombat;
+  mixer.animationController={actions,clipNames,currentName:'idleCombat',
+    play(name,crossfade=.12){
+      const action=actions[name];
+      if(!action||this.currentName===name)return;
+      if(mixer.currentAction)action.reset().fadeIn(crossfade);else action.reset();
+      if(mixer.currentAction)mixer.currentAction.crossFadeTo(action,crossfade,false);
+      action.play();
+      mixer.currentAction=action;this.currentName=name;
+    }};
+  return mixer;
+}
 function updateFighterFacing(fighter,opponent,dt=0,snap=false){
   if(!fighter||!opponent)return;
   const dx=opponent.position.x-fighter.position.x;
   if(Math.abs(dx)<.025)return;
-  // Character local forward is +Z. The opponent side is the primary target; a small +Z bias
-  // creates the same readable three-quarter combat profile on both sides.
-  const targetYaw=Math.atan2(Math.sign(dx),CAMERA_FACING_BIAS);
+  // Character local forward is +Z. Face directly along the shared combat lane.
+  const targetYaw=Math.atan2(dx,0);
   if(snap){fighter.rotation.y=targetYaw;return;}
   const delta=Math.atan2(Math.sin(targetYaw-fighter.rotation.y),Math.cos(targetYaw-fighter.rotation.y));
   fighter.rotation.y+=delta*Math.min(1,dt*14);
@@ -419,11 +476,14 @@ function updateFighterFacing(fighter,opponent,dt=0,snap=false){
 
 function buildFighter(p,side){
   const root=new THREE.Group();root.position.set(side==='left'?-2.45:2.45,0,side==='left'?.12:-.12);
+  root.name=side==='left'?'PlayerFighter':'CpuFighter';
   const body=new THREE.Group();root.add(body);
+  body.name='HipsAndTorso';
   const skin=material(p.skin||'#a9785b',.9),shirt=material(p.shirt||'#55728b',.82),pants=material(p.pants||'#263545',.9),hair=material(p.hair||'#241f1d',.92);
   const dark=material('#202832'),accent=material('#d5b779',.48,.16);
   // Legs use tapered, rounded geometry and separate shoes instead of block-like toy limbs.
   const legL=limb(body,pants,'leg'),legR=limb(body,pants,'leg');
+  legL.name='LeftUpperLeg';legR.name='RightUpperLeg';
   legL.position.set(-.185,.89,0);legR.position.set(.185,.89,0);
   const shoesMat=material(p.shoeColor||'#242a30',.68);
   for(const leg of [legL,legR]){
@@ -472,6 +532,7 @@ function buildFighter(p,side){
   }
   // Sleeves and arms are articulated; neutral pose is a guarded fighting stance.
   const armL=limb(body,shirt,'arm',p.skin||'#a9785b'),armR=limb(body,shirt,'arm',p.skin||'#a9785b');
+  armL.name='LeftShoulderArm';armR.name='RightShoulderArm';
   armL.position.set(-.415,1.79,.005);armR.position.set(.415,1.79,.005);
   armL.rotation.set(-.48,0,-.10);armR.rotation.set(-.40,0,.10);
   // A small sleeve cuff and forearm seam give the arms a tailored finish.
@@ -481,6 +542,7 @@ function buildFighter(p,side){
   }
   cylinder(body,.095,.115,.19,skin,0,2.00,0);
   const head=new THREE.Group();body.add(head);head.position.set(0,2.27,.015);
+  head.name='NeckAndHead';
   addHair(head,p);addSculptedFace(head,p,skin,hair);
   if(p.accessory==='lanyard'){
     const strap=box(body,.025,.50,.018,material(p.lanyardColor||'#9c3338'),-.045,1.57,.30);strap.rotation.z=-.12;
@@ -510,7 +572,8 @@ function buildFighter(p,side){
   box(body,.49*(p.build||1),.055,.30,material('#25292d'),0,1.08,.01);
   // Facing is assigned from the opponent's world position after both fighters exist.
   const shadow=new THREE.Mesh(new THREE.CircleGeometry(.55,28),new THREE.MeshBasicMaterial({color:0x02070c,transparent:true,opacity:.34,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.026;shadow.scale.set(1.2,.65,1);root.add(shadow);
-  root.userData={profile:p,side,body,armL,armR,legL,legR,head,shadow,action:'idle',actionTime:0,cooldown:0,health:100,meter:0,blocking:false,crouching:false,vy:0,hitFlash:0,aiThink:0,move:0,alive:true};
+  const mixer=setupFighterMixer(body,armL,armR,legL,legR,head);
+  root.userData={profile:p,side,body,armL,armR,legL,legR,head,shadow,mixer,animations:mixer.animations,action:'idle',actionTime:0,cooldown:0,health:100,meter:0,blocking:false,crouching:false,vy:0,hitFlash:0,aiThink:0,move:0,alive:true};
   scene.add(root);
   return root;
 }
@@ -518,6 +581,7 @@ function disposeFighter(f){if(!f)return;scene.remove(f);f.traverse(o=>{if(o.geom
 
 function showScreen(name){
   gameState=name;
+  document.body.classList.toggle('in-fight',name==='fight');
   el.start.classList.toggle('active',name==='start');
   el.select.classList.toggle('active',name==='select');
   el.hud.classList.toggle('hidden',name!=='fight');
@@ -676,10 +740,10 @@ function updateEffects(dt){for(let i=effects.length-1;i>=0;i--){const e=effects[
 function playerInput(dt){
   if(!playerFighter)return;const f=playerFighter,u=f.userData;
   const left=keys.has('a')||keys.has('arrowleft'),right=keys.has('d')||keys.has('arrowright'),up=keys.has('w')||keys.has('arrowup'),down=keys.has('s')||keys.has('arrowdown');
-  u.blocking=left&&!right;u.crouching=down;let move=0;if(left&&!u.blocking)move-=1;if(right)move+=1;
+  u.blocking=keys.has('shift');u.crouching=down&&!u.blocking;let move=0;if(left)move-=1;if(right)move+=1;
   if(u.cooldown<=0){if(up&&u.vy===0){u.vy=6;playTone(300,.06)} }
   if(!u.blocking&&!u.crouching&&move!==0){f.position.x+=move*3.45*dt;u.move=move}else u.move=0;
-  f.position.x=THREE.MathUtils.clamp(f.position.x,-4.85,-.62);
+  f.position.x=THREE.MathUtils.clamp(f.position.x,-5.75,5.75);
 }
 function cpuAI(dt){
   if(!cpuFighter||!playerFighter)return;const f=cpuFighter,u=f.userData,p=playerFighter.userData;
@@ -687,32 +751,35 @@ function cpuAI(dt){
   if(u.aiThink<=0&&u.cooldown<=.05){
     const cfg=difficulties[difficultyKey];u.aiThink=cfg.think*(.68+Math.random()*.7);
     const dist=Math.abs(d);
-    if(dist>cfg.range+.2){u.move=-1;u.blocking=false}
+    if(dist>cfg.range+.2){u.move=Math.sign(playerFighter.position.x-f.position.x);u.blocking=false}
     else if(Math.random()<cfg.blockChance&&p.action!=='idle'&&p.actionTime>0){u.blocking=true;u.move=0}
+    else if(dist>1.15&&dist<3.2&&u.vy===0&&difficultyKey!=='easy'&&Math.random()<.12){u.vy=5.8;u.move=Math.sign(playerFighter.position.x-f.position.x);playTone(280,.06)}
     else if(Math.random()<cfg.attackChance){
       const r=Math.random();let action=r<.48?'punch':r<.82?'kick':r<.94?'grab':'super';if(action==='super'&&u.meter<100)action='kick';setAction(f,action);
-    }else if(dist>1.4){u.move=-1}
+    }else if(dist>1.4){u.move=Math.sign(playerFighter.position.x-f.position.x)}
   }
-  if(u.move&&Math.abs(d)>1.15)f.position.x-=2.6*dt*(difficultyKey==='hard'?1.12:1);
-  f.position.x=THREE.MathUtils.clamp(f.position.x,.62,4.85);
+  if(u.move)f.position.x+=u.move*2.6*dt*(difficultyKey==='hard'?1.12:1);
+  f.position.x=THREE.MathUtils.clamp(f.position.x,-5.75,5.75);
 }
 function animateModel(f,time,dt){
   if(!f)return;const u=f.userData;u.cooldown=Math.max(0,u.cooldown-dt);u.actionTime=Math.max(0,u.actionTime-dt);u.hitFlash=Math.max(0,u.hitFlash-dt);
   if(u.actionTime<=0&&['punch','kick','grab','super','hit'].includes(u.action)){u.action='idle'}
   u.vy-=17*dt;f.position.y+=u.vy*dt;if(f.position.y<0){f.position.y=0;u.vy=0}
-  const t=time;const moving=Math.abs(u.move)>.01;const block=u.blocking;const crouch=u.crouching;
-  u.body.position.y=(Math.sin(t*3.3+(u.side==='left'?0:1))*.025)+(crouch?-.28:0);
+  const t=time;const moving=Math.abs(u.move)>.01;const crouch=u.crouching;
+  u.body.position.y=Math.sin(t*3.3+(u.side==='left'?0:1))*.018+(crouch?-.28:0);
   u.body.scale.y=crouch?.88:1;
-  u.armL.rotation.x=-.48;u.armR.rotation.x=-.40;u.armL.rotation.z=-.10;u.armR.rotation.z=.10;
-  u.legL.rotation.x=moving?Math.sin(t*11)*.58:Math.sin(t*2)*.035;u.legR.rotation.x=moving?-Math.sin(t*11)*.58:-Math.sin(t*2)*.035;
-  if(block){u.armL.rotation.z=-.9;u.armR.rotation.z=.9;u.armL.rotation.x=-.25;u.armR.rotation.x=-.25}
-  if(u.action==='punch'){u.armR.rotation.x=-1.6*(1-u.actionTime/.24);u.armR.rotation.z=.05;u.body.rotation.y=.08}
-  if(u.action==='kick'){u.legR.rotation.x=-1.65*(1-u.actionTime/.32);u.armL.rotation.z=-.5;u.armR.rotation.z=.5}
-  if(u.action==='grab'){u.armL.rotation.x=-1.1;u.armR.rotation.x=-1.1;u.armL.rotation.z=-.55;u.armR.rotation.z=.55}
-  if(u.action==='super'){u.armL.rotation.x=-1.5;u.armR.rotation.x=-1.5;u.armL.rotation.z=-.35;u.armR.rotation.z=.35;u.body.rotation.y=Math.sin(t*28)*.06}
-  if(u.action==='hit'){u.body.rotation.z=.18*Math.sin(u.actionTime*20);u.armL.rotation.x=.8;u.armR.rotation.x=.8}else u.body.rotation.z=0;
-  if(u.action!=='punch'&&u.action!=='super')u.body.rotation.y=0;
   u.head.rotation.z=Math.sin(t*1.7)*.018;
+  if(u.action==='punch')u.mixer.animationController.play('punch');
+  else if(u.action==='kick')u.mixer.animationController.play('kick');
+  else if(u.action==='grab')u.mixer.animationController.play('grab');
+  else if(u.action==='super')u.mixer.animationController.play('superAttack');
+  else if(u.action==='hit')u.mixer.animationController.play('hitReaction');
+  else if(u.blocking)u.mixer.animationController.play('blocking');
+  else if(u.crouching)u.mixer.animationController.play('crouching');
+  else if(f.position.y>.08)u.mixer.animationController.play(u.vy>0?'jumpRise':'airborneMovement');
+  else if(moving)u.mixer.animationController.play(u.move!==0?'walkForward':'idleCombat');
+  else u.mixer.animationController.play('idleCombat');
+  u.mixer.update(dt);
   if(u.hitFlash>0){u.body.traverse(o=>{if(o.isMesh&&o.material&&o.material.emissive){o.material.emissive.setHex(0x44120a);o.material.emissiveIntensity=u.hitFlash*3}})}
   u.shadow.material.opacity=.32-f.position.y*.07;u.shadow.scale.set(1.2+f.position.y*.06,.65+f.position.y*.06,1);
 }
@@ -726,7 +793,7 @@ function advanceRound(){
   roundTimer=0;roundNumber++;playerFighter.userData.health=100;cpuFighter.userData.health=100;playerFighter.userData.meter=0;cpuFighter.userData.meter=0;
   playerFighter.position.set(-2.45,0,.12);cpuFighter.position.set(2.45,0,-.12);
   updateFighterFacing(playerFighter,cpuFighter,0,true);updateFighterFacing(cpuFighter,playerFighter,0,true);
-  for(const f of [playerFighter,cpuFighter]){const u=f.userData;u.cooldown=0;u.action='idle';u.actionTime=0;u.vy=0;u.blocking=false;u.move=0}
+  for(const f of [playerFighter,cpuFighter]){const u=f.userData;u.cooldown=0;u.action='idle';u.actionTime=0;u.vy=0;u.blocking=false;u.crouching=false;u.move=0;u.mixer.animationController.play('idleCombat',.05)}
   updateHUD();showBanner(`ROUND ${roundNumber} · FIGHT!`,1300);
 }
 function finishMatch(){
@@ -741,12 +808,30 @@ function updateGame(dt,time){
   if(gameState!=='fight'||paused||!playerFighter||!cpuFighter||(matchOver&&roundTimer<=0))return;
   if(roundTimer>0){roundTimer-=dt;if(roundTimer<=0){if(matchOver)finishMatch();else advanceRound()}return}
   playerInput(dt);cpuAI(dt);
+  const dx=cpuFighter.position.x-playerFighter.position.x;
+  if(playerFighter.position.y<.08&&cpuFighter.position.y<.08&&Math.abs(dx)<.58){
+    const push=(dx===0?1:Math.sign(dx))*((.58-Math.abs(dx))*.5);
+    playerFighter.position.x-=push;
+    cpuFighter.position.x+=push;
+  }
+  playerFighter.position.x=THREE.MathUtils.clamp(playerFighter.position.x,-5.75,5.75);
+  cpuFighter.position.x=THREE.MathUtils.clamp(cpuFighter.position.x,-5.75,5.75);
   updateFighterFacing(playerFighter,cpuFighter,dt);updateFighterFacing(cpuFighter,playerFighter,dt);
   animateModel(playerFighter,time,dt);animateModel(cpuFighter,time,dt);
   if(playerFighter.userData.health<=0){endRound('cpu')}else if(cpuFighter.userData.health<=0){endRound('player')}
   updateHUD();
 }
-function frame(t){requestAnimationFrame(frame);const time=t/1000;const dt=Math.min(.033,(t-lastTime)/1000||.016);lastTime=t;updateGame(dt,time);updateEffects(dt);renderer.render(scene,camera)}
+function updateCamera(dt){
+  if(!playerFighter||!cpuFighter)return;
+  const mid=(playerFighter.position.x+cpuFighter.position.x)*.5;
+  const spread=Math.abs(playerFighter.position.x-cpuFighter.position.x);
+  const targetX=THREE.MathUtils.clamp(mid,-1.35,1.35);
+  camera.position.x=THREE.MathUtils.damp(camera.position.x,targetX,3.2,dt);
+  camera.position.y=3.15+(spread>.5?THREE.MathUtils.clamp((spread-4)*.04,0,.18):0);
+  camera.position.z=15.5-(spread>5.5?.35:0);
+  camera.lookAt(targetX,1.35,-.75);
+}
+function frame(t){requestAnimationFrame(frame);const time=t/1000;const dt=Math.min(.033,(t-lastTime)/1000||.016);lastTime=t;updateGame(dt,time);updateEffects(dt);updateCamera(dt);renderer.render(scene,camera)}
 requestAnimationFrame(frame);
 
 function setPause(value){paused=value;el.pause.classList.toggle('hidden',!value);keys.clear()}
@@ -801,4 +886,16 @@ window.addEventListener('resize',()=>{camera.aspect=window.innerWidth/window.inn
 updateStageBackdrop();renderRoster();renderOptions();showScreen('start');
 
 // Read-only inspection hook used by the local acceptance test; it does not alter gameplay.
-window.__SCOTTISH_SHOWDOWN__ = { get stage(){return selectedStage.id;}, get stageCount(){return stages.length;}, get fighters(){return {player:playerFighter,cpu:cpuFighter};}, get camera(){return camera;} };
+window.__SCOTTISH_SHOWDOWN__ = {
+  get stage(){return selectedStage.id},
+  get stageCount(){return stages.length},
+  get fighters(){return {player:playerFighter,cpu:cpuFighter}},
+  get camera(){return camera},
+  get input(){return {keys:Array.from(keys),paused,matchOver}},
+  get animation(){
+    return {
+      player:playerFighter?.userData?.mixer?.animationController?.currentName||null,
+      cpu:cpuFighter?.userData?.mixer?.animationController?.currentName||null
+    };
+  }
+};
