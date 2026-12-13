@@ -29,7 +29,7 @@ const FIGHT_ANIMATION_RIG_URL = './assets/3d/animations/mannequin-man.glb';
 // The School Playground is an original Three.js environment informed by the school
 // Game Court gallery; no school photograph is used as the fighting backdrop.
 const roster = [
-  {id:1,name:'Chandra Mohan',role:'Math Teacher',superName:'ALGEBRA ASSAULT',photo:'chandra-mohan.webp',skin:'#a86f53',hair:'#24201e',shirt:'#aeb9cb',pants:'#202e45',build:.94,hairStyle:'short',moustache:true,glasses:true,accessory:'lanyard'},
+  {id:1,name:'Chandra Mohan',role:'Math Teacher',superName:'BOLO ZUBAAN KESARI',superKey:'kesari',superDuration:3.85,photo:'chandra-mohan.webp',skin:'#a86f53',hair:'#24201e',shirt:'#aeb9cb',pants:'#202e45',build:.94,hairStyle:'short',moustache:true,glasses:true,accessory:'lanyard'},
   {id:2,name:'Sahil',role:'Science Teacher',superName:'MOLECULAR MAYHEM',photo:'sahil.webp',skin:'#9a684e',hair:'#17191a',shirt:'#e9e8e2',pants:'#3e4e3a',build:1.24,hairStyle:'short',beard:true,sleeveless:true},
   {id:3,name:'Namodip',role:'SST Teacher',superName:'HISTORY SHOCKWAVE',photo:'namodip.webp',skin:'#ad7658',hair:'#211a19',shirt:'#a94338',pants:'#e5ded0',build:1.02,hairStyle:'short',moustache:true},
   {id:4,name:'Sanjay Biswas',role:'SST Teacher',superName:'CIVICS CLASH',photo:'sanjay-biswas.webp',skin:'#a56f50',hair:'#272320',shirt:'#f1eee8',pants:'#253143',build:1.02,hairStyle:'short',moustache:true,glasses:true},
@@ -42,7 +42,7 @@ const roster = [
   {id:11,name:'Geet Avinash',role:'Director',superName:'DIRECTOR’S DECISION',photo:'geet-avinash.webp',skin:'#986c51',hair:'#211d1b',shirt:'#c5d3da',pants:'#252b34',build:1.13,hairStyle:'short',beard:true,glasses:true,coat:true},
   {id:12,name:'Pradip',role:'Math Teacher',superName:'NUMBER CRUNCH',photo:'pradip.webp',skin:'#9c6a4e',hair:'#201b1a',shirt:'#e5e8e7',pants:'#252c37',build:.94,hairStyle:'short',moustache:true},
   {id:13,name:'I.W.',role:'English Teacher',superName:'WORD STORM',photo:'iw.webp',skin:'#a9785e',hair:'#272321',shirt:'#d18e9d',pants:'#252e37',build:1.02,hairStyle:'short',beard:true,glasses:true,accessory:'lanyard'},
-  {id:14,name:'S.K.T.',role:'Sanskrit Teacher',superName:'SHLOKA STRIKE',photo:'skt.webp',skin:'#a27359',hair:'#28211e',shirt:'#71899a',pants:'#303745',build:.98,hairStyle:'short',moustache:true,accessory:'lanyard'},
+  {id:14,name:'S.K.T.',role:'Sanskrit Teacher',superName:'DAHI CHURA',superKey:'dahi-chura',superDuration:4.05,photo:'skt.webp',skin:'#a27359',hair:'#28211e',shirt:'#71899a',pants:'#303745',build:.98,hairStyle:'short',moustache:true,accessory:'lanyard'},
   {id:15,name:'Salace',role:'Math Teacher',superName:'GEOMETRY BARRAGE',photo:'salace.webp',skin:'#a06e52',hair:'#24201e',shirt:'#c6c8c7',pants:'#252a31',build:1.08,hairStyle:'short',moustache:true,coat:true},
   {id:16,name:'Pawan',role:'Teacher',superName:'PAWAN POWER',photo:'pawan.webp',skin:'#a8755a',hair:'#171719',shirt:'#b7c4cd',pants:'#292b30',build:1.01,hairStyle:'side',moustache:true,moustacheStyle:'thin',glasses:true,glassesStyle:'rect',accessory:'lanyard',lanyardColor:'#a52e3a',tie:true,tieColor:'#1c2d4b',pinstripe:true,faceWidth:.92,faceHeight:1.06},
   {id:17,name:'Coach 3',role:'Physical Education',superName:'SPRINT SMASH',photo:'coach-3.webp',skin:'#a9785c',hair:'#25201d',shirt:'#a4aeb5',pants:'#293b45',build:1.12,hairStyle:'short',moustache:true,accessory:'lanyard'},
@@ -112,6 +112,7 @@ let bannerTimer = null, toastTimer = null, roundTransitionTimer = null;
 let roundTransitionPending = false;
 let audioCtx = null;
 const effects = [];
+let activeSuperSequence = null;
 
 // Three.js scene: perspective 2.5D camera with a deep, fully modelled school playground.
 let renderer;
@@ -955,6 +956,7 @@ async function startMatch(){
     }
 
     // Clean up any previous match before building the next one.
+    disposeSuperSequence();
     if (playerFighter) { disposeFighter(playerFighter); playerFighter = null; }
     if (cpuFighter) { disposeFighter(cpuFighter); cpuFighter = null; }
     clearTimeout(roundTransitionTimer); roundTransitionTimer = null; roundTransitionPending = false;
@@ -1037,8 +1039,10 @@ function setAction(f,action){
   const data={punch:{damage:7,range:1.62,duration:.24,cool:.34,meter:13,hitTime:.12},kick:{damage:10,range:1.82,duration:.32,cool:.5,meter:16,hitTime:.17},grab:{damage:13,range:1.45,duration:.38,cool:.62,meter:18,hitTime:.2},super:{damage:24,range:2.65,duration:.72,cool:1.1,meter:0,hitTime:.31}}[action];
   u.action=action;
   u.actionTime=u.rigged?(RIGGED_ACTION_SECONDS[action==='super'?'superAttack':action]||data.duration):data.duration;
+  if(action==='super'&&u.profile?.superDuration)u.actionTime=Math.max(u.actionTime,u.profile.superDuration);
   u.cooldown=data.cool;u.actionDone=false;
   if(action==='super')u.meter=0;
+  const customSuper=action==='super'?startCharacterSuper(f,target):false;
   if(tu&&Math.abs(f.position.x-target.position.x)<=data.range){
     const hitHeight=Math.abs(f.position.y-target.position.y)<1.15;
     if(hitHeight){
@@ -1050,7 +1054,7 @@ function setAction(f,action){
         tu.health=Math.max(0,tu.health-damage);tu.hitFlash=.2;tu.action='hit';tu.actionTime=tu.rigged?.48:.24;tu.vy=action==='super'?1.25:.35;
         u.meter=Math.min(100,u.meter+data.meter);
         spawnImpact(target.position.clone().add(new THREE.Vector3(0,1.55,.5)),action==='super');
-        if(action==='super')showBanner(u.profile.superName||'SPECIAL MOVE!',900);
+        if(action==='super'&&!customSuper)showBanner(u.profile.superName||'SPECIAL MOVE!',900);
         else if(action==='grab')showToast('GRAB CONNECTED');
         playTone(action==='super'?110:action==='kick'?170:220,action==='super'?.28:.08,action==='super'?'sawtooth':'triangle');
       }else{showToast('BLOCKED!');playTone(130,.05)}
@@ -1068,6 +1072,283 @@ function spawnImpact(pos,big=false){
   if(big){const ring=new THREE.Mesh(new THREE.TorusGeometry(.6,.06,8,32),new THREE.MeshBasicMaterial({color:0xffcd70,transparent:true,opacity:.95}));ring.position.copy(pos);ring.rotation.x=Math.PI/2;scene.add(ring);effects.push({mesh:ring,v:new THREE.Vector3(0,0,0),life:.45,ring:true})}
 }
 function updateEffects(dt){for(let i=effects.length-1;i>=0;i--){const e=effects[i];e.life-=dt;if(e.ring){e.mesh.scale.multiplyScalar(1+dt*3);e.mesh.material.opacity=Math.max(0,e.life/.45)}else{e.mesh.position.addScaledVector(e.v,dt);e.v.y-=6*dt;e.mesh.material.opacity=Math.max(0,e.life/.5)}if(e.life<=0){scene.remove(e.mesh);e.mesh.geometry.dispose();e.mesh.material.dispose();effects.splice(i,1)}}}
+
+// Original character-specific cinematic supers. These are built from Three.js
+// primitives and original choreography; they do not reuse FightKaro assets.
+function makeSuperLabel(text,color='#fff0c9'){
+  const canvas=document.createElement('canvas');
+  canvas.width=1024;canvas.height=220;
+  const ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,1024,220);
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font='900 88px Arial';
+  ctx.lineWidth=12;ctx.strokeStyle='rgba(34,16,10,.86)';
+  ctx.shadowColor='#ff8c24';ctx.shadowBlur=22;
+  ctx.strokeText(text,512,112);
+  ctx.fillStyle=color;ctx.fillText(text,512,112);
+  const texture=new THREE.CanvasTexture(canvas);
+  texture.colorSpace=THREE.SRGBColorSpace;
+  const sprite=new THREE.Sprite(new THREE.SpriteMaterial({
+    map:texture,transparent:true,depthWrite:false,depthTest:false
+  }));
+  sprite.scale.set(4.3,.92,1);
+  return sprite;
+}
+function makeSuperRing(parent,radius,color,tube=.045){
+  const mesh=new THREE.Mesh(
+    new THREE.TorusGeometry(radius,tube,8,56),
+    new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9,depthWrite:false})
+  );
+  mesh.rotation.x=Math.PI/2;
+  parent.add(mesh);
+  return mesh;
+}
+function disposeSuperSequence(){
+  if(!activeSuperSequence)return;
+  const group=activeSuperSequence.group;
+  scene.remove(group);
+  group.traverse(node=>{
+    if(node.geometry)node.geometry.dispose();
+    if(node.material){
+      const materials=Array.isArray(node.material)?node.material:[node.material];
+      for(const material of materials){
+        material.map?.dispose?.();
+        material.dispose?.();
+      }
+    }
+  });
+  activeSuperSequence=null;
+}
+function buildKesariSequence(owner,target){
+  const group=new THREE.Group();
+  const x=(owner.position.x+target.position.x)*.5;
+  const z=(owner.position.z+target.position.z)*.5-.35;
+  group.position.set(x,0,z);
+  scene.add(group);
+
+  const tin=new THREE.Group();
+  tin.position.set(-.42,.12,0);
+  group.add(tin);
+  const tinBody=new THREE.Mesh(
+    new THREE.CylinderGeometry(.43,.43,.94,32),
+    new THREE.MeshStandardMaterial({color:0xb51f2c,metalness:.48,roughness:.3})
+  );
+  tinBody.position.y=.63;tinBody.castShadow=true;tin.add(tinBody);
+  const tinTop=new THREE.Mesh(
+    new THREE.CylinderGeometry(.45,.45,.10,32),
+    new THREE.MeshStandardMaterial({color:0xe9b84d,metalness:.72,roughness:.23})
+  );
+  tinTop.position.y=1.13;tin.add(tinTop);
+  const tinBase=new THREE.Mesh(
+    new THREE.TorusGeometry(.41,.035,8,40),
+    new THREE.MeshStandardMaterial({color:0xf4d17a,metalness:.7,roughness:.24})
+  );
+  tinBase.position.y=.18;tin.add(tinBase);
+  const tinLabel=makeSuperLabel('KESARI','#ffe6a4');
+  tinLabel.position.set(0,.67,.445);tinLabel.scale.set(1.18,.34,1);tin.add(tinLabel);
+
+  const plume=new THREE.Mesh(
+    new THREE.ConeGeometry(.48,1.55,20,1,true),
+    new THREE.MeshBasicMaterial({color:0xff8b20,transparent:true,opacity:.34,side:THREE.DoubleSide,depthWrite:false})
+  );
+  plume.position.set(-.42,2.02,0);group.add(plume);
+  const rings=[
+    makeSuperRing(group,.72,0xffbd42,.055),
+    makeSuperRing(group,1.06,0xe95728,.035),
+    makeSuperRing(group,.54,0xffe39a,.025)
+  ];
+  rings[0].position.set(-.42,.25,0);
+  rings[1].position.set(-.42,.72,0);
+  rings[2].position.set(-.42,1.2,0);
+  const shock=makeSuperRing(group,.7,0xffc64d,.085);
+  shock.position.set(-.42,.12,0);
+  shock.scale.setScalar(.12);
+
+  const particleCount=64;
+  const particles=new THREE.InstancedMesh(
+    new THREE.SphereGeometry(.052,8,7),
+    new THREE.MeshBasicMaterial({color:0xff9d24}),
+    particleCount
+  );
+  particles.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  group.add(particles);
+  const label=makeSuperLabel('BOLO ZUBAAN KESARI!','#ffe8a5');
+  label.position.set(0,3.55,-.05);group.add(label);
+  const dummy=new THREE.Object3D();
+
+  return {key:'kesari',name:'BOLO ZUBAAN KESARI',group,owner,target,duration:3.85,elapsed:0,
+    tin,plume,rings,shock,particles,particleCount,label,dummy};
+}
+function buildDahiChuraSequence(owner,target){
+  const group=new THREE.Group();
+  const x=(owner.position.x+target.position.x)*.5;
+  const z=(owner.position.z+target.position.z)*.5-.38;
+  group.position.set(x,0,z);
+  scene.add(group);
+
+  const bowl=new THREE.Group();
+  bowl.position.set(-.5,.06,.08);group.add(bowl);
+  const profile=[
+    new THREE.Vector2(0,.06),new THREE.Vector2(.38,.06),new THREE.Vector2(.58,.13),
+    new THREE.Vector2(.76,.39),new THREE.Vector2(.79,.47),new THREE.Vector2(.71,.45),
+    new THREE.Vector2(.62,.26),new THREE.Vector2(.43,.16),new THREE.Vector2(0,.16)
+  ];
+  const bowlMesh=new THREE.Mesh(
+    new THREE.LatheGeometry(profile,36),
+    new THREE.MeshStandardMaterial({color:0x9a5734,metalness:.42,roughness:.32,side:THREE.DoubleSide})
+  );
+  bowlMesh.castShadow=true;bowl.add(bowlMesh);
+  const rim=new THREE.Mesh(
+    new THREE.TorusGeometry(.77,.055,10,48),
+    new THREE.MeshStandardMaterial({color:0xe9bd78,metalness:.62,roughness:.25})
+  );
+  rim.rotation.x=Math.PI/2;rim.position.y=.46;bowl.add(rim);
+  const curd=new THREE.Mesh(
+    new THREE.SphereGeometry(.63,28,18),
+    new THREE.MeshStandardMaterial({color:0xfff8e8,roughness:.28,metalness:.01})
+  );
+  curd.scale.set(1,.20,1);curd.position.y=.34;bowl.add(curd);
+  const curdSwirl=makeSuperRing(bowl,.47,0xffdf9b,.035);
+  curdSwirl.position.y=.39;
+
+  const spoon=new THREE.Group();
+  spoon.position.set(.65,.42,.12);group.add(spoon);
+  const handle=new THREE.Mesh(
+    new THREE.CylinderGeometry(.035,.045,.95,12),
+    new THREE.MeshStandardMaterial({color:0xd7dce1,metalness:.83,roughness:.2})
+  );
+  handle.position.y=.47;spoon.add(handle);
+  const spoonHead=new THREE.Mesh(
+    new THREE.SphereGeometry(.19,16,12),
+    new THREE.MeshStandardMaterial({color:0xe3e5e7,metalness:.78,roughness:.2})
+  );
+  spoonHead.scale.set(.82,.42,1);spoonHead.position.y=1.0;spoon.add(spoonHead);
+
+  const flakeCount=76;
+  const flakes=new THREE.InstancedMesh(
+    new THREE.SphereGeometry(.058,7,6),
+    new THREE.MeshStandardMaterial({color:0xe9c58e,roughness:.82}),
+    flakeCount
+  );
+  flakes.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  group.add(flakes);
+  const targetBall=new THREE.Mesh(
+    new THREE.SphereGeometry(1,28,22),
+    new THREE.MeshStandardMaterial({
+      color:0xfff9eb,transparent:true,opacity:0,roughness:.55,
+      metalness:0,depthWrite:false
+    })
+  );
+  targetBall.scale.set(.1,.1,.1);group.add(targetBall);
+  const ballFlakes=new THREE.InstancedMesh(
+    new THREE.SphereGeometry(.052,7,6),
+    new THREE.MeshBasicMaterial({color:0xe8c18b}),
+    30
+  );
+  ballFlakes.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  group.add(ballFlakes);
+  const wave=makeSuperRing(group,.9,0xfff0cf,.07);
+  wave.position.set(-.5,.12,.08);wave.scale.setScalar(.15);
+  const label=makeSuperLabel('DAHI CHURA!','#fff5d9');
+  label.position.set(0,3.55,-.05);group.add(label);
+  const dummy=new THREE.Object3D();
+
+  return {key:'dahi-chura',name:'DAHI CHURA',group,owner,target,duration:4.05,elapsed:0,
+    bowl,spoon,curdSwirl,flakes,flakeCount,targetBall,ballFlakes,wave,label,dummy};
+}
+function startCharacterSuper(owner,target){
+  const key=owner?.userData?.profile?.superKey;
+  if(key!=='kesari'&&key!=='dahi-chura')return false;
+  disposeSuperSequence();
+  activeSuperSequence=key==='kesari'
+    ?buildKesariSequence(owner,target||owner)
+    :buildDahiChuraSequence(owner,target||owner);
+  owner.userData.actionTime=Math.max(owner.userData.actionTime||0,activeSuperSequence.duration);
+  showBanner(activeSuperSequence.name,2600);
+  playTone(key==='kesari'?145:185,.42,'sawtooth');
+  return true;
+}
+function updateSuperSequence(dt){
+  const s=activeSuperSequence;
+  if(!s)return;
+  s.elapsed+=dt;
+  const t=s.elapsed;
+  const ease=Math.min(1,t/.62);
+  const easeOut=1-Math.pow(1-ease,3);
+
+  if(s.key==='kesari'){
+    s.tin.scale.setScalar(easeOut);
+    s.tin.position.y=.12+Math.sin(t*4.1)*.075;
+    s.tin.rotation.y=t*2.5;
+    s.plume.scale.set(.55+Math.sin(t*5)*.08,Math.min(1.35,t/1.1),.55+Math.sin(t*5)*.08);
+    s.plume.material.opacity=Math.max(0,.34-Math.max(0,t-2.6)*.28);
+    s.rings.forEach((ring,index)=>{
+      ring.rotation.z=(index%2?1:-1)*t*(1.8+index*.45);
+      ring.scale.setScalar(.82+Math.sin(t*4+index)*.12);
+      ring.material.opacity=Math.max(0,.88-Math.max(0,t-2.55)*.72);
+    });
+    const burst=Math.min(1,Math.max(0,(t-1.72)/.62));
+    for(let i=0;i<s.particleCount;i++){
+      const angle=(i/s.particleCount)*Math.PI*2+t*(2.1+(i%5)*.08);
+      const rise=(i*.618+t*.72)%1;
+      const radius=.58+.22*Math.sin(i*1.7+t*2)+burst*1.95;
+      s.dummy.position.set(-.42+Math.cos(angle)*radius,.35+rise*(2.25+burst*.8),Math.sin(angle)*radius*.56);
+      const size=.72+.42*Math.sin(i*3.2+t*5);
+      s.dummy.scale.setScalar(Math.max(.18,size));
+      s.dummy.rotation.set(angle,t+i*.2,angle*.5);
+      s.dummy.updateMatrix();s.particles.setMatrixAt(i,s.dummy.matrix);
+    }
+    s.particles.instanceMatrix.needsUpdate=true;
+    s.shock.scale.setScalar(.12+burst*2.9);
+    s.shock.material.opacity=Math.max(0,.92-burst*.82);
+    s.label.position.y=3.25+Math.sin(t*3)*.08;
+    s.label.material.opacity=Math.max(0,1-Math.max(0,t-3.05)*1.2);
+  }else if(s.key==='dahi-chura'){
+    s.bowl.scale.setScalar(easeOut);
+    s.bowl.position.y=.06+Math.sin(t*3.3)*.055;
+    s.curdSwirl.rotation.z=t*2.8;
+    s.spoon.rotation.z=-.7+Math.sin(t*3.6)*.55;
+    s.wave.scale.setScalar(.15+Math.min(1,Math.max(0,(t-1.35)/.6))*2.4);
+    s.wave.material.opacity=Math.max(0,.88-Math.max(0,t-2.9)*.8);
+    const burst=Math.min(1,Math.max(0,(t-1.2)/1.1));
+    for(let i=0;i<s.flakeCount;i++){
+      const angle=(i/s.flakeCount)*Math.PI*2+t*(1.6+(i%7)*.035);
+      const height=(i*.381+t*.9)%1;
+      const radius=.62+.20*Math.sin(i*2.2+t*2)+burst*1.1;
+      s.dummy.position.set(-.5+Math.cos(angle)*radius,.45+height*(1.8+burst*.9),.08+Math.sin(angle)*radius*.66);
+      s.dummy.scale.set(.7,1.15,.44);
+      s.dummy.rotation.set(angle*.4,t*2+i,angle);
+      s.dummy.updateMatrix();s.flakes.setMatrixAt(i,s.dummy.matrix);
+    }
+    s.flakes.instanceMatrix.needsUpdate=true;
+    const target=s.target;
+    if(target){
+      s.targetBall.position.set(target.position.x-s.group.position.x,1.28,target.position.z-s.group.position.z);
+      const cage=Math.min(1.32,Math.max(.08,(t-1.15)*1.05));
+      s.targetBall.scale.set(cage,cage*1.12,cage);
+      s.targetBall.material.opacity=t<1.35?0:t<2.3?.58:Math.max(0,.58-(t-2.3)*.62);
+      for(let i=0;i<30;i++){
+        const y=1.28+Math.sin(i*2.41)*.82;
+        const ringRadius=Math.sqrt(Math.max(.08,1-Math.pow((y-1.28)/.96,2)))*cage;
+        const angle=i*2.399+t*1.8;
+        s.dummy.position.set(
+          s.targetBall.position.x+Math.cos(angle)*ringRadius,
+          y,
+          s.targetBall.position.z+Math.sin(angle)*ringRadius
+        );
+        s.dummy.scale.setScalar(t<1.35?0.01:.85);
+        s.dummy.rotation.set(angle,t,0);
+        s.dummy.updateMatrix();s.ballFlakes.setMatrixAt(i,s.dummy.matrix);
+      }
+      s.ballFlakes.instanceMatrix.needsUpdate=true;
+      s.ballFlakes.material.opacity=s.targetBall.material.opacity>0?.95:0;
+    }
+    s.label.position.y=3.25+Math.sin(t*3.4)*.09;
+    s.label.material.opacity=Math.max(0,1-Math.max(0,t-3.25)*1.25);
+  }
+
+  if(t>=s.duration)disposeSuperSequence();
+}
 const JUMP_GRAVITY=18.5;
 const JUMP_IMPULSE=12.2;
 const JUMP_ANTICIPATION=.12;
@@ -1335,6 +1616,7 @@ function advanceRound(){
 function finishMatch(){
   if(!matchOver||!playerFighter||!cpuFighter)return;
   if(!el.result.classList.contains('hidden'))return;
+  disposeSuperSequence();
   if(roundTransitionTimer!==null){clearTimeout(roundTransitionTimer);roundTransitionTimer=null;}
   roundTransitionPending=false;
   roundTimer=0;
@@ -1389,6 +1671,8 @@ function updateGame(dt,time){
   updateHUD();
 }
 function updateCamera(dt){
+  const targetFov=activeSuperSequence?29:32;
+  if(Math.abs(camera.fov-targetFov)>.02){camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,3.2,dt);camera.updateProjectionMatrix();}
   if(!playerFighter||!cpuFighter)return;
   const mid=(playerFighter.position.x+cpuFighter.position.x)*.5;
   const spread=Math.abs(playerFighter.position.x-cpuFighter.position.x);
@@ -1402,7 +1686,7 @@ function updateCamera(dt){
   camera.position.z=15.5-(spread>5.5?.35:0);
   camera.lookAt(targetX,1.35+jumpFollow,-.75);
 }
-function frame(t){requestAnimationFrame(frame);const time=t/1000;const dt=Math.min(.033,(t-lastTime)/1000||.016);lastTime=t;updateGame(dt,time);updateEffects(dt);updateCamera(dt);renderer.render(scene,camera)}
+function frame(t){requestAnimationFrame(frame);const time=t/1000;const dt=Math.min(.033,(t-lastTime)/1000||.016);lastTime=t;updateGame(dt,time);updateEffects(dt);updateSuperSequence(dt);updateCamera(dt);renderer.render(scene,camera)}
 requestAnimationFrame(frame);
 
 function setPause(value){
@@ -1469,6 +1753,7 @@ window.__SCOTTISH_SHOWDOWN__ = {
   get fighters(){return {player:playerFighter,cpu:cpuFighter}},
   get camera(){return camera},
   get input(){return {keys:Array.from(keys),paused,matchOver}},
+  get superSequence(){return activeSuperSequence?{key:activeSuperSequence.key,name:activeSuperSequence.name,elapsed:Number(activeSuperSequence.elapsed.toFixed(2)),duration:activeSuperSequence.duration}:null},
   // Read-only round state for deterministic browser regression diagnostics.
   get match(){return {roundPlayer,roundCpu,roundNumber,roundTimer,matchOver,gameState,resultVisible:!el.result.classList.contains('hidden')}},
   get animation(){
