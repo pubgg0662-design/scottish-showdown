@@ -106,6 +106,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
         cpuHealth: g?.fighters?.cpu?.userData?.health ?? null,
         playerName: g?.fighters?.player?.userData?.profile?.name ?? null,
         cpuName: g?.fighters?.cpu?.userData?.profile?.name ?? null,
+        characterPipeline: g?.characterPipeline ?? null,
       };
     });
 
@@ -119,6 +120,13 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     expect(state.cpuHealth).toBe(100);
     expect(state.playerName).toBe('Chandra Mohan');
     expect(state.cpuName).toBe('Sahil');
+
+    // The default matchup is also the smoke test for both remote GLB loads,
+    // independent skeleton cloning, and the real fighting-animation retarget.
+    expect(state.characterPipeline?.player?.rigged, JSON.stringify(state.characterPipeline)).toBe(true);
+    expect(state.characterPipeline?.cpu?.rigged, JSON.stringify(state.characterPipeline)).toBe(true);
+    expect(state.characterPipeline.player.boneCount).toBeGreaterThanOrEqual(17);
+    expect(state.characterPipeline.cpu.boneCount).toBeGreaterThanOrEqual(17);
 
     // No fatal page errors / no match-start failure.
     const fatal = pageErrors.filter(e => !/favicon/i.test(e));
