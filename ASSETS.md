@@ -4,7 +4,7 @@
 
 The 21 teacher portraits under `assets/teachers/` remain roster/selection references. They are not pasted onto 3D head planes and are not used as face textures.
 
-The fight scene now prefers public rigged human GLBs created by **Vinish.dev**. They are generic fictional characters, not scans or likenesses of the school's teachers. The models are loaded from their official public hosting URLs at runtime; the binary assets are not copied into this repository.
+The fight scene uses public rigged human GLB models created by **Vinish.dev**. They are generic fictional characters, not scans or likenesses of the school's teachers. The GLBs are stored under `assets/3d/characters/` and loaded locally at runtime. This avoids the vendor host's browser CORS restriction and removes the dependency on a third-party model server during play.
 
 The selected character files use a common 17-bone humanoid skeleton with the names `Hips`, `Spine`, `Chest`, `Neck`, `Head`, `UpperArm_L/R`, `LowerArm_L/R`, `Hand_L/R`, `UpperLeg_L/R`, `LowerLeg_L/R` and `Foot_L/R`. The imported scene is cloned with Three.js `SkeletonUtils.clone` so each fighter has an independent skeleton.
 
