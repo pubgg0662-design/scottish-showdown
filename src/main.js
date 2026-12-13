@@ -1431,6 +1431,8 @@ window.__SCOTTISH_SHOWDOWN__ = {
   get fighters(){return {player:playerFighter,cpu:cpuFighter}},
   get camera(){return camera},
   get input(){return {keys:Array.from(keys),paused,matchOver}},
+  // Read-only round state for deterministic browser regression diagnostics.
+  get match(){return {roundPlayer,roundCpu,roundNumber,roundTimer,matchOver,gameState}},
   get animation(){
     return {
       player:playerFighter?.userData?.mixer?.animationController?.currentName||null,
