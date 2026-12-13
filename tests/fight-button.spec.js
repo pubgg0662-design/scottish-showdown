@@ -231,12 +231,8 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     await expect(page.locator('#player-score'))
       .toHaveText('1', { timeout: 60000 });
 
-    // Wait until the game advances to ROUND 2.
-    await expect(page.locator('#round-label'))
-      .toHaveText('ROUND 2', { timeout: 60000 });
-    await expect(page.locator('#cpu-score')).toHaveText('0');
-
-    // Confirm round 2 has fully reset before applying the next test knockout.
+    // Wait for the engine's round state, not only the HUD. The game also has
+    // a wall-clock transition fallback so this remains deterministic under load.
     await expect.poll(() => page.evaluate(() => {
       const state = window.__SCOTTISH_SHOWDOWN__?.match;
       return state ? {
@@ -244,11 +240,14 @@ test.describe('Scottish Showdown - Fight button regression', () => {
         roundTimer: state.roundTimer,
         matchOver: state.matchOver
       } : null;
-    }), { timeout: 10000 }).toEqual({
+    }), { timeout: 15000 }).toEqual({
       roundNumber: 2,
       roundTimer: 0,
       matchOver: false
     });
+
+    await expect(page.locator('#round-label')).toHaveText('ROUND 2');
+    await expect(page.locator('#cpu-score')).toHaveText('0');
 
     // Trigger the second knockout with the same deterministic player-win setup.
     await page.evaluate(() => {
