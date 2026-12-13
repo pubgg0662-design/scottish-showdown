@@ -227,53 +227,60 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     await page.keyboard.up('Shift');
   });
 
-  test('fighters can cross the center, exchange sides, and face opponents', async ({ page }) => {
+  test('fighters can exchange sides and both keep facing the opponent', async ({ page }) => {
     await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#start-screen')).toHaveClass(/active/, { timeout: 15000 });
     await page.locator('#start-button').click();
     await page.locator('#fight-button').click();
     await expect(page.locator('#fight-hud')).toBeVisible();
 
+    // First arrangement: the player is left of the CPU and must face right.
     await page.evaluate(() => {
-      const g = window.__SCOTTISH_SHOWDOWN__;
-      g.fighters.player.position.x = 1.2;
-      g.fighters.cpu.position.x = -1.2;
+      const { player, cpu } = window.__SCOTTISH_SHOWDOWN__.fighters;
+      player.position.x = -1.2;
+      cpu.position.x = 1.2;
     });
     await page.waitForFunction(() => {
-      const g = window.__SCOTTISH_SHOWDOWN__;
-      return g.fighters.player.position.x > g.fighters.cpu.position.x;
+      const { player, cpu } = window.__SCOTTISH_SHOWDOWN__.fighters;
+      return player.rotation.y > 0 && cpu.rotation.y < 0;
     });
-
-    await page.evaluate(() => {
-      const g = window.__SCOTTISH_SHOWDOWN__;
-      g.fighters.player.position.x = -1.0;
-      g.fighters.cpu.position.x = 4.0;
-      g.fighters.cpu.userData.aiThink = 0;
-      g.fighters.cpu.userData.move = 0;
-    });
-    await page.evaluate(() => {
-      const g = window.__SCOTTISH_SHOWDOWN__;
-      g.fighters.cpu.position.x = -1.2;
-      g.fighters.player.position.x = 1.2;
-    });
-    await page.waitForFunction(() => {
-      const g=window.__SCOTTISH_SHOWDOWN__;
-      return g.fighters.player.rotation.y < 0 && g.fighters.cpu.rotation.y > 0;
-    });
-
-    const crossed = await page.evaluate(() => {
-      const g = window.__SCOTTISH_SHOWDOWN__;
-      const p = g.fighters.player;
-      const c = g.fighters.cpu;
+    const leftSide = await page.evaluate(() => {
+      const { player, cpu } = window.__SCOTTISH_SHOWDOWN__.fighters;
       return {
-        playerX: p.position.x,
-        cpuX: c.position.x,
-        playerFacingLeft: p.rotation.y < 0,
-        cpuFacingRight: c.rotation.y > 0
+        playerLeft: player.position.x < cpu.position.x,
+        playerFacesRight: player.rotation.y > 0,
+        cpuFacesLeft: cpu.rotation.y < 0
       };
     });
-    expect(crossed.cpuFacingRight).toBe(true);
-    expect(crossed.playerFacingLeft).toBe(false);
+    expect(leftSide).toEqual({
+      playerLeft: true,
+      playerFacesRight: true,
+      cpuFacesLeft: true
+    });
+
+    // Swap their world positions: each fighter must turn through the opponent.
+    await page.evaluate(() => {
+      const { player, cpu } = window.__SCOTTISH_SHOWDOWN__.fighters;
+      player.position.x = 1.2;
+      cpu.position.x = -1.2;
+    });
+    await page.waitForFunction(() => {
+      const { player, cpu } = window.__SCOTTISH_SHOWDOWN__.fighters;
+      return player.rotation.y < 0 && cpu.rotation.y > 0;
+    });
+    const rightSide = await page.evaluate(() => {
+      const { player, cpu } = window.__SCOTTISH_SHOWDOWN__.fighters;
+      return {
+        playerRight: player.position.x > cpu.position.x,
+        playerFacesLeft: player.rotation.y < 0,
+        cpuFacesRight: cpu.rotation.y > 0
+      };
+    });
+    expect(rightSide).toEqual({
+      playerRight: true,
+      playerFacesLeft: true,
+      cpuFacesRight: true
+    });
   });
 
   test('player clears the opponent vertically, crosses, lands behind them, and keeps facing', async ({ page }) => {
