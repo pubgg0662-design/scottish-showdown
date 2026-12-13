@@ -818,7 +818,9 @@ function buildRiggedFighter(profile, side, modelGltf, fightGltf) {
   const sourceBounds = new THREE.Box3().setFromObject(model);
   const sourceHeight = sourceBounds.getSize(new THREE.Vector3()).y;
   if (!Number.isFinite(sourceHeight) || sourceHeight < .5) throw new Error('Character model has an invalid bind-pose height.');
-  const fitScale = 2.68 / sourceHeight;
+  // Keep adult fighters below the 2.22-unit school doorway height.
+  // The previous 2.68-unit target made foreground fighters dwarf the stage.
+  const fitScale = 1.95 / sourceHeight;
   model.scale.setScalar(fitScale);
   model.position.y = -sourceBounds.min.y * fitScale;
   model.traverse(node => {
@@ -1392,10 +1394,13 @@ function updateCamera(dt){
   const spread=Math.abs(playerFighter.position.x-cpuFighter.position.x);
   const targetX=THREE.MathUtils.clamp(mid,-1.35,1.35);
   const jumpHeight=Math.max(playerFighter.position.y,cpuFighter.position.y,0);
+  // Track most of the jump arc so the whole fighter remains visible.
+  // The old 0.22/0.25 follow left airborne characters clipped above the screen.
+  const jumpFollow=jumpHeight*.72;
   camera.position.x=THREE.MathUtils.damp(camera.position.x,targetX,3.2,dt);
-  camera.position.y=3.15+jumpHeight*.22+(spread>5.5?.18:0);
+  camera.position.y=3.15+jumpFollow+(spread>5.5?.18:0);
   camera.position.z=15.5-(spread>5.5?.35:0);
-  camera.lookAt(targetX,1.35+jumpHeight*.25,-.75);
+  camera.lookAt(targetX,1.35+jumpFollow,-.75);
 }
 function frame(t){requestAnimationFrame(frame);const time=t/1000;const dt=Math.min(.033,(t-lastTime)/1000||.016);lastTime=t;updateGame(dt,time);updateEffects(dt);updateCamera(dt);renderer.render(scene,camera)}
 requestAnimationFrame(frame);
