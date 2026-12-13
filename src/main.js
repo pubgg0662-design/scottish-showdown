@@ -1457,3 +1457,11 @@ window.__SCOTTISH_SHOWDOWN__ = {
     };
   }
 };
+
+// The static start screen is visible before this module's top-level imports finish.
+// Enable it only after the engine, listeners, roster and debug hooks are initialized.
+const startButton = $('start-button');
+startButton.disabled = false;
+startButton.removeAttribute('aria-busy');
+startButton.innerHTML = 'ENTER THE ARENA <span>→</span>';
+window.__SCOTTISH_SHOWDOWN_READY__ = true;
