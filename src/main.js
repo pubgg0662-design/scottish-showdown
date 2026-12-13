@@ -1242,7 +1242,7 @@ function buildDahiChuraSequence(owner,target){
   targetBall.scale.set(.1,.1,.1);group.add(targetBall);
   const ballFlakes=new THREE.InstancedMesh(
     new THREE.SphereGeometry(.052,7,6),
-    new THREE.MeshBasicMaterial({color:0xe8c18b}),
+    new THREE.MeshBasicMaterial({color:0xe8c18b,transparent:true,opacity:0}),
     30
   );
   ballFlakes.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -1269,6 +1269,7 @@ function startCharacterSuper(owner,target){
   return true;
 }
 function updateSuperSequence(dt){
+  if(paused)return;
   const s=activeSuperSequence;
   if(!s)return;
   s.elapsed+=dt;
