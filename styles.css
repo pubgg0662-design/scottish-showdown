@@ -21,3 +21,7 @@ body.in-fight .brand{opacity:0;visibility:hidden}
 #footer-note .asset-credit a{color:#d5e4f0;text-decoration:underline;text-underline-offset:2px}
 #footer-note .asset-credit a:hover{color:#ffda8d}
 @media(max-width:600px){#footer-note{width:96%;white-space:normal;text-align:center;line-height:1.35}#footer-note .asset-credit{display:block;margin-left:0}}
+
+
+/* Wait state on the start screen until top-level engine imports have completed. */
+.primary-button:disabled{cursor:wait;opacity:.82;filter:saturate(.72);transform:none;box-shadow:0 4px 0 #9a5a22,0 8px 20px #0005}
