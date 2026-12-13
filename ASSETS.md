@@ -1,9 +1,66 @@
 # Asset and Licensing Notes
 
-## Character and environment
+## Character system
 
-- The 21 teacher portraits under `assets/teachers/` are local project assets used as character references.
-- The fighters in `src/main.js` are original procedural 3D character geometry built in Three.js.
+The 21 teacher portraits under `assets/teachers/` remain roster/selection references. They are not pasted onto 3D head planes and are not used as face textures.
+
+The fight scene now prefers public rigged human GLBs created by **Vinish.dev**. They are generic fictional characters, not scans or likenesses of the school's teachers. The models are loaded from their official public hosting URLs at runtime; the binary assets are not copied into this repository.
+
+The selected character files use a common 17-bone humanoid skeleton with the names `Hips`, `Spine`, `Chest`, `Neck`, `Head`, `UpperArm_L/R`, `LowerArm_L/R`, `Hand_L/R`, `UpperLeg_L/R`, `LowerLeg_L/R` and `Foot_L/R`. The imported scene is cloned with Three.js `SkeletonUtils.clone` so each fighter has an independent skeleton.
+
+### Per-roster character source
+
+All model URLs below are hosted by Vinish.dev and are released under Creative Commons Attribution 4.0 (CC BY 4.0).
+
+| Roster ID | Teacher | Model |
+|---:|---|---|
+| 1 | Chandra Mohan | Older Man in Cardigan |
+| 2 | Sahil | Man in Hoodie |
+| 3 | Namodip | Man in Flannel Shirt |
+| 4 | Sanjay Biswas | Businessman with Briefcase |
+| 5 | Suprita | Woman with Clipboard |
+| 6 | Shree Niwas | Senior Executive |
+| 7 | Kausik | Man in Polo Shirt |
+| 8 | Jaydeep | Retired Man in Sweater Vest |
+| 9 | Sanjay | Man in Three-Piece Suit |
+| 10 | Avinash | Business Man |
+| 11 | Geet Avinash | Man in Blazer and Chinos |
+| 12 | Pradip | Casual Man |
+| 13 | I.W. | Man Walking with Phone |
+| 14 | S.K.T. | Man Carrying Laptop |
+| 15 | Salace | Older Man in Overcoat |
+| 16 | Pawan | Male Presenter |
+| 17 | Coach 3 | Man in Shorts and Cap |
+| 18 | Kunal | Man with Backpack |
+| 19 | Naresh | Grandpa in Tracksuit |
+| 20 | Huk | Retired Gardener |
+| 21 | Bihu | Security Guard |
+
+Source categories:
+- [People](https://vinish.dev/free-3d-models/people)
+- [Casual People](https://vinish.dev/free-3d-models/casual-people)
+- [Business People](https://vinish.dev/free-3d-models/business-people)
+- [Older People](https://vinish.dev/free-3d-models/older-people)
+- [Workers and Jobs](https://vinish.dev/free-3d-models/workers-and-jobs)
+
+## Combat animation source
+
+The game loads Vinish.dev's [36-clip rigged character animation library](https://vinish.dev/free-3d-models/character-animations), specifically the Mannequin Man GLB. The animation source uses a 65-bone Mixamo-named skeleton and includes Fight Idle, Punch, Kick, Block, Hit Reaction, Death, Jump, Crouch, Walk, Walk Backward, Run, Throw, Push and Cheering clips.
+
+The 65-bone clips are retargeted using Three.js `SkeletonUtils.retargetClip` onto the common 17-bone skinned characters. The game controller remains responsible for world-space movement, facing, collision, jumping and hit detection; skeletal clips only pose the character. This intentionally avoids animation root motion fighting with the game controller.
+
+## Attribution
+
+Character models and the Mannequin Man animation source are made by **Vinish.dev** and released under **CC BY 4.0**. This project adapts the assets by cloning, scaling, retargeting animations and using them as school-game fighters. The in-game footer links to the model and animation source pages.
+
+- Models: Vinish.dev, [Free 3D Models](https://vinish.dev/free-3d-models/), CC BY 4.0.
+- Animation source: Vinish.dev, [Free Character Animations](https://vinish.dev/free-3d-models/character-animations), CC BY 4.0.
+- Licence text: [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
+
+## Runtime and fallback
+
+- The 3D assets are fetched at match start. Internet access is required for the licensed character and combat-animation path.
+- GLBs are cached in memory after their first successful download.
+- A failed/timed-out model or animation load falls back to the existing procedural character so the match can still start.
+- No proprietary FightKaro source, models, textures or animation clips are used.
 - The School Playground environment is original procedural Three.js geometry.
-- No proprietary FightKaro source, models, textures, or animation clips are used.
-- No third-party GLB/GLTF character model or external animation clip is bundled in this project.
