@@ -12,7 +12,10 @@ function hasLocalThree() {
 test.describe('Scottish Showdown - Fight button regression', () => {
   test.setTimeout(120000);
   test.beforeEach(async ({ page }) => {
-    // Serve three.js locally when the CDN is unreachable (CI/sandbox/offline).
+    // Asset fetches can take longer on a cold browser cache.
+    page.setDefaultTimeout(30000);
+
+    // Serve Three.js and its add-ons locally when the CDN is unreachable (CI/sandbox/offline).
     await page.route('https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js', async (route) => {
       if (hasLocalThree()) {
         const body = fs.readFileSync(THREE_LOCAL);
@@ -25,6 +28,22 @@ test.describe('Scottish Showdown - Fight button regression', () => {
       if (hasLocalThree()) {
         const body = fs.readFileSync(THREE_LOCAL);
         await route.fulfill({ status: 200, contentType: 'application/javascript', body });
+      } else {
+        await route.continue();
+      }
+    });
+
+    const addonRoot = path.join(ROOT, 'node_modules', 'three', 'examples', 'jsm');
+    await page.route('https://cdn.jsdelivr.net/npm/three@0.161.0/examples/jsm/**', async (route) => {
+      const requestUrl = new URL(route.request().url());
+      const relativePath = requestUrl.pathname.split('/examples/jsm/')[1];
+      const localPath = path.join(addonRoot, ...relativePath.split('/'));
+      if (fs.existsSync(localPath)) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/javascript',
+          body: fs.readFileSync(localPath)
+        });
       } else {
         await route.continue();
       }
@@ -61,7 +80,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
 
     // The match must actually start: select screen hidden, HUD visible.
     await expect(page.locator('#select-screen')).not.toHaveClass(/active/);
-    await expect(page.locator('#fight-hud')).toBeVisible();
+    await expect(page.locator('#fight-hud')).toBeVisible({ timeout: 30000 });
     await expect(page.locator('#start-screen')).not.toHaveClass(/active/);
 
     // HUD is populated with real names.
@@ -113,7 +132,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     await expect(page.locator('#start-screen')).toHaveClass(/active/, { timeout: 15000 });
     await page.locator('#start-button').click();
     await page.locator('#fight-button').click();
-    await expect(page.locator('#fight-hud')).toBeVisible();
+    await expect(page.locator('#fight-hud')).toBeVisible({ timeout: 30000 });
 
     // Quit to select and start again.
     await page.keyboard.press('Escape'); // pause
@@ -123,7 +142,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
 
     // Start a second match.
     await page.locator('#fight-button').click();
-    await expect(page.locator('#fight-hud')).toBeVisible();
+    await expect(page.locator('#fight-hud')).toBeVisible({ timeout: 30000 });
 
     const state = await page.evaluate(() => {
       const g = window.__SCOTTISH_SHOWDOWN__;
@@ -148,7 +167,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     await expect(page.locator('#start-screen')).toHaveClass(/active/, { timeout: 15000 });
     await page.locator('#start-button').click();
     await page.locator('#fight-button').click();
-    await expect(page.locator('#fight-hud')).toBeVisible();
+    await expect(page.locator('#fight-hud')).toBeVisible({ timeout: 30000 });
 
     // Force a decisive 1-round result so the result overlay appears (test-only state nudge).
     await page.evaluate(() => {
@@ -187,7 +206,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     // Rematch.
     await page.locator('#rematch-button').click();
     await expect(page.locator('#result-overlay')).toBeHidden();
-    await expect(page.locator('#fight-hud')).toBeVisible();
+    await expect(page.locator('#fight-hud')).toBeVisible({ timeout: 30000 });
 
     const state = await page.evaluate(() => {
       const g = window.__SCOTTISH_SHOWDOWN__;
@@ -212,7 +231,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     await expect(page.locator('#start-screen')).toHaveClass(/active/, { timeout: 15000 });
     await page.locator('#start-button').click();
     await page.locator('#fight-button').click();
-    await expect(page.locator('#fight-hud')).toBeVisible();
+    await expect(page.locator('#fight-hud')).toBeVisible({ timeout: 30000 });
 
     const startX = await page.evaluate(() => window.__SCOTTISH_SHOWDOWN__.fighters.player.position.x);
     await page.keyboard.down('a');
@@ -232,7 +251,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     await expect(page.locator('#start-screen')).toHaveClass(/active/, { timeout: 15000 });
     await page.locator('#start-button').click();
     await page.locator('#fight-button').click();
-    await expect(page.locator('#fight-hud')).toBeVisible();
+    await expect(page.locator('#fight-hud')).toBeVisible({ timeout: 30000 });
 
     // First arrangement: the player is left of the CPU and must face right.
     await page.evaluate(() => {
@@ -288,7 +307,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     await expect(page.locator('#start-screen')).toHaveClass(/active/, { timeout: 15000 });
     await page.locator('#start-button').click();
     await page.locator('#fight-button').click();
-    await expect(page.locator('#fight-hud')).toBeVisible();
+    await expect(page.locator('#fight-hud')).toBeVisible({ timeout: 30000 });
 
     // Keep the CPU stationary so this test measures the player's real approach and jump.
     await page.evaluate(() => {
