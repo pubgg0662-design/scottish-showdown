@@ -276,40 +276,65 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     expect(crossed.playerFacingLeft).toBe(false);
   });
 
-  test('player can jump over the opponent and the animation controller exposes clips', async ({ page }) => {
+  test('player clears the opponent vertically, crosses, lands behind them, and keeps facing', async ({ page }) => {
     await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#start-screen')).toHaveClass(/active/, { timeout: 15000 });
     await page.locator('#start-button').click();
     await page.locator('#fight-button').click();
     await expect(page.locator('#fight-hud')).toBeVisible();
 
+    // Keep the CPU stationary so this test measures the player's real approach and jump.
     await page.evaluate(() => {
-      const g = window.__SCOTTISH_SHOWDOWN__;
-      g.fighters.player.position.set(-1.2, 0, .12);
-      g.fighters.cpu.position.set(1.2, 0, -.12);
+      const cpu = window.__SCOTTISH_SHOWDOWN__.fighters.cpu;
+      cpu.userData.aiThink = 1000;
+      cpu.userData.cooldown = 1000;
     });
+
+    // Approach until ordinary grounded collision keeps the fighters just outside contact.
+    await page.keyboard.down('d');
+    await page.waitForFunction(() => {
+      const g = window.__SCOTTISH_SHOWDOWN__;
+      return g.fighters.player.position.x > g.fighters.cpu.position.x - 1.0;
+    }, null, { timeout: 60000 });
+    await page.keyboard.up('d');
+
+    const approach = await page.evaluate(() => {
+      const g = window.__SCOTTISH_SHOWDOWN__;
+      return Math.abs(g.fighters.player.position.x - g.fighters.cpu.position.x);
+    });
+    expect(approach).toBeLessThan(1.1);
+
+    // Jump and continue forward. The crossing gate must hold the fighter out
+    // until the feet clear the CPU's measured full height.
     await page.keyboard.down('w');
     await page.keyboard.down('d');
     await page.waitForFunction(() => {
       const g = window.__SCOTTISH_SHOWDOWN__;
-      return g.fighters.player.position.y > .45 && g.fighters.player.position.x > g.fighters.cpu.position.x;
+      const p = g.fighters.player;
+      const c = g.fighters.cpu;
+      return p.userData.jumpState === 'airborne' &&
+        p.position.y > c.userData.characterHeight + .12 &&
+        p.position.x > c.position.x;
     }, null, { timeout: 60000 });
     await page.keyboard.up('d');
     await page.keyboard.up('w');
 
-    await page.keyboard.press('j');
-    await expect.poll(() => page.evaluate(() => window.__SCOTTISH_SHOWDOWN__.animation.player), { timeout: 3000 })
-      .toBe('punch');
-
-    const final = await page.evaluate(() => {
+    await page.waitForFunction(() => {
       const g = window.__SCOTTISH_SHOWDOWN__;
-      return {
-        playerY: g.fighters.player.position.y,
-        playerX: g.fighters.player.position.x,
-        cpuX: g.fighters.cpu.position.x,
-        animation: g.animation.player
-      };
-    });
-    expect(final.playerY).toBeGreaterThanOrEqual(0);
+      const p = g.fighters.player;
+      const c = g.fighters.cpu;
+      return p.userData.jumpState === 'grounded' &&
+        p.position.y === 0 &&
+        p.position.x > c.position.x + .5;
+    }, null, { timeout: 60000 });
+
+    await expect.poll(() => page.evaluate(() => {
+      const g = window.__SCOTTISH_SHOWDOWN__;
+      return g.fighters.player.rotation.y < 0 && g.fighters.cpu.rotation.y > 0;
+    }), { timeout: 10000 }).toBe(true);
+
+    await page.keyboard.press('j');
+    await expect.poll(() => page.evaluate(() => window.__SCOTTISH_SHOWDOWN__.animation.player), { timeout: 5000 })
+      .toBe('punch');
   });
 });
