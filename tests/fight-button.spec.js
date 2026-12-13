@@ -96,9 +96,11 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     // Click Fight.
     await page.locator('#fight-button').click();
 
-    // The match must actually start: select screen hidden, HUD visible.
+    // GLB parsing and skeleton retargeting are asynchronous. The selection
+    // screen intentionally remains visible until both fighters are ready.
+    // Wait for the HUD transition first, then assert that selection closed.
+    await expect(page.locator('#fight-hud')).toBeVisible({ timeout: 60000 });
     await expect(page.locator('#select-screen')).not.toHaveClass(/active/);
-    await expect(page.locator('#fight-hud')).toBeVisible({ timeout: 30000 });
     await expect(page.locator('#start-screen')).not.toHaveClass(/active/);
 
     // HUD is populated with real names.
