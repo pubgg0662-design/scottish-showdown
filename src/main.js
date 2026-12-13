@@ -24,7 +24,7 @@ try {
 }
 const gltfLoader = GLTFLoader ? new GLTFLoader() : null;
 const characterAssetCache = new Map();
-const FIGHT_ANIMATION_RIG_URL = 'https://models.vinish.dev/animations/mannequin-man.glb';
+const FIGHT_ANIMATION_RIG_URL = './assets/3d/animations/mannequin-man.glb';
 
 // The School Playground is an original Three.js environment informed by the school
 // Game Court gallery; no school photograph is used as the fighting backdrop.
@@ -56,27 +56,27 @@ const roster = [
 // not scans or likenesses of the school's teachers. Every selected model uses the
 // same 17-bone rig, so the combat library can be retargeted across the roster.
 const characterModelUrls = {
-  1: 'https://vinish-models.pages.dev/casual-people/older-man-in-cardigan.glb',
-  2: 'https://vinish-models.pages.dev/casual-people/man-in-hoodie.glb',
-  3: 'https://vinish-models.pages.dev/casual-people/man-in-flannel-shirt.glb',
-  4: 'https://vinish-models.pages.dev/business-people/businessman-with-briefcase.glb',
-  5: 'https://vinish-models.pages.dev/business-people/woman-with-clipboard.glb',
-  6: 'https://vinish-models.pages.dev/business-people/senior-executive.glb',
-  7: 'https://vinish-models.pages.dev/casual-people/man-in-polo-shirt.glb',
-  8: 'https://vinish-models.pages.dev/older-people/retired-man-in-sweater-vest.glb',
-  9: 'https://vinish-models.pages.dev/business-people/man-in-three-piece-suit.glb',
-  10: 'https://models.vinish.dev/people/business-man.glb',
-  11: 'https://vinish-models.pages.dev/business-people/man-in-blazer-and-chinos.glb',
-  12: 'https://models.vinish.dev/people/casual-man.glb',
-  13: 'https://vinish-models.pages.dev/business-people/man-walking-with-phone.glb',
-  14: 'https://vinish-models.pages.dev/business-people/man-carrying-laptop.glb',
-  15: 'https://vinish-models.pages.dev/older-people/older-man-in-overcoat.glb',
-  16: 'https://vinish-models.pages.dev/business-people/male-presenter.glb',
-  17: 'https://vinish-models.pages.dev/casual-people/man-in-shorts-and-cap.glb',
-  18: 'https://vinish-models.pages.dev/casual-people/man-with-backpack.glb',
-  19: 'https://vinish-models.pages.dev/older-people/grandpa-in-tracksuit.glb',
-  20: 'https://vinish-models.pages.dev/older-people/retired-gardener.glb',
-  21: 'https://vinish-models.pages.dev/workers-and-jobs/security-guard.glb'
+  1: './assets/3d/characters/01-chandra-mohan.glb',
+  2: './assets/3d/characters/02-sahil.glb',
+  3: './assets/3d/characters/03-namodip.glb',
+  4: './assets/3d/characters/04-sanjay-biswas.glb',
+  5: './assets/3d/characters/05-suprita.glb',
+  6: './assets/3d/characters/06-shree-niwas.glb',
+  7: './assets/3d/characters/07-kausik.glb',
+  8: './assets/3d/characters/08-jaydeep.glb',
+  9: './assets/3d/characters/09-sanjay.glb',
+  10: './assets/3d/characters/10-avinash.glb',
+  11: './assets/3d/characters/11-geet-avinash.glb',
+  12: './assets/3d/characters/12-pradip.glb',
+  13: './assets/3d/characters/13-iw.glb',
+  14: './assets/3d/characters/14-skt.glb',
+  15: './assets/3d/characters/15-salace.glb',
+  16: './assets/3d/characters/16-pawan.glb',
+  17: './assets/3d/characters/17-coach-3.glb',
+  18: './assets/3d/characters/18-kunal.glb',
+  19: './assets/3d/characters/19-naresh.glb',
+  20: './assets/3d/characters/20-huk.glb',
+  21: './assets/3d/characters/21-bihu.glb'
 };
 roster.forEach(profile => { profile.modelUrl = characterModelUrls[profile.id] || null; });
 
