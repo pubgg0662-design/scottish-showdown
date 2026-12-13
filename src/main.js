@@ -1182,7 +1182,7 @@ function animateModel(f,time,dt){
   u.cooldown=Math.max(0,u.cooldown-dt);
   u.actionTime=Math.max(0,u.actionTime-dt);
   u.hitFlash=Math.max(0,u.hitFlash-dt);
-  if(u.actionTime<=0&&['punch','kick','grab','super','hit'].includes(u.action)){
+  if(u.actionTime<=0&&['punch','kick','grab','super','hit','victory','defeat'].includes(u.action)){
     u.action='idle';
   }
 
@@ -1208,6 +1208,10 @@ function animateModel(f,time,dt){
     controller.play('superAttack',.08);
   }else if(u.action==='hit'){
     controller.play('hitReaction',.06);
+  }else if(u.action==='victory'){
+    controller.play('victory',.10);
+  }else if(u.action==='defeat'){
+    controller.play('defeat',.10);
   }else if(u.jumpState==='landing'){
     controller.play('landing',.06);
   }else if(u.jumpState==='airborne'){
@@ -1260,6 +1264,10 @@ function enforceJumpClearance(jumper,opponent){
 function endRound(winner){
   if(roundTimer>0||matchOver)return;roundTimer=2.35;
   if(winner==='player')roundPlayer++;else roundCpu++;
+  const winningFighter=winner==='player'?playerFighter:cpuFighter;
+  const losingFighter=winner==='player'?cpuFighter:playerFighter;
+  if(winningFighter?.userData){winningFighter.userData.action='victory';winningFighter.userData.actionTime=RIGGED_ACTION_SECONDS.victory||1;winningFighter.userData.cooldown=0}
+  if(losingFighter?.userData){losingFighter.userData.action='defeat';losingFighter.userData.actionTime=RIGGED_ACTION_SECONDS.defeat||1.05;losingFighter.userData.cooldown=0}
   updateHUD();showBanner(winner==='player'?'ROUND WON!':'ROUND LOST',1800);playTone(winner==='player'?520:130,.3,'sawtooth');
   if(roundPlayer>=2||roundCpu>=2){matchOver=true;return}
 }
@@ -1419,6 +1427,18 @@ window.__SCOTTISH_SHOWDOWN__ = {
       player:playerFighter?.userData?.mixer?.animationController?.currentName||null,
       cpu:cpuFighter?.userData?.mixer?.animationController?.currentName||null
     };
+  },
+  get characterPipeline(){
+    const details=f=>{
+      const u=f?.userData;
+      return u?{
+        rigged:!!u.rigged,
+        modelUrl:u.modelUrl||null,
+        boneCount:u.targetSkin?.skeleton?.bones?.length||0,
+        characterHeight:u.characterHeight||0
+      }:null;
+    };
+    return {loading:matchStarting,player:details(playerFighter),cpu:details(cpuFighter)};
   },
   get jump(){
     const p=playerFighter?.userData,c=cpuFighter?.userData;
