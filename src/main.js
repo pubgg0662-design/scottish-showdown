@@ -109,6 +109,7 @@ let keys = new Set();
 let lastTime = 0, aiTimer = 0, roundTimer = 0, matchOver = false;
 let matchStarting = false;
 let bannerTimer = null, toastTimer = null, roundTransitionTimer = null;
+let roundTransitionPending = false;
 let audioCtx = null;
 const effects = [];
 
@@ -954,7 +955,7 @@ async function startMatch(){
     // Clean up any previous match before building the next one.
     if (playerFighter) { disposeFighter(playerFighter); playerFighter = null; }
     if (cpuFighter) { disposeFighter(cpuFighter); cpuFighter = null; }
-    clearTimeout(roundTransitionTimer); roundTransitionTimer = null;
+    clearTimeout(roundTransitionTimer); roundTransitionTimer = null; roundTransitionPending = false;
     roundPlayer = 0; roundCpu = 0; roundNumber = 1; matchOver = false; paused = false; roundTimer = 0; aiTimer = 0;
     keys.clear();
     el.result.classList.add('hidden');
@@ -1265,6 +1266,17 @@ function enforceJumpClearance(jumper,opponent){
     u.jumpHasClearedOpponent=true;
   }
 }
+function scheduleRoundTransition(){
+  clearTimeout(roundTransitionTimer);
+  roundTransitionTimer=window.setTimeout(()=>{
+    roundTransitionTimer=null;
+    if(!roundTransitionPending||gameState!=='fight'||!playerFighter||!cpuFighter||paused)return;
+    roundTransitionPending=false;
+    roundTimer=0;
+    if(matchOver)finishMatch();
+    else advanceRound();
+  },Math.max(0,roundTimer)*1000);
+}
 function endRound(winner){
   if(roundTimer>0||matchOver)return;roundTimer=2.35;
   if(winner==='player')roundPlayer++;else roundCpu++;
@@ -1281,17 +1293,12 @@ function endRound(winner){
   // Resolve every round using both the animation-frame countdown and a
   // wall-clock fallback. Rendering pressure must not strand the match in
   // ROUND 1 when multiple WebGL tests are running in parallel.
-  clearTimeout(roundTransitionTimer);
-  roundTransitionTimer=window.setTimeout(()=>{
-    roundTransitionTimer=null;
-    if(gameState!=='fight'||!playerFighter||!cpuFighter)return;
-    roundTimer=0;
-    if(matchOver)finishMatch();
-    else advanceRound();
-  },2350);
+  roundTransitionPending=true;
+  scheduleRoundTransition();
 }
 function advanceRound(){
   if(roundTransitionTimer!==null){clearTimeout(roundTransitionTimer);roundTransitionTimer=null;}
+  roundTransitionPending=false;
   roundTimer=0;
   roundNumber++;
   playerFighter.userData.health=100;
@@ -1327,6 +1334,7 @@ function finishMatch(){
   if(!matchOver||!playerFighter||!cpuFighter)return;
   if(!el.result.classList.contains('hidden'))return;
   if(roundTransitionTimer!==null){clearTimeout(roundTransitionTimer);roundTransitionTimer=null;}
+  roundTransitionPending=false;
   roundTimer=0;
   showScreen('fight');el.touch.classList.add('hidden');
   $('result-kicker').textContent='MATCH COMPLETE';const won=roundPlayer>roundCpu;
@@ -1392,7 +1400,13 @@ function updateCamera(dt){
 function frame(t){requestAnimationFrame(frame);const time=t/1000;const dt=Math.min(.033,(t-lastTime)/1000||.016);lastTime=t;updateGame(dt,time);updateEffects(dt);updateCamera(dt);renderer.render(scene,camera)}
 requestAnimationFrame(frame);
 
-function setPause(value){paused=value;el.pause.classList.toggle('hidden',!value);keys.clear()}
+function setPause(value){
+  if(value&&roundTransitionTimer!==null){clearTimeout(roundTransitionTimer);roundTransitionTimer=null;}
+  paused=value;
+  el.pause.classList.toggle('hidden',!value);
+  keys.clear();
+  if(!value&&roundTransitionPending&&roundTransitionTimer===null)scheduleRoundTransition();
+}
 function openHelp(){el.help.classList.remove('hidden')}
 function closeHelp(){el.help.classList.add('hidden')}
 $('start-button').addEventListener('click',()=>{renderRoster();renderOptions();showScreen('select')});
