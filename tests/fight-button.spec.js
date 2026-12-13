@@ -323,6 +323,66 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     expect(fatal, `page errors: ${fatal.join(' | ')}`).toEqual([]);
   });
 
+  test('Chandra Mohan and S.K.T. trigger their signature super sequences', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+    await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.__SCOTTISH_SHOWDOWN_READY__ === true, null, { timeout: 30000 });
+    await expect(page.locator('#start-screen')).toHaveClass(/active/, { timeout: 15000 });
+    await page.locator('#start-button').click();
+
+    // Chandra Mohan's dedicated super.
+    await page.locator('#player-grid .roster-card').filter({ hasText: 'Chandra Mohan' }).click();
+    await page.locator('#fight-button').click();
+    await expect(page.locator('#fight-hud')).toBeVisible({ timeout: 60000 });
+    await page.evaluate(() => {
+      const { player, cpu } = window.__SCOTTISH_SHOWDOWN__.fighters;
+      player.userData.meter = 100;
+      player.userData.cooldown = 0;
+      cpu.userData.aiThink = 10000;
+      cpu.userData.cooldown = 10000;
+      cpu.userData.move = 0;
+      cpu.position.x = player.position.x + 1.2;
+    });
+    await page.keyboard.press('l');
+    await expect.poll(() => page.evaluate(() => window.__SCOTTISH_SHOWDOWN__.superSequence))
+      .toMatchObject({ key: 'kesari', name: 'BOLO ZUBAAN KESARI' });
+    await expect.poll(
+      () => page.evaluate(() => window.__SCOTTISH_SHOWDOWN__.superSequence),
+      { timeout: 8000 }
+    ).toBeNull();
+
+    // Return to selection and load S.K.T. as Player 1.
+    await page.locator('#pause-button').click();
+    await expect(page.locator('#pause-overlay')).toBeVisible();
+    await page.locator('#quit-button').click();
+    await expect(page.locator('#select-screen')).toHaveClass(/active/);
+    await page.locator('#player-grid .roster-card').filter({ hasText: 'S.K.T.' }).click();
+    await page.locator('#fight-button').click();
+    await expect(page.locator('#fight-hud')).toBeVisible({ timeout: 60000 });
+
+    await page.evaluate(() => {
+      const { player, cpu } = window.__SCOTTISH_SHOWDOWN__.fighters;
+      player.userData.meter = 100;
+      player.userData.cooldown = 0;
+      cpu.userData.aiThink = 10000;
+      cpu.userData.cooldown = 10000;
+      cpu.userData.move = 0;
+      cpu.position.x = player.position.x + 1.2;
+    });
+    await page.keyboard.press('l');
+    await expect.poll(() => page.evaluate(() => window.__SCOTTISH_SHOWDOWN__.superSequence))
+      .toMatchObject({ key: 'dahi-chura', name: 'DAHI CHURA' });
+    await expect.poll(
+      () => page.evaluate(() => window.__SCOTTISH_SHOWDOWN__.superSequence),
+      { timeout: 8000 }
+    ).toBeNull();
+
+    const fatal = pageErrors.filter(e => !/favicon/i.test(e));
+    expect(fatal, `page errors: ${fatal.join(' | ')}`).toEqual([]);
+  });
+
   test('A moves left, D moves right, and Shift blocks independently', async ({ page }) => {
     await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
     // The start screen is present in static HTML; wait for async Three.js imports,
