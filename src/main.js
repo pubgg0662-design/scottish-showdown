@@ -1319,10 +1319,10 @@ function finishMatch(){
 }
 function updateGame(dt,time){
   if(gameState!=='fight'||paused||!playerFighter||!cpuFighter||(matchOver&&roundTimer<=0))return;
-  // Continue skeletal one-shots during the short round-result hold.
-  animateModel(playerFighter,time,dt);
-  animateModel(cpuFighter,time,dt);
   if(roundTimer>0){
+    // Continue skeletal one-shots during the short round-result hold.
+    animateModel(playerFighter,time,dt);
+    animateModel(cpuFighter,time,dt);
     roundTimer-=dt;
     if(roundTimer<=0){
       if(matchOver)finishMatch();
@@ -1333,6 +1333,8 @@ function updateGame(dt,time){
 
   playerInput(dt);
   cpuAI(dt);
+  animateModel(playerFighter,time,dt);
+  animateModel(cpuFighter,time,dt);
 
   // Airborne fighters may only pass through the opponent after their feet clear
   // the opponent's measured head height. Below that height, horizontal movement
