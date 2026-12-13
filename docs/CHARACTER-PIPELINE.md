@@ -46,6 +46,10 @@ Both sequences are authored from Three.js primitives and canvas-generated labels
 
 The sequences have explicit lifetimes, pause/resume behavior, disposal on match exit and a read-only superSequence diagnostic. A Playwright regression test triggers both with a full meter and checks their sequence identifiers.
 
+### Cinematic timing
+
+Signature super-move choreography uses the monotonic browser animation timestamp rather than the capped gameplay frame delta. This keeps the displayed sequence duration close to real time even when the renderer drops below 30 FPS. While the pause overlay is active, the sequence timestamp is refreshed without advancing elapsed time, so resume does not skip the paused interval. The fighter's short skeletal super pose remains independent from the longer prop choreography.
+
 ## Licensing and limits
 
 All listed models and the animation source are CC BY 4.0 assets from Vinish.dev. The in-game footer links to the source pages and `ASSETS.md` records the model assignments and licence.
