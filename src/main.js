@@ -816,18 +816,23 @@ function buildRiggedFighter(profile, side, modelGltf, fightGltf) {
 
   const body = new THREE.Group();
   body.name = 'RiggedFighterPoseRoot';
-  // Measure the skinned vertices rather than relying on each geometry's
-  // cached bind-pose AABB. The broad AABB can mis-estimate GLB height and make
-  // rigged fighters appear several times larger than the doorway and court.
+  // Start the same retargeted idle pose that the player will actually see
+  // before measuring. Fitting only the bind pose is inconsistent: the idle
+  // clip can bend the knees/torso and make the post-load measured height
+  // shorter than the intended doorway-safe scale.
+  const mixer = createRetargetedAnimationController(model, targetSkin, sourceSkin, fightGltf.animations || []);
+  mixer.update(.02); // Finish the short idle fade so the initial pose is sampled.
   model.updateMatrixWorld(true);
-  const sourceBounds = new THREE.Box3().setFromObject(model, true);
-  const sourceHeight = sourceBounds.getSize(new THREE.Vector3()).y;
-  if (!Number.isFinite(sourceHeight) || sourceHeight < .5) throw new Error('Character model has an invalid skinned-vertex height.');
-  // Keep adult fighters at a consistent 1.95-unit height, below the
-  // 2.22-unit school doorway height.
-  const fitScale = 1.95 / sourceHeight;
-  model.scale.setScalar(fitScale);
-  model.position.y = -sourceBounds.min.y * fitScale;
+  const idleBounds = new THREE.Box3().setFromObject(model, true);
+  const idleHeight = idleBounds.getSize(new THREE.Vector3()).y;
+  if (!Number.isFinite(idleHeight) || idleHeight < .5) throw new Error('Character model has an invalid animated skinned-vertex height.');
+
+  // Normalize the rendered idle pose to 1.95 units, below the 2.22-unit
+  // school doorway. Preserve any scale authored into the source GLB.
+  const fitScale = 1.95 / idleHeight;
+  const originalModelY = model.position.y;
+  model.scale.multiplyScalar(fitScale);
+  model.position.y = (originalModelY - idleBounds.min.y) * fitScale;
   model.updateMatrixWorld(true);
   model.traverse(node => {
     if (node.isMesh) {
@@ -838,8 +843,6 @@ function buildRiggedFighter(profile, side, modelGltf, fightGltf) {
   });
   body.add(model);
   root.add(body);
-
-  const mixer = createRetargetedAnimationController(model, targetSkin, sourceSkin, fightGltf.animations || []);
   const shadow = new THREE.Mesh(
     new THREE.CircleGeometry(.58, 32),
     new THREE.MeshBasicMaterial({ color: 0x02070c, transparent: true, opacity: .34, depthWrite: false })
