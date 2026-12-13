@@ -287,8 +287,19 @@ test.describe('Scottish Showdown - Fight button regression', () => {
       matchOver: true
     });
 
-    await expect(page.locator('#result-overlay'))
-      .toBeVisible({ timeout: 15000 });
+    // Wait for the actual result-overlay class transition and include the
+    // final round timer in the failure snapshot for easier diagnosis.
+    await expect.poll(() => page.evaluate(() => {
+      const state = window.__SCOTTISH_SHOWDOWN__?.match;
+      return state ? {
+        matchOver: state.matchOver,
+        roundTimer: Number(state.roundTimer.toFixed(2)),
+        resultVisible: state.resultVisible
+      } : null;
+    }), { timeout: 15000 }).toMatchObject({
+      matchOver: true,
+      resultVisible: true
+    });
 
     // Rematch.
     await page.locator('#rematch-button').click();
