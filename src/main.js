@@ -816,14 +816,19 @@ function buildRiggedFighter(profile, side, modelGltf, fightGltf) {
 
   const body = new THREE.Group();
   body.name = 'RiggedFighterPoseRoot';
-  const sourceBounds = new THREE.Box3().setFromObject(model);
+  // Measure the skinned vertices rather than relying on each geometry's
+  // cached bind-pose AABB. The broad AABB can mis-estimate GLB height and make
+  // rigged fighters appear several times larger than the doorway and court.
+  model.updateMatrixWorld(true);
+  const sourceBounds = new THREE.Box3().setFromObject(model, true);
   const sourceHeight = sourceBounds.getSize(new THREE.Vector3()).y;
-  if (!Number.isFinite(sourceHeight) || sourceHeight < .5) throw new Error('Character model has an invalid bind-pose height.');
-  // Keep adult fighters below the 2.22-unit school doorway height.
-  // The previous 2.68-unit target made foreground fighters dwarf the stage.
+  if (!Number.isFinite(sourceHeight) || sourceHeight < .5) throw new Error('Character model has an invalid skinned-vertex height.');
+  // Keep adult fighters at a consistent 1.95-unit height, below the
+  // 2.22-unit school doorway height.
   const fitScale = 1.95 / sourceHeight;
   model.scale.setScalar(fitScale);
   model.position.y = -sourceBounds.min.y * fitScale;
+  model.updateMatrixWorld(true);
   model.traverse(node => {
     if (node.isMesh) {
       node.castShadow = true;
@@ -846,7 +851,7 @@ function buildRiggedFighter(profile, side, modelGltf, fightGltf) {
   root.add(shadow);
 
   model.updateMatrixWorld(true);
-  const finalBounds = new THREE.Box3().setFromObject(model);
+  const finalBounds = new THREE.Box3().setFromObject(model, true);
   const characterHeight = finalBounds.getSize(new THREE.Vector3()).y;
   const findBone = name => targetSkin.skeleton.getBoneByName(name);
   root.userData = {
