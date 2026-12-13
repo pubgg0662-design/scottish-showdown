@@ -4,7 +4,7 @@
 
 Scottish Showdown now attempts to use full skinned humanoid GLB models instead of the original procedural mesh fighters. The 21 roster records each resolve to a local GLB under `assets/3d/characters/`. Teacher portraits remain only in the roster picker; the GLB bodies are separate generic characters. Run `npm run assets:fetch` once after cloning to retrieve the complete licensed asset set from Vinish.dev.
 
-The game imports Three.js' `GLTFLoader` and `SkeletonUtils` through the import map in `index.html`. Models are loaded only when a match is requested from the game's own origin, cached by URL, cloned per fighter, and scaled to a common in-game height. Local hosting avoids cross-origin CORS failures. A ground shadow remains at floor level while the fighter root moves vertically.
+The game imports Three.js' `GLTFLoader` and `SkeletonUtils` through the import map in `index.html`. Models are loaded only when a match is requested from the game's own origin, cached by URL, cloned per fighter, and scaled to a common in-game height using precise skinned-vertex bounds (rather than cached geometry AABBs). The measured final height is exposed through `characterPipeline` and checked by the browser smoke test. Local hosting avoids cross-origin CORS failures. A ground shadow remains at floor level while the fighter root moves vertically.
 
 ## Skeletal animation retargeting
 
