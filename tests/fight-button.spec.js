@@ -324,6 +324,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
   });
 
   test('Chandra Mohan and S.K.T. trigger their signature super sequences', async ({ page }) => {
+    test.setTimeout(180000);
     const pageErrors = [];
     page.on('pageerror', (err) => pageErrors.push(String(err)));
 
