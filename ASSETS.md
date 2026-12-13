@@ -45,7 +45,7 @@ Source categories:
 
 ## Combat animation source
 
-The game loads Vinish.dev's [36-clip rigged character animation library](https://vinish.dev/free-3d-models/character-animations), specifically the Mannequin Man GLB. The animation source uses a 65-bone Mixamo-named skeleton and includes Fight Idle, Punch, Kick, Block, Hit Reaction, Death, Jump, Crouch, Walk, Walk Backward, Run, Throw, Push and Cheering clips.
+The game loads a local copy of Vinish.dev's [36-clip rigged character animation library](https://vinish.dev/free-3d-models/character-animations), specifically `assets/3d/animations/mannequin-man.glb`. The animation source uses a 65-bone Mixamo-named skeleton and includes Fight Idle, Punch, Kick, Block, Hit Reaction, Death, Jump, Crouch, Walk, Walk Backward, Run, Throw, Push and Cheering clips.
 
 The 65-bone clips are retargeted using Three.js `SkeletonUtils.retargetClip` onto the common 17-bone skinned characters. The game controller remains responsible for world-space movement, facing, collision, jumping and hit detection; skeletal clips only pose the character. This intentionally avoids animation root motion fighting with the game controller.
 
@@ -59,8 +59,9 @@ Character models and the Mannequin Man animation source are made by **Vinish.dev
 
 ## Runtime and fallback
 
-- The 3D assets are fetched at match start. Internet access is required for the licensed character and combat-animation path.
-- GLBs are cached in memory after their first successful download.
+- Run `npm run assets:fetch` once after cloning to download the 21 roster GLBs and shared combat-animation GLB into the local asset folders. The script checks each downloaded file for the glTF binary signature before accepting it.
+- Once those files are present, the licensed character and combat-animation path is served from the same origin as the game. No external asset host or internet connection is needed during matches.
+- GLBs are cached in memory after their first successful local load.
 - A failed/timed-out model or animation load falls back to the existing procedural character so the match can still start.
 - No proprietary FightKaro source, models, textures or animation clips are used.
 - The School Playground environment is original procedural Three.js geometry.
