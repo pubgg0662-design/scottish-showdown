@@ -1,13 +1,30 @@
-let THREE;
+let THREE, GLTFLoader = null, SkeletonUtils = null;
 try {
-  THREE = await import('https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js');
-} catch (firstError) {
-  try { THREE = await import('https://unpkg.com/three@0.161.0/build/three.module.js'); }
-  catch (secondError) {
-    document.body.innerHTML = '<main style="min-height:100vh;display:grid;place-items:center;background:#07101b;color:#f5f7fb;font:16px system-ui;padding:24px;text-align:center"><section><h1>Scottish Showdown could not load</h1><p>Three.js could not be downloaded. Connect to the internet and reload the page.</p></section></main>';
-    throw secondError;
+  THREE = await import('three');
+} catch (primaryError) {
+  try {
+    THREE = await import('https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js');
+  } catch (firstError) {
+    try { THREE = await import('https://unpkg.com/three@0.161.0/build/three.module.js'); }
+    catch (secondError) {
+      document.body.innerHTML = '<main style="min-height:100vh;display:grid;place-items:center;background:#07101b;color:#f5f7fb;font:16px system-ui;padding:24px;text-align:center"><section><h1>Scottish Showdown could not load</h1><p>Three.js could not be downloaded. Connect to the internet and reload the page.</p></section></main>';
+      throw secondError;
+    }
   }
 }
+try {
+  const [loaderModule, skeletonModule] = await Promise.all([
+    import('three/addons/loaders/GLTFLoader.js'),
+    import('three/addons/utils/SkeletonUtils.js')
+  ]);
+  GLTFLoader = loaderModule.GLTFLoader;
+  SkeletonUtils = skeletonModule;
+} catch (assetModuleError) {
+  console.warn('Rigged character modules unavailable; procedural characters remain enabled.', assetModuleError);
+}
+const gltfLoader = GLTFLoader ? new GLTFLoader() : null;
+const characterAssetCache = new Map();
+const FIGHT_ANIMATION_RIG_URL = 'https://models.vinish.dev/animations/mannequin-man.glb';
 
 // The School Playground is an original Three.js environment informed by the school
 // Game Court gallery; no school photograph is used as the fighting backdrop.
@@ -34,6 +51,34 @@ const roster = [
   {id:20,name:'Huk',role:'Urdu Teacher',superName:'ALFAAZ ASSAULT',photo:'huk.webp',skin:'#a57557',hair:'#292421',shirt:'#9eabb2',pants:'#1f2935',build:1.0,hairStyle:'short',moustache:true,coat:true},
   {id:21,name:'Bihu',role:'Robotics',superName:'ROBOTICS RUSH',photo:'bihu.webp',skin:'#a7775c',hair:'#151719',shirt:'#344c65',pants:'#202832',build:.97,hairStyle:'short',accessory:'lanyard'}
 ];
+
+// Public CC BY 4.0 humanoid models from vinish.dev. They are generic game characters,
+// not scans or likenesses of the school's teachers. Every selected model uses the
+// same 17-bone rig, so the combat library can be retargeted across the roster.
+const characterModelUrls = {
+  1: 'https://vinish-models.pages.dev/casual-people/older-man-in-cardigan.glb',
+  2: 'https://vinish-models.pages.dev/casual-people/man-in-hoodie.glb',
+  3: 'https://vinish-models.pages.dev/casual-people/man-in-flannel-shirt.glb',
+  4: 'https://vinish-models.pages.dev/business-people/businessman-with-briefcase.glb',
+  5: 'https://vinish-models.pages.dev/business-people/woman-with-clipboard.glb',
+  6: 'https://vinish-models.pages.dev/business-people/senior-executive.glb',
+  7: 'https://vinish-models.pages.dev/casual-people/man-in-polo-shirt.glb',
+  8: 'https://vinish-models.pages.dev/older-people/retired-man-in-sweater-vest.glb',
+  9: 'https://vinish-models.pages.dev/business-people/man-in-three-piece-suit.glb',
+  10: 'https://models.vinish.dev/people/business-man.glb',
+  11: 'https://vinish-models.pages.dev/business-people/man-in-blazer-and-chinos.glb',
+  12: 'https://models.vinish.dev/people/casual-man.glb',
+  13: 'https://vinish-models.pages.dev/business-people/man-walking-with-phone.glb',
+  14: 'https://vinish-models.pages.dev/business-people/man-carrying-laptop.glb',
+  15: 'https://vinish-models.pages.dev/older-people/older-man-in-overcoat.glb',
+  16: 'https://vinish-models.pages.dev/business-people/male-presenter.glb',
+  17: 'https://vinish-models.pages.dev/casual-people/man-in-shorts-and-cap.glb',
+  18: 'https://vinish-models.pages.dev/casual-people/man-with-backpack.glb',
+  19: 'https://vinish-models.pages.dev/older-people/grandpa-in-tracksuit.glb',
+  20: 'https://vinish-models.pages.dev/older-people/retired-gardener.glb',
+  21: 'https://vinish-models.pages.dev/workers-and-jobs/security-guard.glb'
+};
+roster.forEach(profile => { profile.modelUrl = characterModelUrls[profile.id] || null; });
 
 const stages = [
   {id:'playground',name:'PLAYGROUND',subtitle:'SCOTTISH PUBLIC SCHOOL',detail:'Open-air school court',thumb:'stage-thumb--playground'}
@@ -585,7 +630,270 @@ function buildFighter(p,side){
   root.userData.characterHeight=fighterBounds.getSize(new THREE.Vector3()).y;
   return root;
 }
-function disposeFighter(f){if(!f)return;scene.remove(f);f.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}})}
+const RETARGET_BONE_NAMES = {
+  Hips: 'mixamorigHips',
+  Spine: 'mixamorigSpine',
+  Chest: 'mixamorigSpine2',
+  Neck: 'mixamorigNeck',
+  Head: 'mixamorigHead',
+  UpperArm_L: 'mixamorigLeftArm',
+  LowerArm_L: 'mixamorigLeftForeArm',
+  Hand_L: 'mixamorigLeftHand',
+  UpperLeg_L: 'mixamorigLeftUpLeg',
+  LowerLeg_L: 'mixamorigLeftLeg',
+  Foot_L: 'mixamorigLeftFoot',
+  UpperArm_R: 'mixamorigRightArm',
+  LowerArm_R: 'mixamorigRightForeArm',
+  Hand_R: 'mixamorigRightHand',
+  UpperLeg_R: 'mixamorigRightUpLeg',
+  LowerLeg_R: 'mixamorigRightLeg',
+  Foot_R: 'mixamorigRightFoot'
+};
+
+const RIGGED_CLIP_NAMES = {
+  idleBreathing: 'Idle',
+  idleCombat: 'Fight Idle',
+  walkForward: 'Walk',
+  walkBackward: 'Walk Backward',
+  running: 'Run',
+  jumpAnticipation: 'Crouch',
+  jumpRise: 'Jump',
+  airborneMovement: 'Jump',
+  landing: 'Crouch',
+  crouching: 'Crouch',
+  blocking: 'Block',
+  punch: 'Punch',
+  kick: 'Kick',
+  grab: 'Throw',
+  superAttack: 'Push',
+  hitReaction: 'Hit Reaction',
+  knockback: 'Hit Reaction',
+  airborneHit: 'Hit Reaction',
+  knockdown: 'Death',
+  getUp: 'Idle',
+  victory: 'Cheering',
+  defeat: 'Death'
+};
+
+const RIGGED_ACTION_SECONDS = {
+  punch: .46,
+  kick: .60,
+  grab: .72,
+  superAttack: .88,
+  hitReaction: .48,
+  knockback: .48,
+  airborneHit: .48,
+  knockdown: 1.05,
+  victory: 1.0,
+  defeat: 1.05
+};
+
+function normalizeClipName(name) {
+  return String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function findSkinnedMesh(root) {
+  let result = null;
+  root?.traverse?.(node => {
+    if (!result && node.isSkinnedMesh && node.skeleton) result = node;
+  });
+  return result;
+}
+
+function loadCharacterGltf(url) {
+  if (!gltfLoader || !url) return Promise.reject(new Error('GLTFLoader or model URL is unavailable.'));
+  if (!characterAssetCache.has(url)) {
+    const pending = gltfLoader.loadAsync(url).catch(error => {
+      characterAssetCache.delete(url);
+      throw error;
+    });
+    characterAssetCache.set(url, pending);
+  }
+  return characterAssetCache.get(url);
+}
+
+function loadCharacterGltfWithTimeout(url, timeoutMs = 14000) {
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error('Timed out loading 3D character asset: ' + url)), timeoutMs);
+    loadCharacterGltf(url).then(
+      value => { clearTimeout(timeout); resolve(value); },
+      error => { clearTimeout(timeout); reject(error); }
+    );
+  });
+}
+
+function createRetargetedAnimationController(targetSkin, sourceSkin, sourceAnimations) {
+  const mixer = new THREE.AnimationMixer(targetSkin);
+  const actions = {};
+  const retargetCache = new Map();
+  const sourceByName = new Map(sourceAnimations.map(clip => [normalizeClipName(clip.name), clip]));
+
+  for (const [logicalName, sourceName] of Object.entries(RIGGED_CLIP_NAMES)) {
+    const key = normalizeClipName(sourceName);
+    const sourceClip = sourceByName.get(key);
+    if (!sourceClip) continue;
+
+    let retargetedClip = retargetCache.get(key);
+    if (!retargetedClip) {
+      retargetedClip = SkeletonUtils.retargetClip(
+        targetSkin,
+        sourceSkin.skeleton,
+        sourceClip,
+        {
+          names: RETARGET_BONE_NAMES,
+          hip: 'mixamorigHips',
+          scale: 1,
+          preserveBoneMatrix: true,
+          preserveBonePositions: true
+        }
+      );
+      retargetedClip.name = 'ScottishShowdown_' + key;
+      retargetCache.set(key, retargetedClip);
+    }
+    actions[logicalName] = mixer.clipAction(retargetedClip);
+  }
+
+  if (!actions.idleCombat || !actions.punch || !actions.kick || !actions.jumpRise) {
+    throw new Error('The fighting rig is missing one or more required retargeted clips.');
+  }
+
+  const looped = new Set([
+    'idleBreathing', 'idleCombat', 'walkForward', 'walkBackward',
+    'running', 'crouching'
+  ]);
+  mixer.animations = actions;
+  mixer.animationController = {
+    actions,
+    currentName: null,
+    play(name, crossfade = .12) {
+      const action = actions[name] || actions.idleCombat;
+      if (!action) return;
+      if (mixer.currentAction === action) {
+        this.currentName = name;
+        return;
+      }
+      const previous = mixer.currentAction;
+      action.reset();
+      action.enabled = true;
+      action.clampWhenFinished = !looped.has(name);
+      action.setLoop(looped.has(name) ? THREE.LoopRepeat : THREE.LoopOnce, looped.has(name) ? Infinity : 1);
+      const desiredDuration = RIGGED_ACTION_SECONDS[name];
+      if (desiredDuration && action.getClip().duration > 0) action.setDuration(desiredDuration);
+      action.fadeIn(crossfade);
+      if (previous) previous.crossFadeTo(action, crossfade, false);
+      action.play();
+      mixer.currentAction = action;
+      this.currentName = name;
+    }
+  };
+  mixer.animationController.play('idleCombat', .01);
+  return mixer;
+}
+
+function buildRiggedFighter(profile, side, modelGltf, fightGltf) {
+  if (!SkeletonUtils?.clone) throw new Error('Skeleton cloning utility is unavailable.');
+  const model = SkeletonUtils.clone(modelGltf.scene);
+  const targetSkin = findSkinnedMesh(model);
+  const sourceSkin = findSkinnedMesh(fightGltf.scene);
+  if (!targetSkin || !sourceSkin) throw new Error('A source or target character does not contain a skinned humanoid mesh.');
+
+  const availableTargetBones = new Set(targetSkin.skeleton.bones.map(bone => bone.name));
+  const availableSourceBones = new Set(sourceSkin.skeleton.bones.map(bone => bone.name));
+  for (const [targetName, sourceName] of Object.entries(RETARGET_BONE_NAMES)) {
+    if (!availableTargetBones.has(targetName) || !availableSourceBones.has(sourceName)) {
+      throw new Error('Humanoid retarget bone is missing: ' + targetName + ' / ' + sourceName);
+    }
+  }
+
+  const root = new THREE.Group();
+  root.name = side === 'left' ? 'PlayerFighter' : 'CpuFighter';
+  root.position.set(side === 'left' ? -2.45 : 2.45, 0, side === 'left' ? .12 : -.12);
+
+  const body = new THREE.Group();
+  body.name = 'RiggedFighterPoseRoot';
+  const sourceBounds = new THREE.Box3().setFromObject(model);
+  const sourceHeight = sourceBounds.getSize(new THREE.Vector3()).y;
+  if (!Number.isFinite(sourceHeight) || sourceHeight < .5) throw new Error('Character model has an invalid bind-pose height.');
+  const fitScale = 2.68 / sourceHeight;
+  model.scale.setScalar(fitScale);
+  model.position.y = -sourceBounds.min.y * fitScale;
+  model.traverse(node => {
+    if (node.isMesh) {
+      node.castShadow = true;
+      node.receiveShadow = true;
+      node.frustumCulled = false;
+    }
+  });
+  body.add(model);
+  root.add(body);
+
+  const mixer = createRetargetedAnimationController(targetSkin, sourceSkin, fightGltf.animations || []);
+  const shadow = new THREE.Mesh(
+    new THREE.CircleGeometry(.58, 32),
+    new THREE.MeshBasicMaterial({ color: 0x02070c, transparent: true, opacity: .34, depthWrite: false })
+  );
+  shadow.name = 'GroundShadow';
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = .026;
+  shadow.scale.set(1.25, .67, 1);
+  root.add(shadow);
+
+  model.updateMatrixWorld(true);
+  const finalBounds = new THREE.Box3().setFromObject(model);
+  const characterHeight = finalBounds.getSize(new THREE.Vector3()).y;
+  const findBone = name => targetSkin.skeleton.getBoneByName(name);
+  root.userData = {
+    profile, side, body, model, targetSkin,
+    armL: findBone('UpperArm_L'), armR: findBone('UpperArm_R'),
+    legL: findBone('UpperLeg_L'), legR: findBone('UpperLeg_R'),
+    head: findBone('Head'),
+    shadow, mixer, animations: mixer.animations,
+    action: 'idle', actionTime: 0, actionElapsed: 0, cooldown: 0,
+    health: 100, meter: 0, blocking: false, crouching: false,
+    vy: 0, hitFlash: 0, aiThink: 0, move: 0, alive: true,
+    jumpState: 'grounded', jumpHeld: false, jumpAnticipationTimer: 0,
+    landingTimer: 0, jumpImpulse: 12.2, jumpOriginSide: 0,
+    jumpHasClearedOpponent: false, characterHeight,
+    rigged: true, externalAssets: true, modelUrl: profile.modelUrl
+  };
+  scene.add(root);
+  return root;
+}
+
+async function loadRiggedFighter(profile, side) {
+  if (!profile?.modelUrl || !gltfLoader || !SkeletonUtils?.retargetClip) {
+    return buildFighter(profile, side);
+  }
+  try {
+    const [modelGltf, fightGltf] = await Promise.all([
+      loadCharacterGltfWithTimeout(profile.modelUrl),
+      loadCharacterGltfWithTimeout(FIGHT_ANIMATION_RIG_URL)
+    ]);
+    return buildRiggedFighter(profile, side, modelGltf, fightGltf);
+  } catch (error) {
+    console.warn('Falling back to the procedural character for ' + (profile?.name || 'fighter') + ':', error);
+    return buildFighter(profile, side);
+  }
+}
+
+function disposeFighter(f){
+  if(!f)return;
+  const u=f.userData||{};
+  scene.remove(f);
+  u.mixer?.stopAllAction?.();
+  if(u.externalAssets){
+    if(u.shadow?.geometry)u.shadow.geometry.dispose();
+    if(u.shadow?.material)u.shadow.material.dispose();
+    return;
+  }
+  f.traverse(o=>{
+    if(o.geometry)o.geometry.dispose();
+    if(o.material){
+      if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());
+      else o.material.dispose();
+    }
+  });
+}
 
 function showScreen(name){
   gameState=name;
@@ -619,7 +927,7 @@ function renderOptions(){
 }
 function showBanner(text,duration=1100){el.banner.textContent=text;el.banner.classList.remove('hidden');clearTimeout(bannerTimer);bannerTimer=setTimeout(()=>el.banner.classList.add('hidden'),duration)}
 function showToast(text,duration=950){el.toast.textContent=text;el.toast.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.toast.classList.add('hidden'),duration)}
-function startMatch(){
+async function startMatch(){
   if (matchStarting) return;
   matchStarting = true;
   try {
@@ -659,9 +967,13 @@ function startMatch(){
 
     updateStageBackdrop();
 
-    // Build fighters and confirm the arena is ready before switching screens.
-    playerFighter = buildFighter(selectedPlayer, 'left');
-    cpuFighter = buildFighter(selectedCpu, 'right');
+    // Load licensed skinned characters and retarget real combat clips before entering the arena.
+    el.fightButton.disabled = true;
+    el.fightButton.textContent = 'LOADING FIGHTERS...';
+    [playerFighter, cpuFighter] = await Promise.all([
+      loadRiggedFighter(selectedPlayer, 'left'),
+      loadRiggedFighter(selectedCpu, 'right')
+    ]);
     if (!playerFighter || !cpuFighter) {
       throw new Error('The fighters could not be created.');
     }
@@ -695,6 +1007,8 @@ function startMatch(){
     showToast((err && err.message) ? `Match could not start: ${err.message}` : 'Match could not start. Please try again.', 3200);
   } finally {
     matchStarting = false;
+    el.fightButton.disabled = false;
+    el.fightButton.innerHTML = 'FIGHT! <span>⚡</span>';
   }
 }
 function updateHUD(){
@@ -714,7 +1028,9 @@ function setAction(f,action){
   const u=f.userData;const target=f===playerFighter?cpuFighter:playerFighter;const tu=target?.userData;
   if(action==='super'&&u.meter<100){showToast('SHAKTI METER NOT FULL');return false}
   const data={punch:{damage:7,range:1.62,duration:.24,cool:.34,meter:13,hitTime:.12},kick:{damage:10,range:1.82,duration:.32,cool:.5,meter:16,hitTime:.17},grab:{damage:13,range:1.45,duration:.38,cool:.62,meter:18,hitTime:.2},super:{damage:24,range:2.65,duration:.72,cool:1.1,meter:0,hitTime:.31}}[action];
-  u.action=action;u.actionTime=data.duration;u.cooldown=data.cool;u.actionDone=false;
+  u.action=action;
+  u.actionTime=u.rigged?(RIGGED_ACTION_SECONDS[action==='super'?'superAttack':action]||data.duration):data.duration;
+  u.cooldown=data.cool;u.actionDone=false;
   if(action==='super')u.meter=0;
   if(tu&&Math.abs(f.position.x-target.position.x)<=data.range){
     const hitHeight=Math.abs(f.position.y-target.position.y)<1.15;
@@ -724,7 +1040,7 @@ function setAction(f,action){
       else if(tu.blocking&&action==='super')damage*=.08;
       else if(tu.blocking&&action==='grab')damage*=1;
       if(damage>1){
-        tu.health=Math.max(0,tu.health-damage);tu.hitFlash=.2;tu.action='hit';tu.actionTime=.24;tu.vy=action==='super'?1.25:.35;
+        tu.health=Math.max(0,tu.health-damage);tu.hitFlash=.2;tu.action='hit';tu.actionTime=tu.rigged?.48:.24;tu.vy=action==='super'?1.25:.35;
         u.meter=Math.min(100,u.meter+data.meter);
         spawnImpact(target.position.clone().add(new THREE.Vector3(0,1.55,.5)),action==='super');
         if(action==='super')showBanner(u.profile.superName||'SPECIAL MOVE!',900);
@@ -875,7 +1191,7 @@ function animateModel(f,time,dt){
   const crouch=u.crouching&&u.jumpState==='grounded';
   u.body.position.y=Math.sin(time*3.3+(u.side==='left'?0:1))*.018+(crouch?-.28:0);
   u.body.scale.y=crouch?.88:1;
-  u.head.rotation.z=Math.sin(time*1.7)*.018;
+  if(u.head&&!u.rigged)u.head.rotation.z=Math.sin(time*1.7)*.018;
 
   const controller=u.mixer.animationController;
   if(u.jumpState==='anticipation'){
@@ -916,6 +1232,7 @@ function animateModel(f,time,dt){
       }
     });
   }
+  u.shadow.position.y=.026-f.position.y;
   u.shadow.material.opacity=.32-f.position.y*.07;
   u.shadow.scale.set(1.2+f.position.y*.06,.65+f.position.y*.06,1);
 }
