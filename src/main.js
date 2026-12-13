@@ -722,8 +722,11 @@ function loadCharacterGltfWithTimeout(url, timeoutMs = 14000) {
   });
 }
 
-function createRetargetedAnimationController(targetSkin, sourceSkin, sourceAnimations) {
-  const mixer = new THREE.AnimationMixer(targetSkin);
+function createRetargetedAnimationController(animationRoot, targetSkin, sourceSkin, sourceAnimations) {
+  // The GLTF skeleton is usually a sibling of the SkinnedMesh under the model
+  // root. Binding the mixer to the full cloned scene lets Three.js resolve
+  // the named bone tracks correctly while retargetClip still targets the mesh.
+  const mixer = new THREE.AnimationMixer(animationRoot);
   const actions = {};
   const retargetCache = new Map();
   const sourceByName = new Map(sourceAnimations.map(clip => [normalizeClipName(clip.name), clip]));
@@ -827,7 +830,7 @@ function buildRiggedFighter(profile, side, modelGltf, fightGltf) {
   body.add(model);
   root.add(body);
 
-  const mixer = createRetargetedAnimationController(targetSkin, sourceSkin, fightGltf.animations || []);
+  const mixer = createRetargetedAnimationController(model, targetSkin, sourceSkin, fightGltf.animations || []);
   const shadow = new THREE.Mesh(
     new THREE.CircleGeometry(.58, 32),
     new THREE.MeshBasicMaterial({ color: 0x02070c, transparent: true, opacity: .34, depthWrite: false })
@@ -1266,8 +1269,11 @@ function endRound(winner){
   if(winner==='player')roundPlayer++;else roundCpu++;
   const winningFighter=winner==='player'?playerFighter:cpuFighter;
   const losingFighter=winner==='player'?cpuFighter:playerFighter;
-  if(winningFighter?.userData){winningFighter.userData.action='victory';winningFighter.userData.actionTime=RIGGED_ACTION_SECONDS.victory||1;winningFighter.userData.cooldown=0}
-  if(losingFighter?.userData){losingFighter.userData.action='defeat';losingFighter.userData.actionTime=RIGGED_ACTION_SECONDS.defeat||1.05;losingFighter.userData.cooldown=0}
+  for(const f of [winningFighter,losingFighter]){
+    if(f?.userData){f.userData.move=0;f.userData.blocking=false;f.userData.crouching=false;f.userData.cooldown=0}
+  }
+  if(winningFighter?.userData){winningFighter.userData.action='victory';winningFighter.userData.actionTime=RIGGED_ACTION_SECONDS.victory||1}
+  if(losingFighter?.userData){losingFighter.userData.action='defeat';losingFighter.userData.actionTime=RIGGED_ACTION_SECONDS.defeat||1.05}
   updateHUD();showBanner(winner==='player'?'ROUND WON!':'ROUND LOST',1800);playTone(winner==='player'?520:130,.3,'sawtooth');
   if(roundPlayer>=2||roundCpu>=2){matchOver=true;return}
 }
@@ -1313,6 +1319,9 @@ function finishMatch(){
 }
 function updateGame(dt,time){
   if(gameState!=='fight'||paused||!playerFighter||!cpuFighter||(matchOver&&roundTimer<=0))return;
+  // Continue skeletal one-shots during the short round-result hold.
+  animateModel(playerFighter,time,dt);
+  animateModel(cpuFighter,time,dt);
   if(roundTimer>0){
     roundTimer-=dt;
     if(roundTimer<=0){
@@ -1324,8 +1333,6 @@ function updateGame(dt,time){
 
   playerInput(dt);
   cpuAI(dt);
-  animateModel(playerFighter,time,dt);
-  animateModel(cpuFighter,time,dt);
 
   // Airborne fighters may only pass through the opponent after their feet clear
   // the opponent's measured head height. Below that height, horizontal movement
