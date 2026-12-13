@@ -1266,16 +1266,26 @@ function startCharacterSuper(owner,target){
   activeSuperSequence=key==='kesari'
     ?buildKesariSequence(owner,target||owner)
     :buildDahiChuraSequence(owner,target||owner);
-  owner.userData.actionTime=Math.max(owner.userData.actionTime||0,activeSuperSequence.duration);
+  // Keep the fighter's authored super pose duration independent from the
+  // longer prop choreography; the cinematic sequence owns its own clock.
+  activeSuperSequence.lastTimestamp=performance.now()/1000;
   showBanner(activeSuperSequence.name,2600);
   playTone(key==='kesari'?145:185,.42,'sawtooth');
   return true;
 }
-function updateSuperSequence(dt){
-  if(paused)return;
+function updateSuperSequence(now){
   const s=activeSuperSequence;
   if(!s)return;
-  s.elapsed+=dt;
+  // requestAnimationFrame timestamps use the same monotonic clock as
+  // performance.now(). Do not use the gameplay dt, which is capped at 33 ms
+  // and makes cinematics run in slow motion on low-FPS hardware.
+  if(paused){
+    s.lastTimestamp=now;
+    return;
+  }
+  const previous=s.lastTimestamp??now;
+  s.elapsed+=Math.max(0,now-previous);
+  s.lastTimestamp=now;
   const t=s.elapsed;
   const ease=Math.min(1,t/.62);
   const easeOut=1-Math.pow(1-ease,3);
@@ -1694,7 +1704,7 @@ function updateCamera(dt){
   camera.position.z=15.5-(spread>5.5?.35:0);
   camera.lookAt(targetX,1.35+jumpFollow,-.75);
 }
-function frame(t){requestAnimationFrame(frame);const time=t/1000;const dt=Math.min(.033,(t-lastTime)/1000||.016);lastTime=t;updateGame(dt,time);updateEffects(dt);updateSuperSequence(dt);updateCamera(dt);renderer.render(scene,camera)}
+function frame(t){requestAnimationFrame(frame);const time=t/1000;const dt=Math.min(.033,(t-lastTime)/1000||.016);lastTime=t;updateGame(dt,time);updateEffects(dt);updateSuperSequence(time);updateCamera(dt);renderer.render(scene,camera)}
 requestAnimationFrame(frame);
 
 function setPause(value){
