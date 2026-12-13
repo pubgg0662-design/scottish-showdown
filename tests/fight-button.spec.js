@@ -151,6 +151,11 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     expect(state.characterPipeline?.cpu?.rigged, pipelineDiagnostics).toBe(true);
     expect(state.characterPipeline.player.boneCount).toBeGreaterThanOrEqual(17);
     expect(state.characterPipeline.cpu.boneCount).toBeGreaterThanOrEqual(17);
+    // Both rigged characters must be normalized to the doorway-safe scale.
+    expect(state.characterPipeline.player.characterHeight).toBeGreaterThan(1.8);
+    expect(state.characterPipeline.player.characterHeight).toBeLessThan(2.1);
+    expect(state.characterPipeline.cpu.characterHeight).toBeGreaterThan(1.8);
+    expect(state.characterPipeline.cpu.characterHeight).toBeLessThan(2.1);
 
     // No fatal page errors / no match-start failure.
     const fatal = pageErrors.filter(e => !/favicon/i.test(e));
