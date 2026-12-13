@@ -234,6 +234,21 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     // Wait until the game advances to ROUND 2.
     await expect(page.locator('#round-label'))
       .toHaveText('ROUND 2', { timeout: 60000 });
+    await expect(page.locator('#cpu-score')).toHaveText('0');
+
+    // Confirm round 2 has fully reset before applying the next test knockout.
+    await expect.poll(() => page.evaluate(() => {
+      const state = window.__SCOTTISH_SHOWDOWN__?.match;
+      return state ? {
+        roundNumber: state.roundNumber,
+        roundTimer: state.roundTimer,
+        matchOver: state.matchOver
+      } : null;
+    }), { timeout: 10000 }).toEqual({
+      roundNumber: 2,
+      roundTimer: 0,
+      matchOver: false
+    });
 
     // Trigger the second knockout with the same deterministic player-win setup.
     await page.evaluate(() => {
@@ -253,9 +268,27 @@ test.describe('Scottish Showdown - Fight button regression', () => {
       cpu.userData.health = 0;
     });
 
-    // Wait until the result overlay becomes visible.
+    // Wait until the game records the second player win before checking
+    // the presentation layer. The failure message includes internal round state.
+    await expect.poll(() => page.evaluate(() => {
+      const state = window.__SCOTTISH_SHOWDOWN__?.match;
+      return state ? {
+        playerRounds: state.roundPlayer,
+        cpuRounds: state.roundCpu,
+        roundNumber: state.roundNumber,
+        roundTimer: Number(state.roundTimer.toFixed(2)),
+        matchOver: state.matchOver
+      } : null;
+    }), { timeout: 15000 }).toEqual({
+      playerRounds: 2,
+      cpuRounds: 0,
+      roundNumber: 2,
+      roundTimer: expect.any(Number),
+      matchOver: true
+    });
+
     await expect(page.locator('#result-overlay'))
-      .toBeVisible({ timeout: 60000 });
+      .toBeVisible({ timeout: 15000 });
 
     // Rematch.
     await page.locator('#rematch-button').click();
