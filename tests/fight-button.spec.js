@@ -60,6 +60,9 @@ test.describe('Scottish Showdown - Fight button regression', () => {
 
     // Serve the game from a static server root.
     await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+    // The start screen is present in static HTML; wait for async Three.js imports,
+    // game listeners, roster initialization and the explicit ready signal.
+    await page.waitForFunction(() => window.__SCOTTISH_SHOWDOWN_READY__ === true, null, { timeout: 30000 });
     // Wait for the app to initialize (Three.js module loads async).
     await expect(page.locator('#start-screen')).toHaveClass(/active/, { timeout: 15000 });
 
@@ -137,6 +140,9 @@ test.describe('Scottish Showdown - Fight button regression', () => {
 
   test('quit to select then start a second match works (no duplicate listeners/loops)', async ({ page }) => {
     await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+    // The start screen is present in static HTML; wait for async Three.js imports,
+    // game listeners, roster initialization and the explicit ready signal.
+    await page.waitForFunction(() => window.__SCOTTISH_SHOWDOWN_READY__ === true, null, { timeout: 30000 });
     await expect(page.locator('#start-screen')).toHaveClass(/active/, { timeout: 15000 });
     await page.locator('#start-button').click();
     await page.locator('#fight-button').click();
@@ -172,6 +178,9 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     page.on('pageerror', (err) => pageErrors.push(String(err)));
 
     await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+    // The start screen is present in static HTML; wait for async Three.js imports,
+    // game listeners, roster initialization and the explicit ready signal.
+    await page.waitForFunction(() => window.__SCOTTISH_SHOWDOWN_READY__ === true, null, { timeout: 30000 });
     await expect(page.locator('#start-screen')).toHaveClass(/active/, { timeout: 15000 });
     await page.locator('#start-button').click();
     await page.locator('#fight-button').click();
@@ -236,6 +245,9 @@ test.describe('Scottish Showdown - Fight button regression', () => {
 
   test('A moves left, D moves right, and Shift blocks independently', async ({ page }) => {
     await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+    // The start screen is present in static HTML; wait for async Three.js imports,
+    // game listeners, roster initialization and the explicit ready signal.
+    await page.waitForFunction(() => window.__SCOTTISH_SHOWDOWN_READY__ === true, null, { timeout: 30000 });
     await expect(page.locator('#start-screen')).toHaveClass(/active/, { timeout: 15000 });
     await page.locator('#start-button').click();
     await page.locator('#fight-button').click();
@@ -256,6 +268,9 @@ test.describe('Scottish Showdown - Fight button regression', () => {
 
   test('fighters can exchange sides and both keep facing the opponent', async ({ page }) => {
     await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+    // The start screen is present in static HTML; wait for async Three.js imports,
+    // game listeners, roster initialization and the explicit ready signal.
+    await page.waitForFunction(() => window.__SCOTTISH_SHOWDOWN_READY__ === true, null, { timeout: 30000 });
     await expect(page.locator('#start-screen')).toHaveClass(/active/, { timeout: 15000 });
     await page.locator('#start-button').click();
     await page.locator('#fight-button').click();
@@ -318,6 +333,9 @@ test.describe('Scottish Showdown - Fight button regression', () => {
 
   test('player clears the opponent vertically, crosses, lands behind them, and keeps facing', async ({ page }) => {
     await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+    // The start screen is present in static HTML; wait for async Three.js imports,
+    // game listeners, roster initialization and the explicit ready signal.
+    await page.waitForFunction(() => window.__SCOTTISH_SHOWDOWN_READY__ === true, null, { timeout: 30000 });
     await expect(page.locator('#start-screen')).toHaveClass(/active/, { timeout: 15000 });
     await page.locator('#start-button').click();
     await page.locator('#fight-button').click();
