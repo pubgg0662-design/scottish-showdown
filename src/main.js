@@ -1081,7 +1081,8 @@ function makeSuperLabel(text,color='#fff0c9'){
   const ctx=canvas.getContext('2d');
   ctx.clearRect(0,0,1024,220);
   ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.font='900 88px Arial';
+  const fontSize=text.length>26?54:text.length>18?70:88;
+  ctx.font='900 '+fontSize+'px Arial';
   ctx.lineWidth=12;ctx.strokeStyle='rgba(34,16,10,.86)';
   ctx.shadowColor='#ff8c24';ctx.shadowBlur=22;
   ctx.strokeText(text,512,112);
@@ -1251,10 +1252,12 @@ function buildDahiChuraSequence(owner,target){
   wave.position.set(-.5,.12,.08);wave.scale.setScalar(.15);
   const label=makeSuperLabel('DAHI CHURA!','#fff5d9');
   label.position.set(0,3.55,-.05);group.add(label);
+  const quip=makeSuperLabel('PEHLE DAHI-CHURA, PHIR MUQABALA!','#fff5d9');
+  quip.scale.set(4.85,.72,1);quip.position.set(0,2.62,-.08);quip.material.opacity=0;group.add(quip);
   const dummy=new THREE.Object3D();
 
   return {key:'dahi-chura',name:'DAHI CHURA',group,owner,target,duration:4.05,elapsed:0,
-    bowl,spoon,curdSwirl,flakes,flakeCount,targetBall,ballFlakes,wave,label,dummy};
+    bowl,spoon,curdSwirl,flakes,flakeCount,targetBall,ballFlakes,wave,label,quip,dummy};
 }
 function startCharacterSuper(owner,target){
   const key=owner?.userData?.profile?.superKey;
@@ -1346,6 +1349,10 @@ function updateSuperSequence(dt){
     }
     s.label.position.y=3.25+Math.sin(t*3.4)*.09;
     s.label.material.opacity=Math.max(0,1-Math.max(0,t-3.25)*1.25);
+    const quipIn=Math.min(1,Math.max(0,(t-2.05)*3));
+    const quipOut=Math.min(1,Math.max(0,(s.duration-t)*2));
+    s.quip.position.y=2.62+Math.sin(t*4.2)*.045;
+    s.quip.material.opacity=Math.min(quipIn,quipOut);
   }
 
   if(t>=s.duration)disposeSuperSequence();
