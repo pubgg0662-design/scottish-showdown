@@ -35,6 +35,17 @@ The game controller continues to own horizontal movement, facing, collision, jum
 - A failed external asset must not block the user from starting a match.
 - The debug hook `window.__SCOTTISH_SHOWDOWN__.characterPipeline` reports whether each active fighter is rigged, which model URL was loaded, its bone count and measured character height.
 
+## Signature super-move prototypes
+
+Two roster entries now have original, character-specific cinematic super sequences:
+
+- **Chandra Mohan — Bolo Zubaan Kesari:** an original red-and-saffron tin prop, rising saffron plume, orbiting particles, expanding shock ring and slogan title.
+- **S.K.T. — Dahi Chura:** an original serving bowl, curd surface and swirl, animated spoon, airborne chura flakes and a translucent dahi-chura sphere around the opponent.
+
+Both sequences are authored from Three.js primitives and canvas-generated labels. They use the existing Shakti meter, super input, damage/range checks and the shared rigged super-attack pose. They are independent visual sequences, not teacher-specific sculpted meshes; the generic GLB character bodies remain unchanged.
+
+The sequences have explicit lifetimes, pause/resume behavior, disposal on match exit and a read-only superSequence diagnostic. A Playwright regression test triggers both with a full meter and checks their sequence identifiers.
+
 ## Licensing and limits
 
 All listed models and the animation source are CC BY 4.0 assets from Vinish.dev. The in-game footer links to the source pages and `ASSETS.md` records the model assignments and licence.
