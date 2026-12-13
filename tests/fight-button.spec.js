@@ -58,17 +58,17 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     page.on('console', (msg) => {
       const line = `${msg.type()}: ${msg.text()}`;
       if (msg.type() === 'error') consoleErrors.push(msg.text());
-      if (/\\.glb|CORS|Falling back to the procedural|GLTFLoader/i.test(line)) {
+      if (/\.glb|CORS|Falling back to the procedural|GLTFLoader/i.test(line)) {
         modelDiagnostics.push(line);
       }
     });
     page.on('requestfailed', (request) => {
-      if (/\\.glb(?:\\?|$)/i.test(request.url())) {
+      if (/\.glb(?:\?|$)/i.test(request.url())) {
         modelDiagnostics.push(`request failed: ${request.url()} — ${request.failure()?.errorText || 'unknown network error'}`);
       }
     });
     page.on('response', (response) => {
-      if (/\\.glb(?:\\?|$)/i.test(response.url())) {
+      if (/\.glb(?:\?|$)/i.test(response.url())) {
         modelDiagnostics.push(`GLB HTTP ${response.status()}: ${response.url()}`);
       }
     });
