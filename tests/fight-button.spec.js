@@ -207,14 +207,23 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     await page.locator('#fight-button').click();
     await expect(page.locator('#fight-hud')).toBeVisible({ timeout: 30000 });
 
-    // Force a decisive 1-round result so the result overlay appears (test-only state nudge).
+    // Make the outcome deterministic: the CPU must not attack while this test
+    // forces two player wins. Keep the player alive so simultaneous knockouts
+    // cannot award a round to the CPU.
     await page.evaluate(() => {
-      const cpu = window.__SCOTTISH_SHOWDOWN__?.fighters?.cpu;
+      const { player, cpu } = window.__SCOTTISH_SHOWDOWN__?.fighters || {};
 
-      if (!cpu?.userData) {
-        throw new Error('CPU fighter is unavailable');
+      if (!player?.userData || !cpu?.userData) {
+        throw new Error('Both fighters must be available');
       }
 
+      player.userData.health = 100;
+      cpu.userData.aiThink = 10000;
+      cpu.userData.cooldown = 10000;
+      cpu.userData.move = 0;
+      cpu.userData.blocking = false;
+      cpu.userData.action = 'idle';
+      cpu.userData.actionTime = 0;
       cpu.userData.health = 0;
     });
 
@@ -226,14 +235,21 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     await expect(page.locator('#round-label'))
       .toHaveText('ROUND 2', { timeout: 60000 });
 
-    // Trigger the second knockout.
+    // Trigger the second knockout with the same deterministic player-win setup.
     await page.evaluate(() => {
-      const cpu = window.__SCOTTISH_SHOWDOWN__?.fighters?.cpu;
+      const { player, cpu } = window.__SCOTTISH_SHOWDOWN__?.fighters || {};
 
-      if (!cpu?.userData) {
-        throw new Error('CPU fighter is unavailable');
+      if (!player?.userData || !cpu?.userData) {
+        throw new Error('Both fighters must be available');
       }
 
+      player.userData.health = 100;
+      cpu.userData.aiThink = 10000;
+      cpu.userData.cooldown = 10000;
+      cpu.userData.move = 0;
+      cpu.userData.blocking = false;
+      cpu.userData.action = 'idle';
+      cpu.userData.actionTime = 0;
       cpu.userData.health = 0;
     });
 
