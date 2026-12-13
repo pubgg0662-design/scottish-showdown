@@ -53,9 +53,24 @@ test.describe('Scottish Showdown - Fight button regression', () => {
   test('clicking Fight starts a playable match (no silent failure)', async ({ page }) => {
     const pageErrors = [];
     const consoleErrors = [];
+    const modelDiagnostics = [];
     page.on('pageerror', (err) => pageErrors.push(String(err)));
     page.on('console', (msg) => {
+      const line = `${msg.type()}: ${msg.text()}`;
       if (msg.type() === 'error') consoleErrors.push(msg.text());
+      if (/\\.glb|CORS|Falling back to the procedural|GLTFLoader/i.test(line)) {
+        modelDiagnostics.push(line);
+      }
+    });
+    page.on('requestfailed', (request) => {
+      if (/\\.glb(?:\\?|$)/i.test(request.url())) {
+        modelDiagnostics.push(`request failed: ${request.url()} — ${request.failure()?.errorText || 'unknown network error'}`);
+      }
+    });
+    page.on('response', (response) => {
+      if (/\\.glb(?:\\?|$)/i.test(response.url())) {
+        modelDiagnostics.push(`GLB HTTP ${response.status()}: ${response.url()}`);
+      }
     });
 
     // Serve the game from a static server root.
@@ -126,8 +141,12 @@ test.describe('Scottish Showdown - Fight button regression', () => {
 
     // The default matchup is also the smoke test for both remote GLB loads,
     // independent skeleton cloning, and the real fighting-animation retarget.
-    expect(state.characterPipeline?.player?.rigged, JSON.stringify(state.characterPipeline)).toBe(true);
-    expect(state.characterPipeline?.cpu?.rigged, JSON.stringify(state.characterPipeline)).toBe(true);
+    const pipelineDiagnostics = [
+      JSON.stringify(state.characterPipeline),
+      modelDiagnostics.join(' | ') || 'No GLB request/loader diagnostics were captured.'
+    ].join(' | ');
+    expect(state.characterPipeline?.player?.rigged, pipelineDiagnostics).toBe(true);
+    expect(state.characterPipeline?.cpu?.rigged, pipelineDiagnostics).toBe(true);
     expect(state.characterPipeline.player.boneCount).toBeGreaterThanOrEqual(17);
     expect(state.characterPipeline.cpu.boneCount).toBeGreaterThanOrEqual(17);
 
