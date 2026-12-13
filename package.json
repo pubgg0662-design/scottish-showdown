@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "python3 -m http.server 8080",
     "test:e2e": "playwright test",
-    "test:e2e:headed": "playwright test --headed"
+    "test:e2e:headed": "playwright test --headed",
+    "assets:fetch": "bash scripts/download-licensed-character-assets.sh"
   },
   "devDependencies": {
     "@playwright/test": "^1.55.0",
