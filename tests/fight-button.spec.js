@@ -264,6 +264,10 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     // First arrangement: the player is left of the CPU and must face right.
     await page.evaluate(() => {
       const { player, cpu } = window.__SCOTTISH_SHOWDOWN__.fighters;
+      cpu.userData.aiThink = 10000;
+      cpu.userData.cooldown = 10000;
+      cpu.userData.move = 0;
+      player.userData.move = 0;
       player.position.x = -1.2;
       cpu.position.x = 1.2;
     });
@@ -288,6 +292,8 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     // Swap their world positions: each fighter must turn through the opponent.
     await page.evaluate(() => {
       const { player, cpu } = window.__SCOTTISH_SHOWDOWN__.fighters;
+      player.userData.move = 0;
+      cpu.userData.move = 0;
       player.position.x = 1.2;
       cpu.position.x = -1.2;
     });
