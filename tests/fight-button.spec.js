@@ -158,6 +158,45 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     expect(state.characterPipeline.cpu.characterHeight).toBeGreaterThan(1.8);
     expect(state.characterPipeline.cpu.characterHeight).toBeLessThan(2.1);
 
+    // Both rigs expose calibrated ankle-to-sole contacts; their corrected sole
+    // heights must remain on or above the playground court plane while idle.
+    for (const side of ['player', 'cpu']) {
+      const contact = state.characterPipeline[side].floorContact;
+      expect(contact, `${side} rig did not initialize foot-floor contacts`).not.toBeNull();
+      expect(contact.correctedMinY).toBeGreaterThanOrEqual(-0.001);
+    }
+
+    // Inject a temporary model-origin drop and verify the runtime lifts the pose
+    // back onto the floor instead of allowing either rig to pass through it.
+    await page.evaluate(() => {
+      window.__SCOTTISH_SHOWDOWN__.fighters.player.userData.model.position.y -= .25;
+    });
+    await page.waitForTimeout(120);
+    const floorRecovery = await page.evaluate(() => {
+      const f = window.__SCOTTISH_SHOWDOWN__.fighters.player;
+      return {
+        bodyLift: f.userData.body.position.y,
+        correctedMinY: f.userData.groundContact?.correctedMinY ?? null
+      };
+    });
+    await page.evaluate(() => {
+      window.__SCOTTISH_SHOWDOWN__.fighters.player.userData.model.position.y += .25;
+    });
+    expect(floorRecovery.bodyLift).toBeGreaterThan(.20);
+    expect(floorRecovery.correctedMinY).toBeGreaterThanOrEqual(-0.001);
+
+    // Crouching must not move the complete character root downward through the
+    // floor; the pose is created by the skeleton/body scale instead.
+    await page.keyboard.down('s');
+    await page.waitForTimeout(180);
+    const crouchFloor = await page.evaluate(() => ({
+      player: window.__SCOTTISH_SHOWDOWN__.characterPipeline.player.floorContact,
+      cpu: window.__SCOTTISH_SHOWDOWN__.characterPipeline.cpu.floorContact
+    }));
+    await page.keyboard.up('s');
+    expect(crouchFloor.player.correctedMinY).toBeGreaterThanOrEqual(-0.001);
+    expect(crouchFloor.cpu.correctedMinY).toBeGreaterThanOrEqual(-0.001);
+
     // No fatal page errors / no match-start failure.
     const fatal = pageErrors.filter(e => !/favicon/i.test(e));
     expect(fatal, `page errors: ${fatal.join(' | ')}`).toEqual([]);
