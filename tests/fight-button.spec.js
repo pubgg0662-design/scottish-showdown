@@ -185,6 +185,17 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     expect(floorRecovery.bodyLift).toBeGreaterThan(.20);
     expect(floorRecovery.correctedMinY).toBeGreaterThanOrEqual(-0.001);
 
+    // The physics root itself is also clamped, even if another system writes a
+    // negative Y value while the fighter is grounded.
+    await page.evaluate(() => {
+      window.__SCOTTISH_SHOWDOWN__.fighters.player.position.y = -.4;
+    });
+    await page.waitForTimeout(100);
+    const groundedRootY = await page.evaluate(() =>
+      window.__SCOTTISH_SHOWDOWN__.fighters.player.position.y
+    );
+    expect(groundedRootY).toBe(0);
+
     // Crouching must not move the complete character root downward through the
     // floor; the pose is created by the skeleton/body scale instead.
     await page.keyboard.down('s');
