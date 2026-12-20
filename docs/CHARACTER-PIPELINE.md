@@ -4,7 +4,7 @@
 
 Scottish Showdown now attempts to use full skinned humanoid GLB models instead of the original procedural mesh fighters. The 21 roster records each resolve to a local GLB under `assets/3d/characters/`. Teacher portraits remain only in the roster picker; the GLB bodies are separate generic characters. Run `npm run assets:fetch` once after cloning to retrieve the complete licensed asset set from Vinish.dev.
 
-The game imports Three.js' `GLTFLoader` and `SkeletonUtils` through the import map in `index.html`. Models are loaded only when a match is requested from the game's own origin, cached by URL, cloned per fighter, and scaled to a common in-game height using precise skinned-vertex bounds (rather than cached geometry AABBs). The measured final height is exposed through `characterPipeline` and checked by the browser smoke test. Local hosting avoids cross-origin CORS failures. A ground shadow remains at floor level while the fighter root moves vertically.
+The game imports Three.js' `GLTFLoader` and `SkeletonUtils` through the import map in `index.html`. Models are loaded only when a match is requested from the game's own origin, cached by URL, cloned per fighter, and scaled to a common in-game height using precise skinned-vertex bounds (rather than cached geometry AABBs). The measured final height is exposed through `characterPipeline` and checked by the browser smoke test. Local hosting avoids cross-origin CORS failures. A ground shadow remains at floor level while the fighter root moves vertically. Rigged fighters also cache both foot/ankle joints and calibrate their ankle-to-sole offset from the precise idle-pose bounds. Each animation frame checks those two joints and applies only an upward correction if the animated pose would cross the court plane; it does not recompute skinned vertex bounds every frame.
 
 ## Skeletal animation retargeting
 
@@ -42,7 +42,7 @@ The standalone no-animation Chandra rig export is not needed at runtime because 
 | Victory | Cheering |
 | Defeat | Death |
 
-The game controller continues to own horizontal movement, facing, collision, jump trajectory and combat hit detection. The animation clips pose the skeleton; they do not move the fighter root. This keeps side-switching and jump-over behaviour deterministic.
+The game controller continues to own horizontal movement, facing, collision, jump trajectory and combat hit detection. The animation clips pose the skeleton; they do not move the fighter root. This keeps side-switching and jump-over behaviour deterministic. The crouch state no longer translates the whole fighter body downward; it uses the pose and body-scale channels so the feet stay at court level. The vertical fighter root is clamped to zero whenever it would fall below the floor.
 
 ## Loading and fallback
 
