@@ -1040,7 +1040,9 @@ function buildChandraRiggedFighter(profile, side, modelGltf, fightGltf, extraCli
   const guardClip = createChandraBoxingGuardClip(modelGltf.scene);
   const guardAction = mixer.clipAction(guardClip);
   mixer.animationController.actions.idleCombat = guardAction;
-  mixer.animations.idleCombat = guardClip;
+  // mixer.animations aliases the controller's actions map, so keep the action
+  // object here; storing the raw AnimationClip would break play().
+  mixer.animations.idleCombat = guardAction;
   mixer.stopAllAction();
   mixer.currentAction = null;
   mixer.animationController.currentName = null;
