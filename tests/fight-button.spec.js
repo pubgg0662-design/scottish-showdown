@@ -345,7 +345,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
       return { pipeline:g.characterPipeline, cpuRigged:g.characterPipeline.cpu?.rigged };
     });
     expect(state.pipeline.player?.rigged).toBe(true);
-    expect(state.pipeline.player?.coreBoneCount).toBe(65);
+    expect(state.pipeline.player?.coreBoneCount, JSON.stringify(state.pipeline.player)).toBe(65);
     expect(state.pipeline.player?.fingerBoneCount).toBeGreaterThanOrEqual(30);
     expect(state.pipeline.player?.customPunchClip).toBe('Punch_-_jab_right');
     expect(state.pipeline.player?.customPunchFingerTrackCount).toBeGreaterThanOrEqual(10);

@@ -1014,6 +1014,7 @@ async function loadRiggedFighter(profile, side) {
       ]);
       return buildChandraRiggedFighter(profile, side, modelGltf, fightGltf);
     } catch (chandraError) {
+      profile.chandraRigError = String(chandraError?.stack || chandraError?.message || chandraError);
       console.warn('Chandra KinemIQ rig unavailable; trying the original shared character rig:', chandraError);
     }
   }
@@ -1939,6 +1940,7 @@ window.__SCOTTISH_SHOWDOWN__ = {
         fingerBoneCount:u.fingerBoneCount||0,
         customPunchClip:u.customPunchClipName||null,
         customPunchFingerTrackCount:u.customPunchFingerTrackCount||0,
+        chandraRigError:u.profile?.chandraRigError||null,
         characterHeight:u.characterHeight||0
       }:null;
     };
