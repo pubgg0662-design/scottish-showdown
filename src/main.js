@@ -977,7 +977,7 @@ function createChandraBoxingGuardClip(bindScene) {
     }
     guarded.normalize();
     const breathe = guarded.clone().multiply(
-      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),name.startsWith('Spine')?.012:.008)
+      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),name.startsWith('Spine') ? .012 : .008)
     ).normalize();
     const values = [...guarded.toArray(),...breathe.toArray(),...guarded.toArray()];
     tracks.push(new THREE.QuaternionKeyframeTrack(name + '.quaternion',times,values));
