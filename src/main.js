@@ -1321,24 +1321,83 @@ function updateHUD(){
 function playTone(freq=260,duration=.08,type='triangle'){
   try{audioCtx ||= new (window.AudioContext||window.webkitAudioContext)();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(.07,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+duration);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+duration)}catch{}
 }
-function setAction(f,action){
-  if(!f||f.userData.cooldown>0||paused||matchOver)return false;
+const CHANDRA_COMBO_INPUT_WINDOW = .48;
+
+function handlePlayerPunchInput(f){
+  if(!f?.userData)return false;
+  const u=f.userData;
+  // This first combo tree is deliberately Chandra-only. Other teachers keep
+  // their current actions until their own custom move clips are supplied.
+  if(u.profile?.id!==1)return setAction(f,'punch');
+
+  const now=performance.now()/1000;
+  const recent=(u.punchInputBuffer||[]).filter(item=>now-item.time<=CHANDRA_COMBO_INPUT_WINDOW);
+  const last=recent[recent.length-1]?.token||null;
+  const low=keys.has('s')||keys.has('arrowdown')||u.crouching;
+  const opponent=f===playerFighter?cpuFighter:playerFighter;
+  const towardSign=opponent?Math.sign(opponent.position.x-f.position.x):0;
+  const toward=(towardSign>0&&(keys.has('d')||keys.has('arrowright')))
+    ||(towardSign<0&&(keys.has('a')||keys.has('arrowleft')));
+
+  let resolved='punch';
+  let allowFollowup=false;
+  let nextBuffer=[];
+
+  // Down + J is the low jab. The next J completes ↓J,J into an uppercut,
+  // even if Down is released between the two punches.
+  if(last==='DJ'){
+    resolved='uppercut';
+    allowFollowup=true;
+  }else if(low){
+    resolved='lowJab';
+    nextBuffer=[{token:'DJ',time:now}];
+  }else if(toward){
+    resolved='forwardPunch';
+  }else if(last==='J'&&recent.length>=2&&recent[recent.length-2].token==='J'){
+    resolved='uppercut';
+    allowFollowup=true;
+  }else if(last==='J'){
+    resolved='cross';
+    allowFollowup=true;
+    nextBuffer=[...recent.slice(-1),{token:'J',time:now}];
+  }else{
+    resolved='punch';
+    nextBuffer=[{token:'J',time:now}];
+  }
+
+  u.punchInputBuffer=nextBuffer;
+  u.lastResolvedPunch=resolved;
+  return setAction(f,resolved,allowFollowup);
+}
+
+function handlePlayerAttackInput(f,action){
+  if(action==='punch')return handlePlayerPunchInput(f);
+  return setAction(f,action);
+}
+
+function setAction(f,action,allowComboFollowup=false){
+  if(!f||(!allowComboFollowup&&f.userData.cooldown>0)||paused||matchOver)return false;
   const u=f.userData;const target=f===playerFighter?cpuFighter:playerFighter;const tu=target?.userData;
   if(action==='super'&&u.meter<100){showToast('SHAKTI METER NOT FULL');return false}
-  if((action==='cross'||action==='uppercut')&&!u.mixer.animationController.actions[action]){
-    showToast('CHANDRA ' + action.toUpperCase() + ' ANIMATION IS NOT INSTALLED');
+  const animationKey=action==='super'?'superAttack'
+    :action==='lowJab'?'punch'
+    :action==='forwardPunch'?'cross'
+    :action;
+  if(['cross','uppercut','forwardPunch'].includes(action)&&!u.mixer.animationController.actions[animationKey]){
+    showToast('CHANDRA ' + animationKey.toUpperCase() + ' ANIMATION IS NOT INSTALLED');
     return false;
   }
   const data={
     punch:{damage:7,range:1.62,duration:.24,cool:.34,meter:13,hitTime:.12},
-    cross:{damage:9,range:1.78,duration:.94,cool:.44,meter:15,hitTime:.28},
-    uppercut:{damage:12,range:1.58,duration:1.04,cool:.62,meter:18,hitTime:.42},
+    lowJab:{damage:5,range:1.48,duration:.82,cool:.32,meter:11,hitTime:.15},
+    cross:{damage:9,range:1.78,duration:.94,cool:.40,meter:15,hitTime:.28},
+    uppercut:{damage:12,range:1.58,duration:1.04,cool:.52,meter:18,hitTime:.42},
+    forwardPunch:{damage:13,range:1.92,duration:.94,cool:.56,meter:18,hitTime:.34},
     kick:{damage:10,range:1.82,duration:.32,cool:.5,meter:16,hitTime:.17},
     grab:{damage:13,range:1.45,duration:.38,cool:.62,meter:18,hitTime:.2},
     super:{damage:24,range:2.65,duration:.72,cool:1.1,meter:0,hitTime:.31}
   }[action];
   u.action=action;
-  const animationKey=action==='super'?'superAttack':action;
   u.actionTime=u.rigged?(u.animationDurations?.[animationKey]??RIGGED_ACTION_SECONDS[animationKey]??data.duration):data.duration;
   if(action==='super'&&u.profile?.superDuration)u.actionTime=Math.max(u.actionTime,u.profile.superDuration);
   u.cooldown=data.cool;u.actionDone=false;
@@ -1814,9 +1873,9 @@ function animateModel(f,time,dt){
     controller.play('jumpAnticipation',.08);
   }else if(u.action==='hit'&&u.jumpState==='airborne'){
     controller.play('airborneHit',.06);
-  }else if(u.action==='punch'){
+  }else if(u.action==='punch'||u.action==='lowJab'){
     controller.play('punch',.07);
-  }else if(u.action==='cross'){
+  }else if(u.action==='cross'||u.action==='forwardPunch'){
     controller.play('cross',.08);
   }else if(u.action==='uppercut'){
     controller.play('uppercut',.08);
@@ -2062,7 +2121,7 @@ window.addEventListener('keydown',e=>{
   }
   if(gameState!=='fight'||paused||matchOver)return;
   if(!keys.has(k)){
-    if(k==='j')setAction(playerFighter,'punch');if(k==='c')setAction(playerFighter,'cross');if(k==='v')setAction(playerFighter,'uppercut');if(k==='k')setAction(playerFighter,'kick');if(k==='i')setAction(playerFighter,'grab');if(k==='l'||k==='space')setAction(playerFighter,'super');
+    if(k==='j')handlePlayerPunchInput(playerFighter);if(k==='k')setAction(playerFighter,'kick');if(k==='i')setAction(playerFighter,'grab');if(k==='l'||k==='space')setAction(playerFighter,'super');
   }
   keys.add(k);
 });
@@ -2073,7 +2132,7 @@ document.querySelectorAll('.touch-movement [data-key]').forEach(btn=>{
   const key=btn.dataset.key.toLowerCase();const down=e=>{e.preventDefault();keys.add(key)};const up=e=>{e.preventDefault();keys.delete(key)};
   btn.addEventListener('pointerdown',down);btn.addEventListener('pointerup',up);btn.addEventListener('pointercancel',up);btn.addEventListener('pointerleave',up);
 });
-document.querySelectorAll('.touch-actions [data-action]').forEach(btn=>btn.addEventListener('pointerdown',e=>{e.preventDefault();const a=btn.dataset.action;setAction(playerFighter,a)}));
+document.querySelectorAll('.touch-actions [data-action]').forEach(btn=>btn.addEventListener('pointerdown',e=>{e.preventDefault();const a=btn.dataset.action;handlePlayerAttackInput(playerFighter,a)}));
 window.addEventListener('resize',()=>{camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight,false);renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5))});
 
 // Build the single school playground once; it remains loaded for the whole session.
@@ -2109,6 +2168,7 @@ window.__SCOTTISH_SHOWDOWN__ = {
         chandraRigError:u.profile?.chandraRigError||null,
         boxingGuardClip:u.boxingGuardClipName||null,
         customChandraAnimations:u.customChandraAnimations||{},
+        lastResolvedPunch:u.lastResolvedPunch||null,
         floorContact:u.groundContact?{
           rawMinY:Number(u.groundContact.rawMinY.toFixed(4)),
           correctedMinY:Number(u.groundContact.correctedMinY.toFixed(4)),
