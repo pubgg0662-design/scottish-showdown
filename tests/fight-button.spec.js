@@ -440,6 +440,30 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     expect(fingerMotion.clipName).toContain('Punch_-_jab_right');
     expect(fingerMotion.duration).toBeGreaterThan(0);
     expect(fingerMotion.maxAngle).toBeGreaterThan(.01);
+
+    const additionalAttackMotion = await page.evaluate(() => {
+      const fighter = window.__SCOTTISH_SHOWDOWN__.fighters.player;
+      const u = fighter.userData;
+      const controller = u.mixer.animationController;
+      const rightArm = u.targetSkin.skeleton.getBoneByName('RightArm');
+      const sample = name => {
+        const before = rightArm.quaternion.clone();
+        controller.play(name,0);
+        for(let i=0;i<10;i++) u.mixer.update(.025);
+        return {
+          active:controller.currentName,
+          clip:controller.actions[name]?.getClip?.().name || null,
+          angle:before.angleTo(rightArm.quaternion)
+        };
+      };
+      return {cross:sample('cross'),uppercut:sample('uppercut')};
+    });
+    expect(additionalAttackMotion.cross.active).toBe('cross');
+    expect(additionalAttackMotion.cross.clip).toBe('Punch_-_cross_right_2');
+    expect(additionalAttackMotion.cross.angle).toBeGreaterThan(.01);
+    expect(additionalAttackMotion.uppercut.active).toBe('uppercut');
+    expect(additionalAttackMotion.uppercut.clip).toBe('Punch_-_uppercut');
+    expect(additionalAttackMotion.uppercut.angle).toBeGreaterThan(.01);
   });
 
   test('Chandra Mohan and S.K.T. trigger their signature super sequences', async ({ page }) => {
