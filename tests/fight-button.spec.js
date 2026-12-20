@@ -354,27 +354,38 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     expect(state.cpuRigged).toBe(true);
     expect(state.pipeline.cpu?.boneCount).toBe(17);
 
-    const fingerMotion = await page.evaluate(async () => {
+    const fingerMotion = await page.evaluate(() => {
       const fighter = window.__SCOTTISH_SHOWDOWN__.fighters.player;
       const u = fighter.userData;
+      const controller = u.mixer.animationController;
       const fingerBones = ['RightHandIndex1','RightHandMiddle1','RightHandThumb1']
         .map(name => u.targetSkin.skeleton.getBoneByName(name))
         .filter(Boolean);
       if (fingerBones.length < 2) throw new Error('Chandra right-hand finger bones are missing.');
+
+      // Advance the real GLB clip directly in fixed simulation steps. Waiting for
+      // rendered frames made this assertion flaky on low-powered machines because
+      // the short punch state could expire before the 28th RAF callback.
       const start = fingerBones.map(bone => bone.quaternion.clone());
-      u.cooldown = 0;
-      u.action = 'punch';
-      u.actionTime = .9;
+      controller.play('punch', 0);
       let maxAngle = 0;
-      for (let i = 0; i < 28; i++) {
-        await new Promise(resolve => requestAnimationFrame(resolve));
+      for (let i = 0; i < 20; i++) {
+        u.mixer.update(.025);
+        fighter.updateMatrixWorld(true);
         fingerBones.forEach((bone,index) => {
           maxAngle = Math.max(maxAngle,start[index].angleTo(bone.quaternion));
         });
       }
-      return {maxAngle,activeAnimation:u.mixer.animationController.currentName,action:u.action};
+      return {
+        maxAngle,
+        activeAnimation:controller.currentName,
+        clipName:controller.actions.punch?.getClip?.().name || null,
+        duration:controller.actions.punch?.getClip?.().duration || 0
+      };
     });
     expect(fingerMotion.activeAnimation).toBe('punch');
+    expect(fingerMotion.clipName).toContain('Punch_-_jab_right');
+    expect(fingerMotion.duration).toBeGreaterThan(0);
     expect(fingerMotion.maxAngle).toBeGreaterThan(.01);
   });
 
