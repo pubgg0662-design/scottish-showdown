@@ -1062,7 +1062,9 @@ function buildChandraRiggedFighter(profile, side, modelGltf, fightGltf, extraCli
     }
     const action = mixer.clipAction(clip);
     mixer.animationController.actions[key] = action;
-    mixer.animations[key] = clip;
+    // mixer.animations is the same map as controller.actions for rigged fighters.
+    // Keep the AnimationAction here; the raw clip is already available as action.getClip().
+    mixer.animations[key] = action;
     mixer.animationController.actionDurations[key] =
       key === 'cross' ? CHANDRA_CROSS_PLAYBACK_SECONDS : CHANDRA_UPPERCUT_PLAYBACK_SECONDS;
     installedExtraClips[key] = clip.name;
