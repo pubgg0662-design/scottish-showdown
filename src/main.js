@@ -1854,7 +1854,7 @@ function animateModel(f,time,dt){
   u.cooldown=Math.max(0,u.cooldown-dt);
   u.actionTime=Math.max(0,u.actionTime-dt);
   u.hitFlash=Math.max(0,u.hitFlash-dt);
-  if(u.actionTime<=0&&['punch','kick','grab','super','hit','victory','defeat'].includes(u.action)){
+  if(u.actionTime<=0&&['punch','lowJab','cross','forwardPunch','uppercut','kick','grab','super','hit','victory','defeat'].includes(u.action)){
     u.action='idle';
   }
 
