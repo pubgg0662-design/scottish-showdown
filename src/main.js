@@ -1365,9 +1365,14 @@ function handlePlayerPunchInput(f){
     nextBuffer=[{token:'J',time:now}];
   }
 
+  const accepted=setAction(f,resolved,allowFollowup);
+  if(!accepted){
+    u.punchInputBuffer=[];
+    return false;
+  }
   u.punchInputBuffer=nextBuffer;
   u.lastResolvedPunch=resolved;
-  return setAction(f,resolved,allowFollowup);
+  return true;
 }
 
 function handlePlayerAttackInput(f,action){
