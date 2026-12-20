@@ -74,3 +74,14 @@ All listed models and the animation source are CC BY 4.0 assets from Vinish.dev.
 These are generic stylized/low-poly game characters, not photorealistic reconstructions and not likenesses of the named teachers. The new pipeline supplies real skinned meshes and actual punch/kick/block/hit clips, but it is not yet a claim of visual parity with FightKaro. A later art pass can replace individual models with higher-detail original/licensed characters without changing the combat controller or retargeting contract.
 
 The previous procedural fighters remain as a fallback. No FightKaro proprietary character models, textures, source files or animations are included.
+
+
+## Chandra boxing guard and additional attacks
+
+Chandra's generic low-hand combat idle is replaced with a custom KinemIQ bind-pose guard. His upper arms and forearms are posed so both fists sit close to cheek height, the elbows remain tucked, and the torso has a subtle breathing loop. This is scoped to Chandra; no other roster member is changed.
+
+Two optional animation-only GLBs are loaded without their duplicate character meshes:
+- `chandra-cross-animation.glb` — `Punch_-_cross_right_2`
+- `chandra-uppercut-animation.glb` — `Punch_-_uppercut`
+
+The source exports share Chandra's 101-joint hierarchy. The animation-only versions preserve the 65 humanoid bone tracks and Hips translation while removing duplicate mesh, skin, texture and cloth-support animation payload. Chandra can use CROSS (`C`) and UPPERCUT (`V`) in addition to PUNCH/JAB (`J`). The new attacks are only registered when their clip assets are present; otherwise the regular Chandra rig and jab still load.
