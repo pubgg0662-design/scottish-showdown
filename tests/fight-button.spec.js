@@ -4,6 +4,8 @@ const fs = require('fs');
 
 const ROOT = path.resolve(__dirname, '..');
 const CHANDRA_PUNCH_ASSET = path.join(ROOT, 'assets', '3d', 'characters', 'chandra-mohan-punch.glb');
+const CHANDRA_CROSS_ASSET = path.join(ROOT, 'assets', '3d', 'characters', 'chandra-cross-animation.glb');
+const CHANDRA_UPPERCUT_ASSET = path.join(ROOT, 'assets', '3d', 'characters', 'chandra-uppercut-animation.glb');
 const THREE_LOCAL = path.join(ROOT, 'node_modules', 'three', 'build', 'three.module.js');
 
 function hasLocalThree() {
@@ -380,9 +382,9 @@ test.describe('Scottish Showdown - Fight button regression', () => {
   });
 
 
-  test('Chandra loads the KinemIQ rig and his jab animates finger bones', async ({ page }) => {
+  test('Chandra loads his KinemIQ rig and resolves contextual punch combos', async ({ page }) => {
     test.setTimeout(120000);
-    test.skip(!fs.existsSync(CHANDRA_PUNCH_ASSET), 'Add assets/3d/characters/chandra-mohan-punch.glb to run this integration test.');
+    test.skip(!fs.existsSync(CHANDRA_PUNCH_ASSET) || !fs.existsSync(CHANDRA_CROSS_ASSET) || !fs.existsSync(CHANDRA_UPPERCUT_ASSET), 'Add Chandra model, cross and uppercut GLBs under assets/3d/characters to run this integration test.');
     await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => window.__SCOTTISH_SHOWDOWN_READY__ === true, null, { timeout: 30000 });
     await expect(page.locator('#start-screen')).toHaveClass(/active/, { timeout: 15000 });
@@ -464,6 +466,51 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     expect(additionalAttackMotion.uppercut.active).toBe('uppercut');
     expect(additionalAttackMotion.uppercut.clip).toBe('Punch_-_uppercut');
     expect(additionalAttackMotion.uppercut.angle).toBeGreaterThan(.01);
+
+    // FightKaro-style contextual punch routing: the same J input advances the
+    // sequence; crouch and opponent-relative forward direction select variants.
+    await page.evaluate(() => {
+      const {player,cpu}=window.__SCOTTISH_SHOWDOWN__.fighters;
+      cpu.userData.aiThink=100000;
+      cpu.userData.cooldown=100000;
+      cpu.userData.move=0;
+      cpu.position.x=5.4;
+      player.position.x=-2.4;
+      player.userData.cooldown=0;
+      player.userData.action='idle';
+      player.userData.actionTime=0;
+      player.userData.punchInputBuffer=[];
+    });
+    const punchState=()=>page.evaluate(()=>{
+      const u=window.__SCOTTISH_SHOWDOWN__.fighters.player.userData;
+      return {resolved:u.lastResolvedPunch,action:u.action,animation:u.mixer.animationController.currentName};
+    });
+
+    await page.keyboard.press('j');
+    await expect.poll(punchState).toMatchObject({resolved:'punch',action:'punch',animation:'punch'});
+    await page.keyboard.press('j');
+    await expect.poll(punchState).toMatchObject({resolved:'cross',action:'cross',animation:'cross'});
+    await page.keyboard.press('j');
+    await expect.poll(punchState).toMatchObject({resolved:'uppercut',action:'uppercut',animation:'uppercut'});
+
+    // Down + J is a low jab; another J completes the uppercut route even after
+    // the player releases Down between presses.
+    await page.waitForTimeout(650);
+    await page.keyboard.down('s');
+    await page.waitForTimeout(50);
+    await page.keyboard.press('j');
+    await expect.poll(punchState).toMatchObject({resolved:'lowJab',action:'lowJab'});
+    await page.keyboard.up('s');
+    await page.keyboard.press('j');
+    await expect.poll(punchState).toMatchObject({resolved:'uppercut',action:'uppercut',animation:'uppercut'});
+
+    // Forward is determined relative to the opponent, not by a fixed right key.
+    await page.waitForTimeout(650);
+    await page.keyboard.down('d');
+    await page.waitForTimeout(50);
+    await page.keyboard.press('j');
+    await expect.poll(punchState).toMatchObject({resolved:'forwardPunch',action:'forwardPunch',animation:'cross'});
+    await page.keyboard.up('d');
   });
 
   test('Chandra Mohan and S.K.T. trigger their signature super sequences', async ({ page }) => {
