@@ -1,5 +1,20 @@
 # Asset and Licensing Notes
 
+## Chandra Mohan KinemIQ character and jab
+
+Chandra's custom character path is isolated from the other 20 roster entries. The runtime expects the combined KinemIQ Studio GLB at `assets/3d/characters/chandra-mohan-punch.glb`. It contains the user-provided Chandra character mesh and textures, a 65-joint humanoid skeleton plus 36 KinemIQ cloth-support joints, and the `Punch_-_jab_right` animation clip. The clip includes rotation tracks for the right-hand finger joints.
+
+The runtime clones the combined scene per fighter, uses the embedded KinemIQ jab directly on that clone, and retargets the existing shared Mannequin Man locomotion/defence clips onto its matching humanoid joints. Cloth-support bones are not part of the shared Mixamo retarget map. Roster IDs 2–21 remain on the existing 17-bone path.
+
+The file is a KinemIQ Studio export containing an identifiable likeness based on a user-supplied photograph. Confirm the subject's permission for public distribution and review KinemIQ's current export/source-animation terms before publishing the binary. Do not assume that the exported GLB is CC BY or CC0 solely because other clips in a library carry those licences; retain any attribution required by the exact source clip used.
+
+To install the local export:
+
+```bash
+mkdir -p assets/3d/characters
+cp ~/Downloads/Punch_-_jab_right.glb assets/3d/characters/chandra-mohan-punch.glb
+```
+
 ## Character system
 
 The 21 teacher portraits under `assets/teachers/` remain roster/selection references. They are not pasted onto 3D head planes and are not used as face textures.

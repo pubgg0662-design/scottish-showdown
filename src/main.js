@@ -25,6 +25,8 @@ try {
 const gltfLoader = GLTFLoader ? new GLTFLoader() : null;
 const characterAssetCache = new Map();
 const FIGHT_ANIMATION_RIG_URL = './assets/3d/animations/mannequin-man.glb';
+const CHANDRA_KINEMIQ_RIG_URL = './assets/3d/characters/chandra-mohan-punch.glb';
+const CHANDRA_JAB_PLAYBACK_SECONDS = .82;
 
 // The School Playground is an original Three.js environment informed by the school
 // Game Court gallery; no school photograph is used as the fighting backdrop.
@@ -724,7 +726,7 @@ function loadCharacterGltfWithTimeout(url, timeoutMs = 14000) {
   });
 }
 
-function createRetargetedAnimationController(animationRoot, targetSkin, sourceSkin, sourceAnimations) {
+function createRetargetedAnimationController(animationRoot, targetSkin, sourceSkin, sourceAnimations, boneNameMap = RETARGET_BONE_NAMES) {
   // The GLTF skeleton is usually a sibling of the SkinnedMesh under the model
   // root. Binding the mixer to the full cloned scene lets Three.js resolve
   // the named bone tracks correctly while retargetClip still targets the mesh.
@@ -745,7 +747,7 @@ function createRetargetedAnimationController(animationRoot, targetSkin, sourceSk
         sourceSkin.skeleton,
         sourceClip,
         {
-          names: RETARGET_BONE_NAMES,
+          names: boneNameMap,
           hip: 'mixamorigHips',
           scale: 1,
           preserveBoneMatrix: true,
@@ -770,6 +772,7 @@ function createRetargetedAnimationController(animationRoot, targetSkin, sourceSk
   mixer.animationController = {
     actions,
     currentName: null,
+    actionDurations: Object.create(null),
     play(name, crossfade = .12) {
       const action = actions[name] || actions.idleCombat;
       if (!action) return;
@@ -782,7 +785,7 @@ function createRetargetedAnimationController(animationRoot, targetSkin, sourceSk
       action.enabled = true;
       action.clampWhenFinished = !looped.has(name);
       action.setLoop(looped.has(name) ? THREE.LoopRepeat : THREE.LoopOnce, looped.has(name) ? Infinity : 1);
-      const desiredDuration = RIGGED_ACTION_SECONDS[name];
+      const desiredDuration = this.actionDurations[name] ?? RIGGED_ACTION_SECONDS[name];
       if (desiredDuration && action.getClip().duration > 0) action.setDuration(desiredDuration);
       action.fadeIn(crossfade);
       if (previous) previous.crossFadeTo(action, crossfade, false);
@@ -875,10 +878,146 @@ function buildRiggedFighter(profile, side, modelGltf, fightGltf) {
   return root;
 }
 
+
+function buildChandraMixamoBoneMap(targetSkin, sourceSkin) {
+  const sourceNames = new Set(sourceSkin.skeleton.bones.map(bone => bone.name));
+  const names = {};
+  for (const bone of targetSkin.skeleton.bones) {
+    if (bone.name.startsWith('kq_cloth_')) continue;
+    const sourceName = bone.name === 'Hips' ? 'mixamorigHips' : 'mixamorig' + bone.name;
+    if (sourceNames.has(sourceName)) names[bone.name] = sourceName;
+  }
+  const required = [
+    'Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head',
+    'LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand',
+    'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot'
+  ];
+  for (const name of required) {
+    if (!names[name]) throw new Error('Chandra is missing a shared animation bone mapping: ' + name);
+  }
+  return names;
+}
+
+function buildChandraRiggedFighter(profile, side, modelGltf, fightGltf) {
+  if (!SkeletonUtils?.clone) throw new Error('Skeleton cloning utility is unavailable.');
+  const model = SkeletonUtils.clone(modelGltf.scene);
+  const targetSkin = findSkinnedMesh(model);
+  const sourceSkin = findSkinnedMesh(fightGltf.scene);
+  if (!targetSkin || !sourceSkin) throw new Error('Chandra or the shared animation source has no skinned humanoid mesh.');
+
+  const humanoidBones = targetSkin.skeleton.bones.filter(bone => !bone.name.startsWith('kq_cloth_'));
+  const fingerBones = humanoidBones.filter(bone =>
+    /^(Left|Right)Hand(Thumb|Index|Middle|Ring|Pinky)\d+$/.test(bone.name)
+  );
+  if (humanoidBones.length < 60 || fingerBones.length < 30) {
+    throw new Error('Chandra rig is incomplete: ' + humanoidBones.length + ' humanoid bones, ' + fingerBones.length + ' finger bones.');
+  }
+
+  const mixamoBoneMap = buildChandraMixamoBoneMap(targetSkin, sourceSkin);
+  const mixer = createRetargetedAnimationController(
+    model, targetSkin, sourceSkin, fightGltf.animations || [], mixamoBoneMap
+  );
+
+  // This export contains Chandra's exact scene hierarchy and its right-jab clip.
+  // Bind it directly to the cloned scene so the animated finger tracks are retained.
+  const jabClip = (modelGltf.animations || []).find(clip =>
+    normalizeClipName(clip.name) === 'punchjabright'
+  );
+  if (!jabClip) throw new Error('The KinemIQ Chandra GLB is missing Punch_-_jab_right.');
+  const jabFingerTrackCount = jabClip.tracks.filter(track =>
+    /RightHand(Thumb|Index|Middle|Ring|Pinky)\d+.*quaternion/i.test(track.name)
+  ).length;
+  if (jabFingerTrackCount < 10) {
+    throw new Error('Chandra jab clip has too few right-finger tracks (' + jabFingerTrackCount + ').');
+  }
+  const jabAction = mixer.clipAction(jabClip);
+  mixer.animationController.actions.punch = jabAction;
+  mixer.animations.punch = jabAction;
+  mixer.animationController.actionDurations.punch = CHANDRA_JAB_PLAYBACK_SECONDS;
+  mixer.animationController.play('idleCombat', .01);
+  mixer.update(.02);
+
+  const root = new THREE.Group();
+  root.name = side === 'left' ? 'PlayerFighter' : 'CpuFighter';
+  root.position.set(side === 'left' ? -2.45 : 2.45, 0, side === 'left' ? .12 : -.12);
+  const body = new THREE.Group();
+  body.name = 'RiggedFighterPoseRoot';
+
+  model.updateMatrixWorld(true);
+  const idleBounds = new THREE.Box3().setFromObject(model, true);
+  const idleHeight = idleBounds.getSize(new THREE.Vector3()).y;
+  if (!Number.isFinite(idleHeight) || idleHeight < .5) {
+    throw new Error('Chandra has an invalid animated skinned-vertex height.');
+  }
+  const fitScale = 1.95 / idleHeight;
+  const originalModelY = model.position.y;
+  model.scale.multiplyScalar(fitScale);
+  model.position.y = (originalModelY - idleBounds.min.y) * fitScale;
+  model.updateMatrixWorld(true);
+  model.traverse(node => {
+    if (node.isMesh) {
+      node.castShadow = true;
+      node.receiveShadow = true;
+      node.frustumCulled = false;
+    }
+  });
+  body.add(model);
+  root.add(body);
+
+  const shadow = new THREE.Mesh(
+    new THREE.CircleGeometry(.58, 32),
+    new THREE.MeshBasicMaterial({color:0x02070c,transparent:true,opacity:.34,depthWrite:false})
+  );
+  shadow.name = 'GroundShadow';
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = .026;
+  shadow.scale.set(1.25,.67,1);
+  root.add(shadow);
+
+  model.updateMatrixWorld(true);
+  const finalBounds = new THREE.Box3().setFromObject(model, true);
+  const characterHeight = finalBounds.getSize(new THREE.Vector3()).y;
+  const findBone = name => targetSkin.skeleton.getBoneByName(name);
+  root.userData = {
+    profile, side, body, model, targetSkin,
+    armL:findBone('LeftArm'), armR:findBone('RightArm'),
+    legL:findBone('LeftUpLeg'), legR:findBone('RightUpLeg'),
+    head:findBone('Head'),
+    shadow, mixer, animations:mixer.animations,
+    action:'idle', actionTime:0, actionElapsed:0, cooldown:0,
+    health:100, meter:0, blocking:false, crouching:false,
+    vy:0, hitFlash:0, aiThink:0, move:0, alive:true,
+    jumpState:'grounded', jumpHeld:false, jumpAnticipationTimer:0,
+    landingTimer:0, jumpImpulse:12.2, jumpOriginSide:0,
+    jumpHasClearedOpponent:false, characterHeight,
+    rigged:true, externalAssets:true, modelUrl:CHANDRA_KINEMIQ_RIG_URL,
+    coreBoneCount:humanoidBones.length, fingerBoneCount:fingerBones.length,
+    customPunchClipName:jabClip.name, customPunchFingerTrackCount:jabFingerTrackCount,
+    animationDurations:mixer.animationController.actionDurations
+  };
+  scene.add(root);
+  return root;
+}
+
 async function loadRiggedFighter(profile, side) {
   if (!profile?.modelUrl || !gltfLoader || !SkeletonUtils?.retargetClip) {
     return buildFighter(profile, side);
   }
+
+  // Chandra alone uses the KinemIQ GLB that contains his skinned model and jab.
+  // Other roster entries retain the original shared 17-bone character path.
+  if (profile.id === 1) {
+    try {
+      const [modelGltf, fightGltf] = await Promise.all([
+        loadCharacterGltfWithTimeout(CHANDRA_KINEMIQ_RIG_URL),
+        loadCharacterGltfWithTimeout(FIGHT_ANIMATION_RIG_URL)
+      ]);
+      return buildChandraRiggedFighter(profile, side, modelGltf, fightGltf);
+    } catch (chandraError) {
+      console.warn('Chandra KinemIQ rig unavailable; trying the original shared character rig:', chandraError);
+    }
+  }
+
   try {
     const [modelGltf, fightGltf] = await Promise.all([
       loadCharacterGltfWithTimeout(profile.modelUrl),
@@ -1046,7 +1185,8 @@ function setAction(f,action){
   if(action==='super'&&u.meter<100){showToast('SHAKTI METER NOT FULL');return false}
   const data={punch:{damage:7,range:1.62,duration:.24,cool:.34,meter:13,hitTime:.12},kick:{damage:10,range:1.82,duration:.32,cool:.5,meter:16,hitTime:.17},grab:{damage:13,range:1.45,duration:.38,cool:.62,meter:18,hitTime:.2},super:{damage:24,range:2.65,duration:.72,cool:1.1,meter:0,hitTime:.31}}[action];
   u.action=action;
-  u.actionTime=u.rigged?(RIGGED_ACTION_SECONDS[action==='super'?'superAttack':action]||data.duration):data.duration;
+  const animationKey=action==='super'?'superAttack':action;
+  u.actionTime=u.rigged?(u.animationDurations?.[animationKey]??RIGGED_ACTION_SECONDS[animationKey]??data.duration):data.duration;
   if(action==='super'&&u.profile?.superDuration)u.actionTime=Math.max(u.actionTime,u.profile.superDuration);
   u.cooldown=data.cool;u.actionDone=false;
   if(action==='super')u.meter=0;
@@ -1795,6 +1935,10 @@ window.__SCOTTISH_SHOWDOWN__ = {
         rigged:!!u.rigged,
         modelUrl:u.modelUrl||null,
         boneCount:u.targetSkin?.skeleton?.bones?.length||0,
+        coreBoneCount:u.coreBoneCount||u.targetSkin?.skeleton?.bones?.length||0,
+        fingerBoneCount:u.fingerBoneCount||0,
+        customPunchClip:u.customPunchClipName||null,
+        customPunchFingerTrackCount:u.customPunchFingerTrackCount||0,
         characterHeight:u.characterHeight||0
       }:null;
     };

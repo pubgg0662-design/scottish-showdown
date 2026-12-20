@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs');
 
 const ROOT = path.resolve(__dirname, '..');
+const CHANDRA_PUNCH_ASSET = path.join(ROOT, 'assets', '3d', 'characters', 'chandra-mohan-punch.glb');
 const THREE_LOCAL = path.join(ROOT, 'node_modules', 'three', 'build', 'three.module.js');
 
 function hasLocalThree() {
@@ -326,6 +327,55 @@ test.describe('Scottish Showdown - Fight button regression', () => {
 
     const fatal = pageErrors.filter(e => !/favicon/i.test(e));
     expect(fatal, `page errors: ${fatal.join(' | ')}`).toEqual([]);
+  });
+
+
+  test('Chandra loads the KinemIQ rig and his jab animates finger bones', async ({ page }) => {
+    test.setTimeout(120000);
+    test.skip(!fs.existsSync(CHANDRA_PUNCH_ASSET), 'Add assets/3d/characters/chandra-mohan-punch.glb to run this integration test.');
+    await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.__SCOTTISH_SHOWDOWN_READY__ === true, null, { timeout: 30000 });
+    await expect(page.locator('#start-screen')).toHaveClass(/active/, { timeout: 15000 });
+    await page.locator('#start-button').click();
+    await page.locator('#fight-button').click();
+    await expect(page.locator('#fight-hud')).toBeVisible({ timeout: 60000 });
+
+    const state = await page.evaluate(() => {
+      const g = window.__SCOTTISH_SHOWDOWN__;
+      return { pipeline:g.characterPipeline, cpuRigged:g.characterPipeline.cpu?.rigged };
+    });
+    expect(state.pipeline.player?.rigged).toBe(true);
+    expect(state.pipeline.player?.coreBoneCount).toBe(65);
+    expect(state.pipeline.player?.fingerBoneCount).toBeGreaterThanOrEqual(30);
+    expect(state.pipeline.player?.customPunchClip).toBe('Punch_-_jab_right');
+    expect(state.pipeline.player?.customPunchFingerTrackCount).toBeGreaterThanOrEqual(10);
+    expect(state.pipeline.player?.characterHeight).toBeGreaterThan(1.8);
+    expect(state.pipeline.player?.characterHeight).toBeLessThan(2.1);
+    expect(state.cpuRigged).toBe(true);
+    expect(state.pipeline.cpu?.boneCount).toBe(17);
+
+    const fingerMotion = await page.evaluate(async () => {
+      const fighter = window.__SCOTTISH_SHOWDOWN__.fighters.player;
+      const u = fighter.userData;
+      const fingerBones = ['RightHandIndex1','RightHandMiddle1','RightHandThumb1']
+        .map(name => u.targetSkin.skeleton.getBoneByName(name))
+        .filter(Boolean);
+      if (fingerBones.length < 2) throw new Error('Chandra right-hand finger bones are missing.');
+      const start = fingerBones.map(bone => bone.quaternion.clone());
+      u.cooldown = 0;
+      u.action = 'punch';
+      u.actionTime = .9;
+      let maxAngle = 0;
+      for (let i = 0; i < 28; i++) {
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        fingerBones.forEach((bone,index) => {
+          maxAngle = Math.max(maxAngle,start[index].angleTo(bone.quaternion));
+        });
+      }
+      return {maxAngle,activeAnimation:u.mixer.animationController.currentName,action:u.action};
+    });
+    expect(fingerMotion.activeAnimation).toBe('punch');
+    expect(fingerMotion.maxAngle).toBeGreaterThan(.01);
   });
 
   test('Chandra Mohan and S.K.T. trigger their signature super sequences', async ({ page }) => {

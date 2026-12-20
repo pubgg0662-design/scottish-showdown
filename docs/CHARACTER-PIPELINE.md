@@ -8,7 +8,24 @@ The game imports Three.js' `GLTFLoader` and `SkeletonUtils` through the import m
 
 ## Skeletal animation retargeting
 
-The clothed characters share a 17-bone skeleton. The public Mannequin Man combat source provides 36 clips on a 65-bone Mixamo-named rig. The pipeline maps the 17 destination bones to their source counterparts and calls `SkeletonUtils.retargetClip` for the required clips.
+The original shared path remains unchanged for roster IDs 2–21: those clothed characters use the common 17-bone skeleton and the public Mannequin Man combat source provides 36 clips on a 65-bone Mixamo-named rig. The pipeline maps those 17 destination bones to their source counterparts with Three.js `SkeletonUtils.retargetClip`.
+
+### Chandra Mohan's KinemIQ rig
+
+Chandra alone uses `assets/3d/characters/chandra-mohan-punch.glb`. This is the KinemIQ Studio export named `Punch_-_jab_right.glb`; it contains Chandra's textured skinned mesh, 65 humanoid joints, 36 additional KinemIQ cloth-support joints, and the 2.77-second `Punch_-_jab_right` animation. Using this combined export avoids loading a duplicate character mesh.
+
+The KinemIQ jab is bound directly to Chandra's cloned scene, preserving its finger animation tracks. Shared locomotion, defence, kick, hit, knockdown, recovery, victory and defeat clips continue to be retargeted from the existing Mannequin Man source. The Chandra target-to-Mixamo map is built by matching its named humanoid joints; KinemIQ cloth-support bones are intentionally excluded from that shared retarget map.
+
+Chandra's jab playback duration is currently tuned to 0.82 seconds for the game's attack state. The combat controller still owns damage and hit detection; the existing hit is applied by the combat action code, not synchronized to the jab clip's precise impact frame. The controller also owns horizontal movement, facing, collision and jump trajectory, so the character animation does not move the fighter root around the arena.
+
+Install the KinemIQ export after pulling the code:
+
+```bash
+mkdir -p assets/3d/characters
+cp ~/Downloads/Punch_-_jab_right.glb assets/3d/characters/chandra-mohan-punch.glb
+```
+
+The standalone no-animation Chandra rig export is not needed at runtime because the animated KinemIQ GLB already contains the model and its jab.
 
 | Game state | Source clip |
 |---|---|
