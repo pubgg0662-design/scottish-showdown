@@ -798,6 +798,57 @@ function createRetargetedAnimationController(animationRoot, targetSkin, sourceSk
   return mixer;
 }
 
+function createRiggedFloorContact(fighter, model, targetSkin) {
+  const footBones = ['Foot_L', 'Foot_R', 'LeftFoot', 'RightFoot']
+    .map(name => targetSkin.skeleton.getBoneByName(name))
+    .filter((bone, index, list) => bone && list.indexOf(bone) === index);
+  if (footBones.length < 2) return null;
+
+  // Calibrate the ankle-to-sole distance against the actual skinned idle bounds.
+  // Thereafter, two inexpensive bone probes can detect foot penetration without
+  // recomputing a 40k+ vertex skinned bounding box every rendered frame.
+  fighter.updateMatrixWorld(true);
+  model.updateMatrixWorld(true);
+  const idleBounds = new THREE.Box3().setFromObject(model, true);
+  const probe = new THREE.Vector3();
+  let lowestFootJointY = Infinity;
+  for (const bone of footBones) {
+    bone.getWorldPosition(probe);
+    lowestFootJointY = Math.min(lowestFootJointY, probe.y);
+  }
+  if (!Number.isFinite(idleBounds.min.y) || !Number.isFinite(lowestFootJointY)) return null;
+
+  return {
+    bones: footBones,
+    soleOffset: idleBounds.min.y - lowestFootJointY,
+    probe: new THREE.Vector3(),
+    rawMinY: idleBounds.min.y,
+    correctedMinY: idleBounds.min.y,
+    correction: 0
+  };
+}
+
+function keepRiggedFeetAboveFloor(fighter) {
+  const u = fighter?.userData;
+  const contact = u?.groundContact;
+  if (!contact?.bones?.length) return;
+
+  let lowestSoleY = Infinity;
+  for (const bone of contact.bones) {
+    bone.getWorldPosition(contact.probe);
+    lowestSoleY = Math.min(lowestSoleY, contact.probe.y + contact.soleOffset);
+  }
+  if (!Number.isFinite(lowestSoleY)) return;
+
+  // Only lift the pose when a foot would cross the court plane. Never push a
+  // character downward: that would make the floor correction itself unstable.
+  const correction = Math.max(0, -lowestSoleY);
+  if (correction > 0) u.body.position.y += correction;
+  contact.rawMinY = lowestSoleY;
+  contact.correction = correction;
+  contact.correctedMinY = lowestSoleY + correction;
+}
+
 function buildRiggedFighter(profile, side, modelGltf, fightGltf) {
   if (!SkeletonUtils?.clone) throw new Error('Skeleton cloning utility is unavailable.');
   const model = SkeletonUtils.clone(modelGltf.scene);
@@ -875,6 +926,8 @@ function buildRiggedFighter(profile, side, modelGltf, fightGltf) {
     rigged: true, externalAssets: true, modelUrl: profile.modelUrl
   };
   scene.add(root);
+  root.updateMatrixWorld(true);
+  root.userData.groundContact = createRiggedFloorContact(root, model, targetSkin);
   return root;
 }
 
@@ -996,6 +1049,8 @@ function buildChandraRiggedFighter(profile, side, modelGltf, fightGltf) {
     animationDurations:mixer.animationController.actionDurations
   };
   scene.add(root);
+  root.updateMatrixWorld(true);
+  root.userData.groundContact = createRiggedFloorContact(root, model, targetSkin);
   return root;
 }
 
@@ -1562,6 +1617,12 @@ function updateFighterVertical(f,dt){
     u.landingTimer-=dt;
     if(u.landingTimer<=0)u.jumpState='grounded';
   }
+  // A defensive world-root clamp covers every grounded/recovery state as well
+  // as the airborne landing path above.
+  if(f.position.y<0){
+    f.position.y=0;
+    if(u.vy<0)u.vy=0;
+  }
 }
 
 function playerInput(dt){
@@ -1644,7 +1705,10 @@ function animateModel(f,time,dt){
   updateFighterVertical(f,dt);
   const moving=Math.abs(u.move)>.01;
   const crouch=u.crouching&&u.jumpState==='grounded';
-  u.body.position.y=Math.sin(time*3.3+(u.side==='left'?0:1))*.018+(crouch?-.28:0);
+  // Rigged idle clips already pose the torso. Keep their root at court level;
+  // the procedural fallback gets a small upward-only breathing bob. Crouching
+  // must bend/scale the pose, not translate the whole shoe/foot rig below floor.
+  u.body.position.y=u.rigged?0:Math.max(0,Math.sin(time*3.3+(u.side==='left'?0:1))*.018);
   u.body.scale.y=crouch?.88:1;
   if(u.head&&!u.rigged)u.head.rotation.z=Math.sin(time*1.7)*.018;
 
@@ -1683,6 +1747,7 @@ function animateModel(f,time,dt){
   }
 
   u.mixer.update(dt);
+  keepRiggedFeetAboveFloor(f);
   if(u.hitFlash>0){
     u.body.traverse(o=>{
       if(o.isMesh&&o.material&&o.material.emissive){
@@ -1941,6 +2006,11 @@ window.__SCOTTISH_SHOWDOWN__ = {
         customPunchClip:u.customPunchClipName||null,
         customPunchFingerTrackCount:u.customPunchFingerTrackCount||0,
         chandraRigError:u.profile?.chandraRigError||null,
+        floorContact:u.groundContact?{
+          rawMinY:Number(u.groundContact.rawMinY.toFixed(4)),
+          correctedMinY:Number(u.groundContact.correctedMinY.toFixed(4)),
+          correction:Number(u.groundContact.correction.toFixed(4))
+        }:null,
         characterHeight:u.characterHeight||0
       }:null;
     };
