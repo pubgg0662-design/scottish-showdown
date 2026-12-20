@@ -511,6 +511,8 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     await page.keyboard.press('j');
     await expect.poll(punchState).toMatchObject({resolved:'forwardPunch',action:'forwardPunch',animation:'cross'});
     await page.keyboard.up('d');
+    await page.waitForTimeout(1200);
+    await expect.poll(punchState).toMatchObject({action:'idle',animation:'idleCombat'});
   });
 
   test('Chandra Mohan and S.K.T. trigger their signature super sequences', async ({ page }) => {
