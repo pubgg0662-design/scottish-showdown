@@ -26,7 +26,11 @@ const gltfLoader = GLTFLoader ? new GLTFLoader() : null;
 const characterAssetCache = new Map();
 const FIGHT_ANIMATION_RIG_URL = './assets/3d/animations/mannequin-man.glb';
 const CHANDRA_KINEMIQ_RIG_URL = './assets/3d/characters/chandra-mohan-punch.glb';
+const CHANDRA_CROSS_ANIMATION_URL = './assets/3d/characters/chandra-cross-animation.glb';
+const CHANDRA_UPPERCUT_ANIMATION_URL = './assets/3d/characters/chandra-uppercut-animation.glb';
 const CHANDRA_JAB_PLAYBACK_SECONDS = .82;
+const CHANDRA_CROSS_PLAYBACK_SECONDS = .94;
+const CHANDRA_UPPERCUT_PLAYBACK_SECONDS = 1.04;
 
 // The School Playground is an original Three.js environment informed by the school
 // Game Court gallery; no school photograph is used as the fighting backdrop.
@@ -951,7 +955,51 @@ function buildChandraMixamoBoneMap(targetSkin, sourceSkin) {
   return names;
 }
 
-function buildChandraRiggedFighter(profile, side, modelGltf, fightGltf) {
+function createChandraBoxingGuardClip(bindScene) {
+  // Local-space offsets tuned against Chandra's KinemIQ bind pose so both fists
+  // sit near cheek height while the elbows stay tucked in front of the ribs.
+  const pose = {
+    LeftArm: [[1,0,0,-.27],[0,1,0,-.16],[0,0,1,.14]],
+    LeftForeArm: [[1,0,0,.13],[0,1,0,.16],[0,0,1,.10]],
+    RightArm: [[1,0,0,-.63],[0,1,0,.53],[0,0,1,-.02]],
+    RightForeArm: [[1,0,0,.43],[0,1,0,-.51],[0,0,1,-.16]],
+    Spine1: [[1,0,0,.025]],
+    Spine2: [[1,0,0,.018]]
+  };
+  const times = [0,.6,1.2];
+  const tracks = [];
+  for (const [name, offsets] of Object.entries(pose)) {
+    const bindBone = bindScene.getObjectByName(name);
+    if (!bindBone) throw new Error('Chandra boxing guard is missing bone: ' + name);
+    const guarded = bindBone.quaternion.clone();
+    for (const [x,y,z,angle] of offsets) {
+      guarded.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(x,y,z),angle));
+    }
+    guarded.normalize();
+    const breathe = guarded.clone().multiply(
+      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),name.startsWith('Spine')?.012:.008)
+    ).normalize();
+    const values = [...guarded.toArray(),...breathe.toArray(),...guarded.toArray()];
+    tracks.push(new THREE.QuaternionKeyframeTrack(name + '.quaternion',times,values));
+  }
+  return new THREE.AnimationClip('Chandra_Boxing_Guard',1.2,tracks);
+}
+
+async function loadOptionalChandraAnimation(url, expectedName) {
+  try {
+    const gltf = await loadCharacterGltfWithTimeout(url,5000);
+    const clip = (gltf.animations || []).find(item =>
+      normalizeClipName(item.name) === normalizeClipName(expectedName)
+    );
+    if (!clip) throw new Error('Expected clip ' + expectedName + ' was not found.');
+    return clip;
+  } catch (error) {
+    console.info('Optional Chandra animation is not installed yet:',url,error?.message || error);
+    return null;
+  }
+}
+
+function buildChandraRiggedFighter(profile, side, modelGltf, fightGltf, extraClips = {}) {
   if (!SkeletonUtils?.clone) throw new Error('Skeleton cloning utility is unavailable.');
   const model = SkeletonUtils.clone(modelGltf.scene);
   const targetSkin = findSkinnedMesh(model);
@@ -987,7 +1035,36 @@ function buildChandraRiggedFighter(profile, side, modelGltf, fightGltf) {
   mixer.animationController.actions.punch = jabAction;
   mixer.animations.punch = jabAction;
   mixer.animationController.actionDurations.punch = CHANDRA_JAB_PLAYBACK_SECONDS;
+
+  // Replace the generic low-hand Fight Idle with a Chandra-specific boxing guard.
+  const guardClip = createChandraBoxingGuardClip(modelGltf.scene);
+  const guardAction = mixer.clipAction(guardClip);
+  mixer.animationController.actions.idleCombat = guardAction;
+  mixer.animations.idleCombat = guardClip;
+  mixer.stopAllAction();
+  mixer.currentAction = null;
+  mixer.animationController.currentName = null;
   mixer.animationController.play('idleCombat', .01);
+
+  const installedExtraClips = {};
+  for (const key of ['cross','uppercut']) {
+    const clip = extraClips[key];
+    if (!clip) continue;
+    const missing = clip.tracks.filter(track => {
+      const nodeName = track.name.split('.')[0];
+      return !model.getObjectByName(nodeName);
+    });
+    if (missing.length) {
+      console.warn('Skipping Chandra ' + key + ' clip because target bones are missing:',missing.slice(0,5).map(t=>t.name));
+      continue;
+    }
+    const action = mixer.clipAction(clip);
+    mixer.animationController.actions[key] = action;
+    mixer.animations[key] = clip;
+    mixer.animationController.actionDurations[key] =
+      key === 'cross' ? CHANDRA_CROSS_PLAYBACK_SECONDS : CHANDRA_UPPERCUT_PLAYBACK_SECONDS;
+    installedExtraClips[key] = clip.name;
+  }
   mixer.update(.02);
 
   const root = new THREE.Group();
@@ -1046,6 +1123,7 @@ function buildChandraRiggedFighter(profile, side, modelGltf, fightGltf) {
     rigged:true, externalAssets:true, modelUrl:CHANDRA_KINEMIQ_RIG_URL,
     coreBoneCount:humanoidBones.length, fingerBoneCount:fingerBones.length,
     customPunchClipName:jabClip.name, customPunchFingerTrackCount:jabFingerTrackCount,
+    boxingGuardClipName:guardClip.name, customChandraAnimations:installedExtraClips,
     animationDurations:mixer.animationController.actionDurations
   };
   scene.add(root);
@@ -1067,7 +1145,13 @@ async function loadRiggedFighter(profile, side) {
         loadCharacterGltfWithTimeout(CHANDRA_KINEMIQ_RIG_URL),
         loadCharacterGltfWithTimeout(FIGHT_ANIMATION_RIG_URL)
       ]);
-      return buildChandraRiggedFighter(profile, side, modelGltf, fightGltf);
+      const [crossClip, uppercutClip] = await Promise.all([
+        loadOptionalChandraAnimation(CHANDRA_CROSS_ANIMATION_URL,'Punch_-_cross_right_2'),
+        loadOptionalChandraAnimation(CHANDRA_UPPERCUT_ANIMATION_URL,'Punch_-_uppercut')
+      ]);
+      return buildChandraRiggedFighter(profile, side, modelGltf, fightGltf, {
+        cross:crossClip, uppercut:uppercutClip
+      });
     } catch (chandraError) {
       profile.chandraRigError = String(chandraError?.stack || chandraError?.message || chandraError);
       console.warn('Chandra KinemIQ rig unavailable; trying the original shared character rig:', chandraError);
@@ -1239,7 +1323,18 @@ function setAction(f,action){
   if(!f||f.userData.cooldown>0||paused||matchOver)return false;
   const u=f.userData;const target=f===playerFighter?cpuFighter:playerFighter;const tu=target?.userData;
   if(action==='super'&&u.meter<100){showToast('SHAKTI METER NOT FULL');return false}
-  const data={punch:{damage:7,range:1.62,duration:.24,cool:.34,meter:13,hitTime:.12},kick:{damage:10,range:1.82,duration:.32,cool:.5,meter:16,hitTime:.17},grab:{damage:13,range:1.45,duration:.38,cool:.62,meter:18,hitTime:.2},super:{damage:24,range:2.65,duration:.72,cool:1.1,meter:0,hitTime:.31}}[action];
+  if((action==='cross'||action==='uppercut')&&!u.mixer.animationController.actions[action]){
+    showToast('CHANDRA ' + action.toUpperCase() + ' ANIMATION IS NOT INSTALLED');
+    return false;
+  }
+  const data={
+    punch:{damage:7,range:1.62,duration:.24,cool:.34,meter:13,hitTime:.12},
+    cross:{damage:9,range:1.78,duration:.94,cool:.44,meter:15,hitTime:.28},
+    uppercut:{damage:12,range:1.58,duration:1.04,cool:.62,meter:18,hitTime:.42},
+    kick:{damage:10,range:1.82,duration:.32,cool:.5,meter:16,hitTime:.17},
+    grab:{damage:13,range:1.45,duration:.38,cool:.62,meter:18,hitTime:.2},
+    super:{damage:24,range:2.65,duration:.72,cool:1.1,meter:0,hitTime:.31}
+  }[action];
   u.action=action;
   const animationKey=action==='super'?'superAttack':action;
   u.actionTime=u.rigged?(u.animationDurations?.[animationKey]??RIGGED_ACTION_SECONDS[animationKey]??data.duration):data.duration;
@@ -1719,6 +1814,10 @@ function animateModel(f,time,dt){
     controller.play('airborneHit',.06);
   }else if(u.action==='punch'){
     controller.play('punch',.07);
+  }else if(u.action==='cross'){
+    controller.play('cross',.08);
+  }else if(u.action==='uppercut'){
+    controller.play('uppercut',.08);
   }else if(u.action==='kick'){
     controller.play('kick',.07);
   }else if(u.action==='grab'){
@@ -1961,7 +2060,7 @@ window.addEventListener('keydown',e=>{
   }
   if(gameState!=='fight'||paused||matchOver)return;
   if(!keys.has(k)){
-    if(k==='j')setAction(playerFighter,'punch');if(k==='k')setAction(playerFighter,'kick');if(k==='i')setAction(playerFighter,'grab');if(k==='l'||k==='space')setAction(playerFighter,'super');
+    if(k==='j')setAction(playerFighter,'punch');if(k==='c')setAction(playerFighter,'cross');if(k==='v')setAction(playerFighter,'uppercut');if(k==='k')setAction(playerFighter,'kick');if(k==='i')setAction(playerFighter,'grab');if(k==='l'||k==='space')setAction(playerFighter,'super');
   }
   keys.add(k);
 });
@@ -2006,6 +2105,8 @@ window.__SCOTTISH_SHOWDOWN__ = {
         customPunchClip:u.customPunchClipName||null,
         customPunchFingerTrackCount:u.customPunchFingerTrackCount||0,
         chandraRigError:u.profile?.chandraRigError||null,
+        boxingGuardClip:u.boxingGuardClipName||null,
+        customChandraAnimations:u.customChandraAnimations||{},
         floorContact:u.groundContact?{
           rawMinY:Number(u.groundContact.rawMinY.toFixed(4)),
           correctedMinY:Number(u.groundContact.correctedMinY.toFixed(4)),
