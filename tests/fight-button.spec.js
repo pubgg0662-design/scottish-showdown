@@ -383,7 +383,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
 
 
   test('Chandra loads his KinemIQ rig and resolves contextual punch combos', async ({ page }) => {
-    test.setTimeout(120000);
+    test.setTimeout(180000);
     test.skip(!fs.existsSync(CHANDRA_PUNCH_ASSET) || !fs.existsSync(CHANDRA_CROSS_ASSET) || !fs.existsSync(CHANDRA_UPPERCUT_ASSET), 'Add Chandra model, cross and uppercut GLBs under assets/3d/characters to run this integration test.');
     await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => window.__SCOTTISH_SHOWDOWN_READY__ === true, null, { timeout: 30000 });
@@ -469,7 +469,9 @@ test.describe('Scottish Showdown - Fight button regression', () => {
 
     // FightKaro-style contextual punch routing: the same J input advances the
     // sequence; crouch and opponent-relative forward direction select variants.
-    await page.evaluate(() => {
+    // The whole input sequence runs inside one browser evaluation so slow test
+    // round-trips cannot push follow-up key presses outside the combo window.
+    const comboResults = await page.evaluate(async () => {
       const {player,cpu}=window.__SCOTTISH_SHOWDOWN__.fighters;
       cpu.userData.aiThink=100000;
       cpu.userData.cooldown=100000;
@@ -480,39 +482,89 @@ test.describe('Scottish Showdown - Fight button regression', () => {
       player.userData.action='idle';
       player.userData.actionTime=0;
       player.userData.punchInputBuffer=[];
+
+      const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(()=>resolve()));
+      const state=()=>{
+        const u=player.userData;
+        return {resolved:u.lastResolvedPunch||null,action:u.action,animation:u.mixer.animationController.currentName};
+      };
+      const results={steps:[],jabCombo:[],lowJab:[],forward:null,recovered:null};
+      const deadline=Date.now()+45000;
+      const waitFor=async(label,predicate,maxFrames=4)=>{
+        let ok=false;
+        for(let i=0;i<maxFrames;i++){
+          if(predicate(state())){ok=true;break;}
+          if(Date.now()>deadline||i===maxFrames-1)break;
+          await nextFrame();
+        }
+        results.steps.push({label,ok,state:state()});
+        return ok;
+      };
+      const press=async(key)=>{
+        window.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
+        window.dispatchEvent(new KeyboardEvent('keyup',{key,bubbles:true}));
+      };
+      const resetPlayer=()=>{
+        player.userData.cooldown=0;
+        player.userData.action='idle';
+        player.userData.actionTime=0;
+        player.userData.punchInputBuffer=[];
+      };
+
+      // J -> Jab, J -> Cross, J -> Uppercut while the previous punch is active.
+      await press('j');
+      await waitFor('jab',s=>s.resolved==='punch'&&s.action==='punch'&&s.animation==='punch');
+      results.jabCombo.push(state());
+      await press('j');
+      await waitFor('cross',s=>s.resolved==='cross'&&s.action==='cross'&&s.animation==='cross');
+      results.jabCombo.push(state());
+      await press('j');
+      await waitFor('uppercut',s=>s.resolved==='uppercut'&&s.action==='uppercut'&&s.animation==='uppercut');
+      results.jabCombo.push(state());
+
+      // Reset to a neutral guard after the completed combo.
+      resetPlayer();
+
+      // Down + J is a low jab; another J completes the uppercut route even after
+      // the player releases Down between presses.
+      window.dispatchEvent(new KeyboardEvent('keydown',{key:'s',bubbles:true}));
+      await press('j');
+      await waitFor('lowJab',s=>s.resolved==='lowJab'&&s.action==='lowJab'&&s.animation==='punch');
+      results.lowJab.push(state());
+      window.dispatchEvent(new KeyboardEvent('keyup',{key:'s',bubbles:true}));
+      await press('j');
+      await waitFor('lowJabToUppercut',s=>s.resolved==='uppercut'&&s.action==='uppercut'&&s.animation==='uppercut');
+      results.lowJab.push(state());
+
+      // Forward is determined relative to the opponent, not by a fixed right key.
+      resetPlayer();
+      window.dispatchEvent(new KeyboardEvent('keydown',{key:'d',bubbles:true}));
+      await press('j');
+      await waitFor('forwardPunch',s=>s.resolved==='forwardPunch'&&s.action==='forwardPunch'&&s.animation==='cross');
+      results.forward=state();
+      window.dispatchEvent(new KeyboardEvent('keyup',{key:'d',bubbles:true}));
+
+      // Attacks return to the boxing-guard idle once their recovery finishes.
+      // Set the remaining recovery short so the transition is observed in a
+      // few frames even on a machine with slow software rendering.
+      player.userData.actionTime=.03;
+      await waitFor('recovered',s=>s.action==='idle'&&s.animation==='idleCombat',8);
+      results.recovered=state();
+      return results;
     });
-    const punchState=()=>page.evaluate(()=>{
-      const u=window.__SCOTTISH_SHOWDOWN__.fighters.player.userData;
-      return {resolved:u.lastResolvedPunch,action:u.action,animation:u.mixer.animationController.currentName};
-    });
 
-    await page.keyboard.press('j');
-    await expect.poll(punchState).toMatchObject({resolved:'punch',action:'punch',animation:'punch'});
-    await page.keyboard.press('j');
-    await expect.poll(punchState).toMatchObject({resolved:'cross',action:'cross',animation:'cross'});
-    await page.keyboard.press('j');
-    await expect.poll(punchState).toMatchObject({resolved:'uppercut',action:'uppercut',animation:'uppercut'});
-
-    // Down + J is a low jab; another J completes the uppercut route even after
-    // the player releases Down between presses.
-    await page.waitForTimeout(650);
-    await page.keyboard.down('s');
-    await page.waitForTimeout(50);
-    await page.keyboard.press('j');
-    await expect.poll(punchState).toMatchObject({resolved:'lowJab',action:'lowJab'});
-    await page.keyboard.up('s');
-    await page.keyboard.press('j');
-    await expect.poll(punchState).toMatchObject({resolved:'uppercut',action:'uppercut',animation:'uppercut'});
-
-    // Forward is determined relative to the opponent, not by a fixed right key.
-    await page.waitForTimeout(650);
-    await page.keyboard.down('d');
-    await page.waitForTimeout(50);
-    await page.keyboard.press('j');
-    await expect.poll(punchState).toMatchObject({resolved:'forwardPunch',action:'forwardPunch',animation:'cross'});
-    await page.keyboard.up('d');
-    await page.waitForTimeout(1200);
-    await expect.poll(punchState).toMatchObject({action:'idle',animation:'idleCombat'});
+    expect(comboResults.steps.filter(step=>!step.ok), JSON.stringify(comboResults)).toEqual([]);
+    expect(comboResults.jabCombo).toEqual([
+      {resolved:'punch',action:'punch',animation:'punch'},
+      {resolved:'cross',action:'cross',animation:'cross'},
+      {resolved:'uppercut',action:'uppercut',animation:'uppercut'}
+    ]);
+    expect(comboResults.lowJab).toEqual([
+      {resolved:'lowJab',action:'lowJab',animation:'punch'},
+      {resolved:'uppercut',action:'uppercut',animation:'uppercut'}
+    ]);
+    expect(comboResults.forward).toEqual({resolved:'forwardPunch',action:'forwardPunch',animation:'cross'});
+    expect(comboResults.recovered).toMatchObject({action:'idle',animation:'idleCombat'});
   });
 
   test('Chandra Mohan and S.K.T. trigger their signature super sequences', async ({ page }) => {

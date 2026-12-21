@@ -112,7 +112,7 @@ let paused = false;
 let roundPlayer = 0, roundCpu = 0, roundNumber = 1;
 let playerFighter = null, cpuFighter = null;
 let keys = new Set();
-let lastTime = 0, aiTimer = 0, roundTimer = 0, matchOver = false;
+let lastTime = 0, gameTime = 0, aiTimer = 0, roundTimer = 0, matchOver = false;
 let matchStarting = false;
 let bannerTimer = null, toastTimer = null, roundTransitionTimer = null;
 let roundTransitionPending = false;
@@ -720,7 +720,7 @@ function loadCharacterGltf(url) {
   return characterAssetCache.get(url);
 }
 
-function loadCharacterGltfWithTimeout(url, timeoutMs = 14000) {
+function loadCharacterGltfWithTimeout(url, timeoutMs = 30000) {
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => reject(new Error('Timed out loading 3D character asset: ' + url)), timeoutMs);
     loadCharacterGltf(url).then(
@@ -987,7 +987,7 @@ function createChandraBoxingGuardClip(bindScene) {
 
 async function loadOptionalChandraAnimation(url, expectedName) {
   try {
-    const gltf = await loadCharacterGltfWithTimeout(url,5000);
+    const gltf = await loadCharacterGltfWithTimeout(url,15000);
     const clip = (gltf.animations || []).find(item =>
       normalizeClipName(item.name) === normalizeClipName(expectedName)
     );
@@ -1332,7 +1332,9 @@ function handlePlayerPunchInput(f){
   // their current actions until their own custom move clips are supplied.
   if(u.profile?.id!==1)return setAction(f,'punch');
 
-  const now=performance.now()/1000;
+  // Buffer timestamps use clamped simulation time so the combo window stays
+  // consistent with actionTime and cooldown on slow frames.
+  const now=gameTime;
   const recent=(u.punchInputBuffer||[]).filter(item=>now-item.time<=CHANDRA_COMBO_INPUT_WINDOW);
   const last=recent[recent.length-1]?.token||null;
   const low=keys.has('s')||keys.has('arrowdown')||u.crouching;
@@ -1369,7 +1371,7 @@ function handlePlayerPunchInput(f){
 
   const accepted=setAction(f,resolved,allowFollowup);
   if(!accepted){
-    u.punchInputBuffer=[];
+    // Rejected inputs must not corrupt the existing combo buffer.
     return false;
   }
   u.punchInputBuffer=nextBuffer;
@@ -2085,7 +2087,7 @@ function updateCamera(dt){
   camera.position.z=15.5-(spread>5.5?.35:0);
   camera.lookAt(targetX,1.35+jumpFollow,-.75);
 }
-function frame(t){requestAnimationFrame(frame);const time=t/1000;const dt=Math.min(.033,(t-lastTime)/1000||.016);lastTime=t;updateGame(dt,time);updateEffects(dt);updateSuperSequence(time);updateCamera(dt);renderer.render(scene,camera)}
+function frame(t){requestAnimationFrame(frame);const time=t/1000;const dt=Math.min(.033,(t-lastTime)/1000||.016);lastTime=t;gameTime+=dt;updateGame(dt,time);updateEffects(dt);updateSuperSequence(time);updateCamera(dt);renderer.render(scene,camera)}
 requestAnimationFrame(frame);
 
 function setPause(value){
