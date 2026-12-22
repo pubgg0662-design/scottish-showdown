@@ -24,6 +24,23 @@ try {
 }
 const gltfLoader = GLTFLoader ? new GLTFLoader() : null;
 const characterAssetCache = new Map();
+// Post-processing modules are optional; the game falls back to a plain renderer if
+// they cannot be loaded (offline/CI environments).
+let EffectComposer = null, RenderPass = null, UnrealBloomPass = null, OutputPass = null;
+try {
+  const [composerModule, renderPassModule, bloomModule, outputModule] = await Promise.all([
+    import('three/addons/postprocessing/EffectComposer.js'),
+    import('three/addons/postprocessing/RenderPass.js'),
+    import('three/addons/postprocessing/UnrealBloomPass.js'),
+    import('three/addons/postprocessing/OutputPass.js')
+  ]);
+  EffectComposer = composerModule.EffectComposer;
+  RenderPass = renderPassModule.RenderPass;
+  UnrealBloomPass = bloomModule.UnrealBloomPass;
+  OutputPass = outputModule.OutputPass;
+} catch (postFxError) {
+  console.warn('Post-processing unavailable; using the base renderer.', postFxError);
+}
 const FIGHT_ANIMATION_RIG_URL = './assets/3d/animations/mannequin-man.glb';
 const CHANDRA_KINEMIQ_RIG_URL = './assets/3d/characters/chandra-mohan-punch.glb';
 const CHANDRA_CROSS_ANIMATION_URL = './assets/3d/characters/chandra-cross-animation.glb';
@@ -129,31 +146,79 @@ try {
   document.body.innerHTML = '<main style="min-height:100vh;display:grid;place-items:center;background:#07101b;color:#f5f7fb;font:16px system-ui;padding:24px;text-align:center"><section><h1>Scottish Showdown could not start</h1><p>Your browser could not create the 3D renderer (WebGL). Please try a modern browser with hardware acceleration enabled.</p></section></main>';
   throw webglErr;
 }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = 1.15;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// Shadows refresh on every other rendered frame; the stage and fighters are
+// static between updates, so this halves shadow-pass cost with no visible lag.
+renderer.shadowMap.autoUpdate = false;
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xa9c9d7);
-scene.fog = new THREE.Fog(0xa9c9d7, 28, 58);
-const camera = new THREE.PerspectiveCamera(32, window.innerWidth/window.innerHeight, .1, 120);
-camera.position.set(0,3.15,15.5);
-camera.lookAt(0,1.35,-.75);
-scene.add(new THREE.HemisphereLight(0xe4f4ff,0x455c4b,1.15));
-const keyLight = new THREE.DirectionalLight(0xffe4bd,2.35);
-keyLight.position.set(-7,13,8);
+function createSkyTexture(){
+  const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=512;
+  const c=canvas.getContext('2d');
+  const sky=c.createLinearGradient(0,0,0,512);
+  sky.addColorStop(0,'#1d5478');sky.addColorStop(.38,'#4f8fa8');
+  sky.addColorStop(.64,'#a9c9c2');sky.addColorStop(.82,'#f2d4a2');sky.addColorStop(1,'#e6c08d');
+  c.fillStyle=sky;c.fillRect(0,0,1024,512);
+  // Warm late-afternoon sun glow low on the right side of the sky.
+  const sun=c.createRadialGradient(720,150,8,720,150,230);
+  sun.addColorStop(0,'rgba(255,247,214,.98)');sun.addColorStop(.12,'rgba(255,232,170,.85)');
+  sun.addColorStop(.38,'rgba(255,203,120,.35)');sun.addColorStop(1,'rgba(255,190,100,0)');
+  c.fillStyle=sun;c.fillRect(0,0,1024,512);
+  // Soft cloud puffs keep the background from reading as a flat colour.
+  const clouds=[[250,122,1],[455,96,.85],[610,158,1.12],[850,112,.9],[140,198,.8],[720,214,1.02]];
+  for(const [cx,cy,s] of clouds){
+    for(const [dx,dy,r,a] of [[-58,6,34,.13],[-24,-8,44,.16],[18,-2,50,.15],[56,8,36,.12],[0,12,38,.10]]){
+      const px=cx+dx*s,py=cy+dy*s,pr=r*s;
+      const g=c.createRadialGradient(px,py,1,px,py,pr);
+      g.addColorStop(0,`rgba(255,250,240,${a})`);g.addColorStop(.55,`rgba(255,246,232,${a*.55})`);g.addColorStop(1,'rgba(255,246,232,0)');
+      c.fillStyle=g;c.beginPath();c.arc(px,py,pr,0,Math.PI*2);c.fill();
+    }
+  }
+  const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=8;tex.needsUpdate=true;
+  return tex;
+}
+scene.background = createSkyTexture();
+scene.fog = new THREE.Fog(0xd8d2bd, 30, 64);
+const camera = new THREE.PerspectiveCamera(31.5, window.innerWidth/window.innerHeight, .1, 120);
+camera.position.set(0,2.98,14.9);
+camera.lookAt(0,1.3,-.75);
+scene.add(new THREE.HemisphereLight(0xfff2da,0x3e5f4c,1.12));
+const keyLight = new THREE.DirectionalLight(0xffe0ae,2.85);
+keyLight.position.set(-8,14,8);
 keyLight.castShadow=true;
-keyLight.shadow.mapSize.set(1024,1024);
+keyLight.shadow.mapSize.set(2048,2048);
 keyLight.shadow.camera.left=-13;keyLight.shadow.camera.right=13;
 keyLight.shadow.camera.top=12;keyLight.shadow.camera.bottom=-9;
 keyLight.shadow.camera.near=.5;keyLight.shadow.camera.far=38;
 keyLight.shadow.bias=-.00018;keyLight.shadow.normalBias=.025;
 scene.add(keyLight);
-const fillLight = new THREE.DirectionalLight(0xa9d8ed,.72);fillLight.position.set(8,6,-5);scene.add(fillLight);
-const rimLight = new THREE.PointLight(0xffd18a,.42,25);rimLight.position.set(0,6,-5);scene.add(rimLight);
+const fillLight = new THREE.DirectionalLight(0x9fd2ff,.8);fillLight.position.set(8,6,-5);scene.add(fillLight);
+const rimLight = new THREE.PointLight(0xffbf7a,.7,28);rimLight.position.set(0,5.5,-4);scene.add(rimLight);
+// A bright sun disc in the sky gives the golden-hour light a visible source and
+// feeds the bloom pass for a cinematic glow on capable (non-software) GPUs.
+const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(2.2,24,16), new THREE.MeshBasicMaterial({color:0xfff1c6,fog:false}));
+sunDisc.position.set(9,10.5,-28);
+scene.add(sunDisc);
+const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({color:0xffd27a,transparent:true,opacity:.55,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
+sunGlow.position.copy(sunDisc.position);
+sunGlow.scale.set(26,26,1);
+scene.add(sunGlow);
+// Cinematic post-processing: subtle bloom on emissive lights plus a clean final pass.
+// Created only when the optional modules loaded; otherwise the base renderer is used.
+let composer = null, bloomPass = null;
+if (EffectComposer && RenderPass && UnrealBloomPass && OutputPass) {
+  composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.32, 0.45, 0.82);
+  composer.addPass(bloomPass);
+  composer.addPass(new OutputPass());
+  composer.setSize(window.innerWidth, window.innerHeight);
+}
 
 const stageGroup = new THREE.Group();
 scene.add(stageGroup);
@@ -185,6 +250,16 @@ function stageInstancedBoxes(parent,color,items,opts={}){
   items.forEach((v,i)=>{stageDummy.position.set(v[0],v[1],v[2]);stageDummy.rotation.set(v[6]||0,v[7]||0,v[8]||0);stageDummy.scale.set(v[3],v[4],v[5]);stageDummy.updateMatrix();mesh.setMatrixAt(i,stageDummy.matrix)});
   mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
 }
+function stageInstancedSpheres(parent,items){
+  if(!items.length)return null;
+  const mesh=new THREE.InstancedMesh(stageSphereGeometry,stageMaterial(0xffffff,.88,.02),items.length);
+  items.forEach((v,i)=>{
+    stageDummy.position.set(v[0],v[1],v[2]);stageDummy.rotation.set(0,0,0);stageDummy.scale.set(v[3],v[4],v[5]);stageDummy.updateMatrix();
+    mesh.setMatrixAt(i,stageDummy.matrix);mesh.setColorAt(i,new THREE.Color(v[6]));
+  });
+  mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+  mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
+}
 function stageLabel(text,x,y,z,width=3.6,color='#f4d59b',height=.46){
   const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=180;const c=canvas.getContext('2d');
   c.clearRect(0,0,1024,180);c.textAlign='center';c.textBaseline='middle';c.font='900 78px Arial';c.fillStyle=color;c.shadowColor='#17232c';c.shadowBlur=8;c.fillText(text,512,90);
@@ -199,12 +274,17 @@ function addWindow(x,y,z,w=1.12,h=.92,frameInstances=[]){
     [x-w/2-t/2,y,front,t,h,t*.9],[x+w/2+t/2,y,front,t,h,t*.9],
     [x,y,front,t*.72,h,.075],[x,y,front+.006,w,.025,.075]);
 }
+const treeFoliage=[];
 function addTree(x,z,scale=1){
   stageCylinder(stageGroup,.15*scale,.22*scale,1.65*scale,0x76553c,x,.82*scale,z,12);
-  stageSphere(stageGroup,.78*scale,0x397a50,x,1.82*scale,z,1.05,1.1,.95);
-  stageSphere(stageGroup,.52*scale,0x4b8a58,x-.34*scale,2.13*scale,z+.10*scale,1.0,1.05,.95);
-  stageSphere(stageGroup,.5*scale,0x2e6d48,x+.38*scale,2.12*scale,z-.13*scale,1.0,1.05,.95);
-  stageSphere(stageGroup,.38*scale,0x609566,x+.02*scale,2.48*scale,z-.02*scale,1.08,.9,1.0);
+  treeFoliage.push(
+    [x-.12*scale,1.62*scale,z+.18*scale,.713*scale,.527*scale,.589*scale,0x2e7048],
+    [x,1.86*scale,z,.819*scale,.858*scale,.741*scale,0x3d8254],
+    [x-.34*scale,2.15*scale,z+.10*scale,.52*scale,.546*scale,.494*scale,0x52955f],
+    [x+.38*scale,2.14*scale,z-.13*scale,.5*scale,.525*scale,.475*scale,0x33774c],
+    [x+.02*scale,2.5*scale,z-.02*scale,.4104*scale,.342*scale,.38*scale,0x74aa70],
+    [x+.26*scale,2.4*scale,z+.14*scale,.28*scale,.238*scale,.28*scale,0x8fbd7c]
+  );
 }
 function addBasketballHoop(x,z){
   stageCylinder(stageGroup,.09,.13,3.0,0x4e5b60,x,1.48,z,14);
@@ -221,16 +301,79 @@ function addBench(x,z){
   stageBox(stageGroup,1.75,.10,.10,0x986f4a,x,.78,z-.17);
   stageInstancedBoxes(stageGroup,0x505c62,[[-.68,.25,z-.15,.09,.5,.09],[.68,.25,z-.15,.09,.5,.09],[-.68,.25,z+.15,.09,.5,.09],[.68,.25,z+.15,.09,.5,.09]].map(v=>[v[0]+x,v[1],v[2],v[3],v[4],v[5]]));
 }
+function addCourtEmblem(){
+  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;
+  const c=canvas.getContext('2d');
+  c.clearRect(0,0,512,512);c.translate(256,256);
+  c.textAlign='center';c.textBaseline='middle';
+  c.fillStyle='rgba(255,241,214,.90)';
+  c.font='900 168px Arial';c.fillText('SS',0,-28);
+  c.font='900 24px Arial';c.fillText('SCOTTISH SHOWDOWN',0,92);
+  c.fillStyle='rgba(255,200,92,.92)';
+  for(const x of [-155,155]){c.beginPath();c.arc(x,-28,9,0,Math.PI*2);c.fill();}
+  const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1.56,1.56),new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:.72,depthWrite:false}));
+  mesh.rotation.x=-Math.PI/2;mesh.position.set(0,.112,.20);stageGroup.add(mesh);
+}
+function addBunting(){
+  const triGeo=new THREE.BufferGeometry();
+  triGeo.setAttribute('position',new THREE.Float32BufferAttribute([-.105,0,0,.105,0,0,0,-.27,0],3));
+  triGeo.computeVertexNormals();
+  const colors=[0xe2544c,0xf4c15a,0x3f9e8f,0xf2e6cf,0xe98d4a];
+  const rows=[[-8.4,-2.85,4.33],[2.85,8.4,4.33]];
+  const flags=[];
+  rows.forEach(([x0,x1,baseY],rowIndex)=>{
+    const count=13;const points=[];
+    for(let i=0;i<=count;i++){
+      const t=i/count;const x=x0+(x1-x0)*t;
+      const y=baseY-.02-.24*4*t*(1-t);
+      points.push(new THREE.Vector3(x,y,-9.29));
+      if(i<count){
+        const tx=(i+.5)/count;const fx=x0+(x1-x0)*tx;
+        const fy=baseY-.02-.24*4*tx*(1-tx);
+        flags.push({x:fx,y:fy-.015,z:-9.28,color:colors[(i+rowIndex)%colors.length]});
+      }
+    }
+    const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:0x46382b,transparent:true,opacity:.7}));
+    stageGroup.add(line);
+  });
+  const inst=new THREE.InstancedMesh(triGeo,new THREE.MeshStandardMaterial({roughness:.82,metalness:.02,side:THREE.DoubleSide}),flags.length);
+  flags.forEach((f,i)=>{
+    stageDummy.position.set(f.x,f.y,f.z);stageDummy.rotation.set(0,0,0);stageDummy.scale.set(1,1,1);stageDummy.updateMatrix();
+    inst.setMatrixAt(i,stageDummy.matrix);inst.setColorAt(i,new THREE.Color(f.color));
+  });
+  inst.instanceMatrix.needsUpdate=true;if(inst.instanceColor)inst.instanceColor.needsUpdate=true;
+  stageGroup.add(inst);
+}
+let stageAmbient=null;
+function addAmbientMotes(){
+  const count=70;const positions=new Float32Array(count*3);
+  let seed=1337;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+  for(let i=0;i<count;i++){
+    positions[i*3]=(rand()-.5)*19;
+    positions[i*3+1]=.5+rand()*5.2;
+    positions[i*3+2]=-8+rand()*12;
+  }
+  const geom=new THREE.BufferGeometry();geom.setAttribute('position',new THREE.BufferAttribute(positions,3));
+  stageAmbient=new THREE.Points(geom,new THREE.PointsMaterial({color:0xffe7b3,size:.085,transparent:true,opacity:.62,depthWrite:false}));
+  stageGroup.add(stageAmbient);
+}
+function updateStageAmbient(time){
+  if(!stageAmbient)return;
+  stageAmbient.position.y=Math.sin(time*.42)*.16;
+  stageAmbient.rotation.y=Math.sin(time*.12)*.035;
+}
 function addSchoolCourt(){
+  treeFoliage.length=0;
   // Full site slab and open concrete apron create a real foreground and depth plane.
   stageBox(stageGroup,26,.34,30,0x87958d,0,-.17,-3.25);
   stageBox(stageGroup,25.2,.035,29.2,0xa9b2a8,0,.012,-3.25,{roughness:.96});
   // Main school sports court, inset into the wider playground.
-  stageBox(stageGroup,14.6,.055,9.65,0x315f5b,0,.045,.20,{roughness:.88});
-  stageBox(stageGroup,14.25,.012,9.30,0x426e68,0,.078,.20,{roughness:.88});
-  stageBox(stageGroup,6.98,.013,9.26,0x3d6661,-3.57,.086,.20);
-  stageBox(stageGroup,6.98,.013,9.26,0x466f69,3.57,.086,.20);
-  const line=(w,d,x,z,color=0xf2e6cf)=>stageBox(stageGroup,w,.016,d,color,x,.099,z,{roughness:.7,castShadow:false});
+  stageBox(stageGroup,14.6,.055,9.65,0x2c625d,0,.045,.20,{roughness:.88});
+  stageBox(stageGroup,14.25,.012,9.30,0x3d7d75,0,.078,.20,{roughness:.88});
+  stageBox(stageGroup,6.98,.013,9.26,0x37746d,-3.57,.086,.20);
+  stageBox(stageGroup,6.98,.013,9.26,0x43837a,3.57,.086,.20);
+  const line=(w,d,x,z,color=0xfff1d8)=>stageBox(stageGroup,w,.016,d,color,x,.099,z,{roughness:.7,castShadow:false});
   line(13.92,.045,0,-4.36);line(13.92,.045,0,4.76);line(.045,9.1,-6.96,.20);line(.045,9.1,6.96,.20);line(.035,9.1,0,.20);
   const markingMat=stageMaterial(0xf0e8d7,.72);
   const centre=new THREE.Mesh(new THREE.TorusGeometry(.88,.018,8,56),markingMat);centre.rotation.x=Math.PI/2;centre.position.set(0,.108,.20);stageGroup.add(centre);
@@ -241,19 +384,27 @@ function addSchoolCourt(){
   stageInstancedBoxes(stageGroup,0x9ca99e,tileRows,{roughness:.96});
   stageBox(stageGroup,13.9,.055,.18,0x596b68,0,-.01,5.05);
   // School building: separate wings, central entrance block, roof fascia and recessed veranda.
-  stageBox(stageGroup,17.3,4.05,.92,0xdacbb1,0,2.08,-10.05);
-  stageBox(stageGroup,5.7,4.85,1.05,0xe9ddc8,0,2.44,-9.72);
-  stageBox(stageGroup,17.65,.24,1.12,0x9b5145,0,4.24,-9.98);
-  stageBox(stageGroup,6.05,.18,1.2,0x754b42,0,4.92,-9.66);
-  stageBox(stageGroup,17.15,.18,1.1,0xf1e6d4,0,.30,-9.95);
+  stageBox(stageGroup,17.3,4.05,.92,0xe2d3b8,0,2.08,-10.05);
+  stageBox(stageGroup,5.7,4.85,1.05,0xf0e3cc,0,2.44,-9.72);
+  stageBox(stageGroup,17.65,.24,1.12,0xa84f42,0,4.24,-9.98);
+  stageBox(stageGroup,6.05,.18,1.2,0x7d4a3f,0,4.92,-9.66);
+  stageBox(stageGroup,17.15,.18,1.1,0xf4e8d4,0,.30,-9.95);
   // Wing windows: glass, recess, masonry frames and mullions are separate 3D geometry.
-  const frames=[];
+  const frames=[],flowerBoxes=[],flowerFoliage=[];
   for(const side of [-1,1])for(const xAbs of [3.85,6.55]){
     const x=side*xAbs;
     addWindow(x,2.78,-9.54,1.24,1.0,frames);
     addWindow(x,1.18,-9.54,1.24,.78,frames);
+    // Flower boxes under the lower windows add colour and life to the facade.
+    flowerBoxes.push([x,.74,-9.37,1.04,.16,.26]);
+    flowerFoliage.push([x,.84,-9.33,.44,.11,.14,0x4d8a58]);
+    for(const [dx,color] of [[-.34,0xe2544c],[-.12,0xf2c14e],[.10,0xe98d9a],[.32,0xf4e6c8]]){
+      flowerFoliage.push([x+dx,.90,-9.30,.095,.085,.095,color]);
+    }
   }
   stageInstancedBoxes(stageGroup,0xf0e5d2,frames,{roughness:.72});
+  stageInstancedBoxes(stageGroup,0x84573a,flowerBoxes,{roughness:.86});
+  stageInstancedSpheres(stageGroup,flowerFoliage);
   // Central entry portal, double doors, glazing and porch canopy.
   stageBox(stageGroup,2.35,2.55,.12,0x665346,0,1.62,-9.08);
   stageBox(stageGroup,1.02,2.22,.075,0x4a5a58,-.54,1.50,-8.99);
@@ -274,6 +425,12 @@ function addSchoolCourt(){
   stageBox(stageGroup,2.9,.13,.40,0xd7c7ad,0,.405,-7.05);
   stageBox(stageGroup,5.85,.52,.14,0x9b5145,0,3.72,-8.96);
   stageLabel('SCOTTISH PUBLIC SCHOOL',0,3.73,-8.865,4.65,'#fff2d8',.44);
+  // Warm porch sconces frame the entrance.
+  for(const x of [-1.25,1.25]){
+    stageBox(stageGroup,.12,.22,.10,0x3a2a22,x,1.98,-8.88);
+    const lamp=new THREE.Mesh(stageSphereGeometry,new THREE.MeshStandardMaterial({color:0xffe6b0,emissive:0xffb347,emissiveIntensity:1.4,roughness:.4}));
+    lamp.position.set(x,2.0,-8.80);lamp.scale.set(.08,.12,.08);stageGroup.add(lamp);
+  }
   // Wall pilasters and ventilator windows make the façade read as a school building.
   const pilasters=[];
   for(const x of [-8.1,-5.0,-2.65,2.65,5.0,8.1])pilasters.push([x,2.05,-9.47,.13,3.85,.18]);
@@ -299,6 +456,7 @@ function addSchoolCourt(){
   addBasketballHoop(-6.35,-3.55);addBasketballHoop(6.35,-3.55);
   // Trees, planters and low landscaping frame the school without obscuring fighters.
   for(const [x,z,scale] of [[-9.5,-7.4,1.12],[9.5,-7.6,1.10],[-9.8,-1.2,.95],[9.8,-1.0,.98],[-8.6,4.2,.82],[8.6,4.0,.84]])addTree(x,z,scale);
+  stageInstancedSpheres(stageGroup,treeFoliage);
   for(const x of [-8.1,-6.9,6.9,8.1]){
     stageBox(stageGroup,1.15,.32,.72,0x9b8d77,x,.16,-4.55);
     stageSphere(stageGroup,.38,0x4d8258,x,.48,-4.55,1.45,.72,1.0);
@@ -314,7 +472,10 @@ function addSchoolCourt(){
   // Distant treeline breaks the horizon and reinforces environmental depth.
   const distant=[];
   for(let x=-12;x<=12;x+=1.6)distant.push([x,2.9,-13.1,1.1,2.6,1.0]);
-  stageInstancedBoxes(stageGroup,0x54795f,distant,{roughness:1});
+  stageInstancedBoxes(stageGroup,0x4f775c,distant,{roughness:1});
+  addCourtEmblem();
+  addBunting();
+  addAmbientMotes();
 }
 function clearStageEnvironment(){
   while(stageGroup.children.length){const child=stageGroup.children[0];stageGroup.remove(child);}
@@ -1201,10 +1362,11 @@ function showScreen(name){
   el.hud.classList.toggle('hidden',name!=='fight');
   el.touch.classList.toggle('hidden',name!=='fight'||!isTouchDevice());
   $('footer-note').classList.toggle('hidden',name==='fight');
-  if(name!=='fight') {el.canvas.style.opacity=name==='start'||name==='select'?'.18':'1'} else el.canvas.style.opacity='1';
+  if(name!=='fight') {el.canvas.style.opacity=name==='start'||name==='select'?'.32':'1'} else el.canvas.style.opacity='1';
+  renderRequested=true;
 }
 function isTouchDevice(){return ('ontouchstart' in window)||navigator.maxTouchPoints>0}
-function updateStageBackdrop(){el.backdrop.className='';el.backdrop.style.background='linear-gradient(180deg,#a9c9d7 0%,#d0d9c9 65%,#87958d 100%)';$('stage-label').textContent='PLAYGROUND';buildStageEnvironment();}
+function updateStageBackdrop(){el.backdrop.className='';el.backdrop.style.background='linear-gradient(180deg,#2b6788 0%,#8fb9bf 48%,#f0d2a2 78%,#7f9388 100%)';$('stage-label').textContent='PLAYGROUND';buildStageEnvironment();}
 function rosterCard(p,side){
   const card=document.createElement('button');card.className='roster-card'+((side==='player'?selectedPlayer.id:selectedCpu.id)===p.id?' selected':'');
   const portrait=p.photo?`<img loading="lazy" src="./assets/teachers/${p.photo}" alt="${escapeHtml(p.name)} portrait">`:`<span class="portrait-placeholder">${escapeHtml(p.name.split(/\s+/).map(x=>x[0]).join('').slice(0,2).toUpperCase())}</span>`;
@@ -1225,6 +1387,13 @@ function renderOptions(){
 }
 function showBanner(text,duration=1100){el.banner.textContent=text;el.banner.classList.remove('hidden');clearTimeout(bannerTimer);bannerTimer=setTimeout(()=>el.banner.classList.add('hidden'),duration)}
 function showToast(text,duration=950){el.toast.textContent=text;el.toast.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.toast.classList.add('hidden'),duration)}
+function flashScreen(color='rgba(255,220,140,0.35)',duration=180){
+  const div=document.createElement('div');
+  div.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:9999;background:'+color+';opacity:0;transition:opacity 60ms ease-out';
+  document.body.appendChild(div);
+  requestAnimationFrame(()=>{div.style.opacity='1';});
+  setTimeout(()=>{div.style.transition='opacity 120ms ease-in';div.style.opacity='0';setTimeout(()=>div.remove(),140);},duration);
+}
 async function startMatch(){
   if (matchStarting) return;
   matchStarting = true;
@@ -1439,6 +1608,7 @@ function spawnImpact(pos,big=false){
     effects.push({mesh,v:new THREE.Vector3((Math.random()-.5)*(big?5:3),Math.random()*(big?4:2.5),(Math.random()-.5)*2),life:big?.5:.3});
   }
   if(big){const ring=new THREE.Mesh(new THREE.TorusGeometry(.6,.06,8,32),new THREE.MeshBasicMaterial({color:0xffcd70,transparent:true,opacity:.95}));ring.position.copy(pos);ring.rotation.x=Math.PI/2;scene.add(ring);effects.push({mesh:ring,v:new THREE.Vector3(0,0,0),life:.45,ring:true})}
+  if(big)flashScreen('rgba(255,210,120,0.45)',200);
 }
 function updateEffects(dt){for(let i=effects.length-1;i>=0;i--){const e=effects[i];e.life-=dt;if(e.ring){e.mesh.scale.multiplyScalar(1+dt*3);e.mesh.material.opacity=Math.max(0,e.life/.45)}else{e.mesh.position.addScaledVector(e.v,dt);e.v.y-=6*dt;e.mesh.material.opacity=Math.max(0,e.life/.5)}if(e.life<=0){scene.remove(e.mesh);e.mesh.geometry.dispose();e.mesh.material.dispose();effects.splice(i,1)}}}
 
@@ -2072,7 +2242,7 @@ function updateGame(dt,time){
   updateHUD();
 }
 function updateCamera(dt){
-  const targetFov=activeSuperSequence?29:32;
+  const targetFov=activeSuperSequence?28.5:31.5;
   if(Math.abs(camera.fov-targetFov)>.02){camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,3.2,dt);camera.updateProjectionMatrix();}
   if(!playerFighter||!cpuFighter)return;
   const mid=(playerFighter.position.x+cpuFighter.position.x)*.5;
@@ -2083,11 +2253,42 @@ function updateCamera(dt){
   // The old 0.22/0.25 follow left airborne characters clipped above the screen.
   const jumpFollow=jumpHeight*.72;
   camera.position.x=THREE.MathUtils.damp(camera.position.x,targetX,3.2,dt);
-  camera.position.y=3.15+jumpFollow+(spread>5.5?.18:0);
-  camera.position.z=15.5-(spread>5.5?.35:0);
-  camera.lookAt(targetX,1.35+jumpFollow,-.75);
+  camera.position.y=2.98+jumpFollow+(spread>5.5?.18:0);
+  camera.position.z=14.9-(spread>5.5?.35:0);
+  camera.lookAt(targetX,1.3+jumpFollow,-.75);
 }
-function frame(t){requestAnimationFrame(frame);const time=t/1000;const dt=Math.min(.033,(t-lastTime)/1000||.016);lastTime=t;gameTime+=dt;updateGame(dt,time);updateEffects(dt);updateSuperSequence(time);updateCamera(dt);renderer.render(scene,camera)}
+let renderRequested=true,shadowFrame=0,renderQuality=1,slowRenderFrames=0;
+let bloomEnabled=(!navigator.webdriver||new URLSearchParams(location.search).has('bloom'))&&!!composer,fastRenderFrames=0;
+function frame(t){
+  requestAnimationFrame(frame);
+  const time=t/1000;const rawDt=(t-lastTime)/1000;const dt=Math.min(.033,rawDt||.016);lastTime=t;gameTime+=dt;
+  updateGame(dt,time);updateEffects(dt);updateSuperSequence(time);updateCamera(dt);updateStageAmbient(time);
+  // Render continuously only during live combat. Menu and loading screens keep
+  // the last scene frame, so their CPU/GPU time goes to asset loading instead.
+  const live=gameState==='fight'&&!paused;
+  if(live){
+    // Low-end GPUs (and software WebGL) drop render scale in two small steps
+    // when frames stay very slow, keeping controls responsive at 80% resolution.
+    if(rawDt>.085){slowRenderFrames++;fastRenderFrames=0;}else{slowRenderFrames=Math.max(0,slowRenderFrames-1);fastRenderFrames++;}
+    if(slowRenderFrames>=8&&renderQuality>.9){
+      renderQuality=Math.max(.9,renderQuality-.1);slowRenderFrames=0;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2)*renderQuality);
+      if(composer)composer.setSize(window.innerWidth,window.innerHeight);
+    }
+    // Disable the expensive bloom pass on slow (software) renderers, and bring
+    // it back once the machine sustains a smooth frame rate for a while.
+    if(composer&&!navigator.webdriver){
+      if(bloomEnabled&&slowRenderFrames>=15){bloomEnabled=false;fastRenderFrames=0;}
+      else if(!bloomEnabled&&fastRenderFrames>=120){bloomEnabled=true;}
+    }
+  }
+  if(live||renderRequested){
+    shadowFrame++;
+    if(renderRequested||shadowFrame%2===0)renderer.shadowMap.needsUpdate=true;
+    if(bloomEnabled&&composer)composer.render();else renderer.render(scene,camera);
+    renderRequested=false;
+  }
+}
 requestAnimationFrame(frame);
 
 function setPause(value){
@@ -2142,7 +2343,7 @@ document.querySelectorAll('.touch-movement [data-key]').forEach(btn=>{
   btn.addEventListener('pointerdown',down);btn.addEventListener('pointerup',up);btn.addEventListener('pointercancel',up);btn.addEventListener('pointerleave',up);
 });
 document.querySelectorAll('.touch-actions [data-action]').forEach(btn=>btn.addEventListener('pointerdown',e=>{e.preventDefault();const a=btn.dataset.action;handlePlayerAttackInput(playerFighter,a)}));
-window.addEventListener('resize',()=>{camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight,false);renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5))});
+window.addEventListener('resize',()=>{camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight,false);renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2)*renderQuality);if(composer)composer.setSize(window.innerWidth,window.innerHeight);if(bloomPass)bloomPass.resolution.set(window.innerWidth,window.innerHeight);renderRequested=true});
 
 // Build the single school playground once; it remains loaded for the whole session.
 updateStageBackdrop();renderRoster();renderOptions();showScreen('start');
