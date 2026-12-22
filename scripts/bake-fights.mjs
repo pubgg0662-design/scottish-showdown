@@ -1,3 +1,4 @@
+import {combatPoses} from './combat-poses.mjs';
 // Bake animation-only GLBs. The game never needs the original FBXs or a runtime
 // retarget pass. Run with node scripts/bake-fights.mjs [source directory].
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -196,6 +197,7 @@ for (const [model, id] of [['02-sahil', 'roster'], ['chandra-mohan-punch', 'chan
     animations.push(throwLink(animations.find(a=>a.name===key), animations.find(a=>a.name==='crouching')));
   }
   animations.push(bakeKesari(skeleton, animations[0]));
+  combatPoses(skeleton, animations);
   const output = await new GLTFExporter().parseAsync(nodes, {binary:true, animations});
   writeFileSync(join(library, id+'-combat.glb'), new Uint8Array(output));
   console.log(id, animations.length, 'clips,', output.byteLength, 'bytes');

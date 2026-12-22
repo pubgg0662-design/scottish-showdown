@@ -31,11 +31,21 @@ The directory argument defaults to `~/Downloads`. The script reads the following
 | Shoulder Throw, Victim.fbx | 36–99 | Opponent in the same throw |
 | Falling Back Death.fbx | 1–62 | Standing knockout |
 
-Mannequin Man supplies Walk, Walk Backward, Jump, Crouch, Block, Punch, Push, Hit Reaction and Cheering. The bake converts world rotations to bind-relative transforms, compensates for the arm and leg directions of each target, then solves the local rotation against the target's actual parent. The smaller skeleton omits clavicles and an intermediate spine joint. The walks blend the guard into the torso and counter-swing the arms. The controller uses the same 1.54-unit stride for movement and clip playback, with a one-second forward cycle and a 1.12-second backward cycle at normal player speed. Braking slows the animation with the movement.
+Mannequin Man supplies Walk, Walk Backward, Crouch, Block, Punch, Push, Hit Reaction and Cheering. The bake converts world rotations to bind-relative transforms, compensates for the arm and leg directions of each target, then solves the local rotation against the target's actual parent. The smaller skeleton omits clavicles and an intermediate spine joint. The walks blend the guard into the torso and counter-swing the arms. The controller uses the same 1.54-unit stride for movement and clip playback, with a one-second forward cycle and a 1.12-second backward cycle at normal player speed. Braking slows the animation with the movement.
 
-## Chandra's punches
+## Punch chains
 
-The jab comes from the original model. `src/motion.js` trims its lead-in and settling time, aims it into the lane and preserves the finger tracks. A crouch blend supplies the low jab. The optional files `chandra-cross-animation.glb` and `chandra-uppercut-animation.glb` supply the follow-ups without duplicating the mesh or textures. The combo buffer can queue two inputs while a strike winds up.
+Chandra’s jab comes from the original model. `src/motion.js` trims its lead-in and settling time, aims it into the lane and preserves the finger tracks. A crouch blend supplies the low jab. The optional files `chandra-cross-animation.glb` and `chandra-uppercut-animation.glb` supply the follow-ups without duplicating the mesh or textures. The combo buffer can queue two inputs while a strike winds up.
+
+The shared rig uses separate cross and uppercut poses from `scripts/combat-poses.mjs`. Chandra keeps his supplied punch clips. The same input timing and damage apply to both rigs.
+
+## Jumps and knockdowns
+
+`scripts/combat-poses.mjs` builds the tuck, air kick, launched fall and get-up clips. The jump starts on a press and samples the pose from flight progress. A neutral jump has a 0.72-second flight. Moving toward a nearby opponent at takeoff selects the higher 0.85-second arc. Only a jumper above the other actor’s head can cross the lane.
+
+An uppercut, a flying or airborne kick, or a hit against an airborne opponent starts a 1.2-second knockdown. Each rig blends into the last pose of its sweep fall, then uses the same 0.67-second get-up. Guard, range and invulnerability are checked before applying damage. A match-ending strike keeps the loser on the ground.
+
+`src/round.js` owns the announcements, hit counter and 60-second clock. Gameplay waits for the opening cues to finish. A tied timeout enters sudden death.
 
 ## Contact and recovery
 
@@ -47,11 +57,11 @@ The jab comes from the original model. `src/motion.js` trims its lead-in and set
 
 **Chandra Mohan · Bolo Zubaan Kesari** uses a 3.1-second clip built by `scripts/kesari-pose.mjs`. Two-bone inverse kinematics guide his wrist from the pocket to his mouth. The baked action is also in the shared library for Chandra's alternate rig. Only his roster entry selects it.
 
-`src/kesari.js` draws the sachet with a canvas texture and animates it from the wrist. The pour, chewing motion, discard and spray follow the same gameplay clock as the body, including pauses and hit stops. The spray starts at the head-local mouth anchor and aims at the rival's position at release. It checks contact once on arrival for 40 HP, or 2 HP through a block. The attacker still takes damage during the wind-up. A knockout interrupts the move.
+`src/kesari.js` draws the sachet with a canvas texture and animates it from the wrist. The pour, chewing motion, discard and spray follow the same gameplay clock as the body, including pauses and hit stops. The spray starts at the head-local mouth anchor and aims at the rival's position at release. It checks contact once on arrival for 40 HP, or 2 HP through a block. The rival's attack queue is cleared at activation. A knockout resolves after the cinematic finishes.
 
-**S.K.T. · Dahi Chura** retains its serving bowl, curd swirl, spoon, airborne flakes and translucent sphere. It uses the shared super attack and a separate animation timestamp for the longer prop sequence.
+**S.K.T. · Dahi Chura** retains its serving bowl, curd swirl, spoon, airborne flakes and translucent sphere. It uses the shared super attack and the gameplay clock to finish its longer prop sequence.
 
-Both consume a full Shakti meter. The game disposes of the prop group on completion or exit. The `superSequence` diagnostic reports the current sequence and time. Chandra's sequence also exposes its phase for regression tests.
+Every super consumes a full Shakti meter and locks CPU and player input until the animation ends. The game preserves an existing guard and drops new input, including pause and help. The game disposes of the prop group on completion or exit. The `superSequence` diagnostic reports the current sequence and time. Chandra's sequence also exposes its phase for regression tests.
 
 ## Sources
 

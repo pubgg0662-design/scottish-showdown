@@ -391,6 +391,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     await page.locator('#start-button').click();
     await page.locator('#fight-button').click();
     await expect(page.locator('#fight-hud')).toBeVisible({ timeout: 60000 });
+    await page.waitForFunction(()=>window.__SCOTTISH_SHOWDOWN__.match.ready);
 
     const state = await page.evaluate(() => {
       const g = window.__SCOTTISH_SHOWDOWN__;
@@ -582,6 +583,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     await page.locator('#player-grid .roster-card').filter({ hasText: 'Chandra Mohan' }).click();
     await page.locator('#fight-button').click();
     await expect(page.locator('#fight-hud')).toBeVisible({ timeout: 60000 });
+    await page.waitForFunction(()=>window.__SCOTTISH_SHOWDOWN__.match.ready);
     await page.evaluate(() => {
       const { player, cpu } = window.__SCOTTISH_SHOWDOWN__.fighters;
       player.userData.meter = 100;
@@ -599,16 +601,24 @@ test.describe('Scottish Showdown - Fight button regression', () => {
       const {player,cpu}=g.fighters;
       const next=()=>new Promise(resolve=>requestAnimationFrame(resolve));
       const phases=new Set(), hits=[];
-      let health=100, paused=false;
+      let health=100, locked=false;
+      const start=g.match.clock;
+      const x=player.position.x;
+      cpu.userData.aiThink=0;
+      cpu.userData.cooldown=0;
       const toggle=()=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
       while(g.superSequence){
         const {phase,elapsed}=g.superSequence;
         phases.add(phase);
-        if(phase==='pour'&&!paused){
+        if(phase==='pour'&&!locked){
           toggle();
+          for(const key of ['d','w','j','k','i','l','Shift','?'])window.dispatchEvent(new KeyboardEvent('keydown',{key}));
+          document.querySelector('#pause-button').click();
+          document.querySelector('[data-action=kick]').dispatchEvent(new PointerEvent('pointerdown'));
           await next();await next();
-          paused=g.input.paused&&g.superSequence.elapsed===elapsed;
-          toggle();
+          locked=!g.input.paused&&!g.input.keys.length&&g.match.clock===start&&
+            g.superSequence.elapsed>elapsed&&player.position.x===x&&player.userData.action==='super'&&
+            cpu.userData.action==='idle'&&document.getElementById('help-overlay').classList.contains('hidden');
         }
         if(health!==cpu.userData.health){
           health=cpu.userData.health;
@@ -616,10 +626,11 @@ test.describe('Scottish Showdown - Fight button regression', () => {
         }
         await next();
       }
-      return {phases:[...phases],hits,paused,meter:player.userData.meter,action:player.userData.action};
+      cpu.userData.aiThink=1000;
+      return {phases:[...phases],hits,locked,meter:player.userData.meter,action:player.userData.action};
     });
     expect(sequence.phases).toEqual(expect.arrayContaining(['draw','pour','chew','spit','recover']));
-    expect(sequence.paused).toBe(true);
+    expect(sequence.locked).toBe(true);
     expect(sequence.hits).toHaveLength(1);
     expect(sequence.hits[0][0]).toBeGreaterThan(2.3);
     expect(sequence.hits[0][1]).toBe(60);
@@ -634,6 +645,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     await page.locator('#player-grid .roster-card').filter({ hasText: 'S.K.T.' }).click();
     await page.locator('#fight-button').click();
     await expect(page.locator('#fight-hud')).toBeVisible({ timeout: 60000 });
+    await page.waitForFunction(()=>window.__SCOTTISH_SHOWDOWN__.match.ready);
 
     await page.evaluate(() => {
       const { player, cpu } = window.__SCOTTISH_SHOWDOWN__.fighters;
@@ -649,7 +661,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
       .toMatchObject({ key: 'dahi-chura', name: 'DAHI CHURA' });
     await expect.poll(
       () => page.evaluate(() => window.__SCOTTISH_SHOWDOWN__.superSequence),
-      { timeout: 8000 }
+      { timeout: 20000 }
     ).toBeNull();
 
     const fatal = pageErrors.filter(e => !/favicon/i.test(e));
@@ -665,6 +677,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     await page.locator('#start-button').click();
     await page.locator('#fight-button').click();
     await expect(page.locator('#fight-hud')).toBeVisible({ timeout: 30000 });
+    await page.waitForFunction(()=>window.__SCOTTISH_SHOWDOWN__.match.ready);
 
     const startX = await page.evaluate(() => window.__SCOTTISH_SHOWDOWN__.fighters.player.position.x);
     await page.keyboard.down('a');
@@ -753,6 +766,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     await page.locator('#start-button').click();
     await page.locator('#fight-button').click();
     await expect(page.locator('#fight-hud')).toBeVisible({ timeout: 30000 });
+    await page.waitForFunction(()=>window.__SCOTTISH_SHOWDOWN__.match.ready);
 
     // Keep the CPU stationary so this test measures the player's real approach and jump.
     await page.evaluate(() => {

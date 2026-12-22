@@ -2,8 +2,8 @@
 // shared across matches. Each actor has a mixer, blend weights and travel curve.
 export const durations = {
   walkForward:1.0, walkBackward:1.12, crouching:.22, blocking:.14,
-  jumpRise:.98, punch:.39, cross:.48, uppercut:.64, kick:.66,
-  flyingKick:.84, sweep:.79, swept:.86, grab:.4, throw:1.02, thrown:1.02, throwLink:.42, thrownLink:.42,
+  jumpRise:.72, airKick:.48, knockdown:1.2, getUp:.67, punch:.39, cross:.48, uppercut:.64, kick:.66,
+  flyingKick:.84, sweep:.79, swept:1.08, grab:.4, throw:1.02, thrown:1.02, throwLink:.42, thrownLink:.42,
   idleCombat:8.15, superAttack:.88, hitReaction:.3, victory:1.4, defeat:1.26
 };
 
@@ -43,7 +43,7 @@ export function combatMixer(THREE, model, library, punches = {}) {
     }
     actions[key] = mixer.clipAction(clip);
   }
-  if (punches.punch) {
+  {
     // Blend the lower-body keys into a real knee bend for the low jab. Keep
     // the original jab's fingers, shoulders and timing.
     const low = actions.punch.getClip().clone();

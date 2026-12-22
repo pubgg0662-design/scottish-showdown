@@ -36,7 +36,7 @@ Then open `http://localhost:8080`.
 - The character-selection screen identifies the School Playground as the only arena; there is no stage cycling control.
 - Single-player versus CPU with Easy / Normal / Hard difficulty.
 - 2.5D side-view combat, movement, jump, crouch, blocking, punch, kick, grab, and meter-charged super.
-- Best-of-three rounds, health bars, super meters, hit effects, pause, rematch, keyboard and touch controls.
+- Best of three with a 60-second clock. Higher health wins on time. If health is tied, the next damaging hit decides the round.
 - Teacher dialogue has intentionally not been written; it will be added after the user supplies approved lines.
 
 ## Controls
@@ -48,14 +48,15 @@ Then open `http://localhost:8080`.
 | CPU difficulty | `1` Easy, `2` Normal, `3` Hard |
 | Start match | `Enter` |
 | Move | `A` / `D` or `←` / `→` |
-| Jump | `W` or `↑` |
+| Jump | Tap `W` or `↑`. Hold toward a nearby rival to cross over. |
 | Crouch | `S` or `↓` |
 | Block | Hold `Shift` |
 | Punch | `J` |
-| Chandra's punch chain | `J`, `J`, `J` for jab, cross and uppercut |
-| Chandra's low jab | `↓` + `J`, then `J` for uppercut |
-| Chandra's lunging cross | Toward the rival + `J` |
+| Punch chain | `J`, `J`, `J` for jab, cross and uppercut |
+| Low jab | `↓` + `J`, then `J` for uppercut |
+| Lunging cross | Toward the rival + `J` |
 | MMA kick | `K` |
+| Air kick | Tap `K` during a jump |
 | Flying kick | Toward the rival + `K` |
 | Leg sweep | `↓` + `K` |
 | Triple shoulder throw | Tap `I` once up close, even against a block. Each landing takes 4 HP (12 total). |
@@ -63,6 +64,22 @@ Then open `http://localhost:8080`.
 | Chandra’s Bolo Zubaan Kesari | Use Super on the ground. The spray deals 40 HP on contact or 2 HP through a block. |
 | Pause | `Esc` |
 
+
+### Damage and recovery
+
+| Attack | HP | Reaction on a clean hit |
+|---|---:|---|
+| Jab or cross | 5 each | Recoil |
+| Low jab | 4 | Recoil |
+| Lunging cross or regular kick | 8 | Recoil |
+| Uppercut | 10 | Launch, fall and get up |
+| Flying kick | 10 | Launch, fall and get up |
+| Air kick | 8 | Knockdown and recovery |
+| Sweep | 8 | Low fall and recovery |
+
+A complete jab, cross and uppercut takes 20 HP. Hitting an airborne rival also causes a fall. Fighters cannot attack or take another hit while down or rising. The three-part grab resolves its own landings.
+
+Movement, attacks, pause, help, touch controls and the CPU are locked during every super. The round clock stops as well. A guard held before the super starts still applies. New button presses during the animation are discarded.
 
 ### Roster order
 

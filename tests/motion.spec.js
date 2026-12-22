@@ -16,6 +16,7 @@ test('both rigs play the imported moves at contact, through recovery and KO',asy
   await expect(page.locator('#cpu-preview')).toContainText('Namodip');
   await page.locator('#fight-button').tap();
   await expect(page.locator('#fight-hud')).toBeVisible({timeout:60000});
+  await page.waitForFunction(()=>window.__SCOTTISH_SHOWDOWN__.match.ready);
   await expect(page.locator('.touch-controls')).toBeVisible();
   const results=await page.evaluate(async()=>{
     const g=window.__SCOTTISH_SHOWDOWN__,{player:p,cpu:c}=g.fighters;
@@ -67,14 +68,17 @@ test('both rigs play the imported moves at contact, through recovery and KO',asy
     touch('[data-key="ArrowRight"]','pointerdown');
     touch('[data-action="kick"]','pointerdown');
     touch('[data-key="ArrowRight"]','pointerup');
-    await until(()=>cpu.health<90,'flying kick');
+    await until(()=>cpu.health<92,'flying kick');
     results.flying=[g.animation.player,cpu.health,p.position.x];
+    await until(()=>g.animation.cpu==='knockdown'&&c.position.y>.5,'launch');
+    await until(()=>g.animation.cpu==='getUp'&&c.position.y===0,'stand after flying kick');
     await position(1.36);
     touch('[data-key="ArrowDown"]','pointerdown');
     touch('[data-action="kick"]','pointerdown');
     touch('[data-key="ArrowDown"]','pointerup');
     await until(()=>g.animation.cpu==='swept','sweep fall');
     results.sweep=[g.animation.player,cpu.health];
+    await until(()=>g.animation.cpu==='getUp','stand after sweep');
     await position(1.05);
     const meterBeforeThrow=player.meter;
     tap('i');
@@ -86,7 +90,7 @@ test('both rigs play the imported moves at contact, through recovery and KO',asy
     results.paused=g.input.paused&&time===player.actionElapsed;
     tap('Escape');
     results.landings=[];
-    for(const prior of [67,63,59]){
+    for(const prior of [74,70,66]){
       await until(()=>cpu.health<prior,'throw landing after '+prior);
       results.landings.push([cpu.health,p.position.x>c.position.x]);
       tap('k'); // Input must not break or extend the sequence.
@@ -109,27 +113,27 @@ test('both rigs play the imported moves at contact, through recovery and KO',asy
     tap('k');
     window.dispatchEvent(new KeyboardEvent('keyup',{key:'a'}));
     results.reverse=player.action;
-    await until(()=>g.animation.cpu==='defeat','KO clip');
+    await until(()=>g.animation.cpu==='knockdown'&&g.match.roundPlayer===1,'KO clip');
     results.ko=[cpu.health,g.match.roundPlayer];
     return results;
   });
   expect(results.libraries).toEqual([true,true]);
   expect(results.beforeContact).toBe(100);
-  expect(results.kick[0]).toBe(90);
+  expect(results.kick[0]).toBe(92);
   expect(results.kick[1]).toBeGreaterThanOrEqual(.30);
   expect(results.kick[2]).toBeGreaterThan(.35);
-  expect(results.block).toBe(90);
-  expect(results.miss).toBe(90);
-  expect(results.flying.slice(0,2)).toEqual(['flyingKick',76]);
+  expect(results.block).toBe(92);
+  expect(results.miss).toBe(92);
+  expect(results.flying.slice(0,2)).toEqual(['flyingKick',82]);
   expect(results.flying[2]).toBeGreaterThan(-.55);
-  expect(results.sweep).toEqual(['sweep',67]);
-  expect(results.pair).toEqual(['throw','thrown',67]);
+  expect(results.sweep).toEqual(['sweep',74]);
+  expect(results.pair).toEqual(['throw','thrown',74]);
   expect(results.paused).toBe(true);
-  expect(results.landings).toEqual([[63,true],[59,false],[55,true]]);
-  expect(results.recovered).toEqual([{player:'idleCombat',cpu:'idleCombat'},55]);
+  expect(results.landings).toEqual([[70,true],[66,false],[62,true]]);
+  expect(results.recovered).toEqual([{player:'idleCombat',cpu:'idleCombat'},62]);
   expect(results.meter).toBe(18);
-  expect(results.atRelease).toBe(55);
-  expect(results.guarded).toEqual([0,53]);
+  expect(results.atRelease).toBe(62);
+  expect(results.guarded).toEqual([0,60]);
   expect(results.reverse).toBe('flyingKick');
   expect(results.ko).toEqual([0,1]);
   expect(errors).toEqual([]);
@@ -144,6 +148,7 @@ test('a roster fighter steps into a grab and an early KO ends the chain',async({
   await page.locator('#cpu-grid .roster-card').first().tap();
   await page.locator('#fight-button').tap();
   await expect(page.locator('#fight-hud')).toBeVisible({timeout:60000});
+  await page.waitForFunction(()=>window.__SCOTTISH_SHOWDOWN__.match.ready);
   const result=await page.evaluate(async()=>{
     const g=window.__SCOTTISH_SHOWDOWN__,{player:p,cpu:c}=g.fighters;
     const next=()=>new Promise(resolve=>requestAnimationFrame(resolve));

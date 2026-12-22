@@ -52,17 +52,33 @@
     </section>
 
     <section id="fight-hud" class="hud hidden">
-      <div class="fighter-hud left-hud"><img id="player-face" alt=""><div class="hud-name-row"><b id="player-name">PLAYER</b><span id="player-score">0</span></div><div class="health-track"><div id="player-health" class="health-fill player-fill"></div></div><div class="meter-track"><div id="player-meter" class="meter-fill"></div></div><small>SHAKTI</small></div>
-      <div class="match-center"><div id="round-label">ROUND 1</div><div class="round-dots"><i id="p-round-1"></i><i id="p-round-2"></i><span>·</span><i id="c-round-1"></i><i id="c-round-2"></i></div><div id="stage-label">PLAYGROUND</div></div>
-      <div class="fighter-hud right-hud"><img id="cpu-face" alt=""><div class="hud-name-row"><span id="cpu-score">0</span><b id="cpu-name">CPU</b></div><div class="health-track"><div id="cpu-health" class="health-fill cpu-fill"></div></div><div class="meter-track"><div id="cpu-meter" class="meter-fill"></div></div><small>SHAKTI</small></div>
-      <button id="pause-button" class="pause-button" aria-label="Pause">Ⅱ</button>
+      <div class="fighter-hud left-hud">
+        <img id="player-face" alt="">
+        <div class="hud-name-row"><b id="player-name">PLAYER</b><small>1P</small></div>
+        <div class="health-track"><div id="player-health" class="health-fill"></div></div>
+        <div class="round-dots"><i id="p-round-1"></i><i id="p-round-2"></i><span id="player-score">0</span></div>
+      </div>
+      <div class="match-center">
+        <div id="fight-clock" role="timer">60</div><div id="round-label">ROUND 1</div>
+      </div>
+      <div class="fighter-hud right-hud">
+        <img id="cpu-face" alt="">
+        <div class="hud-name-row"><b id="cpu-name">CPU</b><small>CPU</small></div>
+        <div class="health-track"><div id="cpu-health" class="health-fill"></div></div>
+        <div class="round-dots"><i id="c-round-1"></i><i id="c-round-2"></i><span id="cpu-score">0</span></div>
+      </div>
+      <div class="power power-player"><div class="meter-track"><div id="player-meter" class="meter-fill"></div></div></div>
+      <div class="arena-caption"><span id="stage-label">PLAYGROUND</span>
+        <button id="pause-button" class="pause-button" aria-label="Pause">Ⅱ</button>
+      </div>
+      <div class="power power-cpu"><div class="meter-track"><div id="cpu-meter" class="meter-fill"></div></div></div>
+      <div id="hit-counter" class="hidden"></div>
     </section>
-
-    <div id="combat-banner" class="combat-banner hidden"></div>
+    <div id="combat-banner" class="combat-banner hidden" role="status"><span></span></div>
     <div id="toast" class="toast hidden"></div>
 
     <section id="pause-overlay" class="overlay hidden">
-      <div class="glass-panel overlay-card"><div class="eyebrow">TIME OUT</div><h2>CHAI BREAK</h2><p>Catch your breath. The next bell can wait.</p><button id="resume-button" class="primary-button">RESUME FIGHT</button><button id="quit-button" class="text-button">QUIT TO SELECT</button></div>
+      <div class="glass-panel overlay-card"><div class="eyebrow">TIME OUT</div><h2>PAUSED</h2><p>Resume the round or choose new fighters.</p><button id="resume-button" class="primary-button">RESUME FIGHT</button><button id="quit-button" class="text-button">QUIT TO SELECT</button></div>
     </section>
     <section id="result-overlay" class="overlay hidden">
       <div class="glass-panel overlay-card result-card"><div class="eyebrow" id="result-kicker">MATCH COMPLETE</div><h2 id="result-title">YOU WIN!</h2><p id="result-subtitle">The arena belongs to you.</p><div class="result-score"><div><b id="result-player-score">2</b><small id="result-player-name">PLAYER</small></div><span>—</span><div><b id="result-cpu-score">0</b><small id="result-cpu-name">CPU</small></div></div><button id="rematch-button" class="primary-button">REMATCH ↻</button><button id="result-select-button" class="text-button">CHARACTER SELECT</button></div>
@@ -84,9 +100,9 @@
           <div><b>Super</b><span>L / Space at full Shakti</span></div>
           <div><b>Pause</b><span>Esc</span></div>
         </div>
-        <h3>Chandra Mohan</h3>
-        <p>Tap J, J, J for a jab, cross and uppercut. Hold down for a low jab, then tap J again for an uppercut. Press toward your rival with J for a lunging cross. With full Shakti, use Super on the ground for Bolo Zubaan Kesari. The spray hits for 40 HP.</p>
-        <p>Pick fighters with ← / → for you and ↑ / ↓ for the CPU. Set difficulty with 1, 2 or 3. Press Enter to fight.</p>
+        <h3>Punch combos</h3>
+        <p>Tap J, J, J for a jab, cross and uppercut. Hold down for a low jab, then tap J again for an uppercut. Press toward your rival with J for a lunging cross. A clean uppercut, sweep or flying kick knocks your rival down. Jump and tap K for an air kick.</p>
+        <p>Win two rounds. When the 60-second clock runs out, higher health wins. A tie goes to the next hit. Hold Block before a super starts. Controls lock until it ends.</p>
         <p class="mobile-note">On touchscreens, hold a direction and tap Kick for specials.</p>
       </div>
     </section>
