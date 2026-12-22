@@ -490,7 +490,8 @@ test.describe('Scottish Showdown - Fight button regression', () => {
       };
       const results={steps:[],jabCombo:[],lowJab:[],forward:null,recovered:null};
       const deadline=Date.now()+45000;
-      const waitFor=async(label,predicate,maxFrames=4)=>{
+      // Follow-ups wait for the preceding contact and a short hit stop.
+      const waitFor=async(label,predicate,maxFrames=36)=>{
         let ok=false;
         for(let i=0;i<maxFrames;i++){
           if(predicate(state())){ok=true;break;}
@@ -593,10 +594,37 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     await page.keyboard.press('l');
     await expect.poll(() => page.evaluate(() => window.__SCOTTISH_SHOWDOWN__.superSequence))
       .toMatchObject({ key: 'kesari', name: 'BOLO ZUBAAN KESARI' });
-    await expect.poll(
-      () => page.evaluate(() => window.__SCOTTISH_SHOWDOWN__.superSequence),
-      { timeout: 8000 }
-    ).toBeNull();
+    const sequence=await page.evaluate(async()=>{
+      const g=window.__SCOTTISH_SHOWDOWN__;
+      const {player,cpu}=g.fighters;
+      const next=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+      const phases=new Set(), hits=[];
+      let health=100, paused=false;
+      const toggle=()=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
+      while(g.superSequence){
+        const {phase,elapsed}=g.superSequence;
+        phases.add(phase);
+        if(phase==='pour'&&!paused){
+          toggle();
+          await next();await next();
+          paused=g.input.paused&&g.superSequence.elapsed===elapsed;
+          toggle();
+        }
+        if(health!==cpu.userData.health){
+          health=cpu.userData.health;
+          hits.push([elapsed,health]);
+        }
+        await next();
+      }
+      return {phases:[...phases],hits,paused,meter:player.userData.meter,action:player.userData.action};
+    });
+    expect(sequence.phases).toEqual(expect.arrayContaining(['draw','pour','chew','spit','recover']));
+    expect(sequence.paused).toBe(true);
+    expect(sequence.hits).toHaveLength(1);
+    expect(sequence.hits[0][0]).toBeGreaterThan(2.3);
+    expect(sequence.hits[0][1]).toBe(60);
+    expect(sequence.meter).toBe(0);
+    expect(sequence.action).toBe('idle');
 
     // Return to selection and load S.K.T. as Player 1.
     await page.locator('#pause-button').click();

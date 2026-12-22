@@ -1,3 +1,5 @@
+import {kesari, buildKesariSequence} from './kesari.js';
+import {stabilizeTrousers, combatMixer, durations, groundProbes, plantFeet} from './motion.js';
 let THREE, GLTFLoader = null, SkeletonUtils = null;
 try {
   THREE = await import('three');
@@ -41,18 +43,15 @@ try {
 } catch (postFxError) {
   console.warn('Post-processing unavailable; using the base renderer.', postFxError);
 }
-const FIGHT_ANIMATION_RIG_URL = './assets/3d/animations/mannequin-man.glb';
+const COMBAT_LIBRARY = './assets/3d/animations/roster-combat.glb';
+const CHANDRA_LIBRARY = './assets/3d/animations/chandra-combat.glb';
 const CHANDRA_KINEMIQ_RIG_URL = './assets/3d/characters/chandra-mohan-punch.glb';
 const CHANDRA_CROSS_ANIMATION_URL = './assets/3d/characters/chandra-cross-animation.glb';
 const CHANDRA_UPPERCUT_ANIMATION_URL = './assets/3d/characters/chandra-uppercut-animation.glb';
-const CHANDRA_JAB_PLAYBACK_SECONDS = .82;
-const CHANDRA_CROSS_PLAYBACK_SECONDS = .94;
-const CHANDRA_UPPERCUT_PLAYBACK_SECONDS = 1.04;
-
 // The School Playground is an original Three.js environment informed by the school
 // Game Court gallery; no school photograph is used as the fighting backdrop.
 const roster = [
-  {id:1,name:'Chandra Mohan',role:'Math Teacher',superName:'BOLO ZUBAAN KESARI',superKey:'kesari',superDuration:3.85,photo:'chandra-mohan.webp',skin:'#a86f53',hair:'#24201e',shirt:'#aeb9cb',pants:'#202e45',build:.94,hairStyle:'short',moustache:true,glasses:true,accessory:'lanyard'},
+  {id:1,name:'Chandra Mohan',role:'Math Teacher',superName:'BOLO ZUBAAN KESARI',superKey:'kesari',superDuration:kesari.duration,photo:'chandra-mohan.webp',skin:'#a86f53',hair:'#24201e',shirt:'#aeb9cb',pants:'#202e45',build:.94,hairStyle:'short',moustache:true,glasses:true,accessory:'lanyard'},
   {id:2,name:'Sahil',role:'Science Teacher',superName:'MOLECULAR MAYHEM',photo:'sahil.webp',skin:'#9a684e',hair:'#17191a',shirt:'#e9e8e2',pants:'#3e4e3a',build:1.24,hairStyle:'short',beard:true,sleeveless:true},
   {id:3,name:'Namodip',role:'SST Teacher',superName:'HISTORY SHOCKWAVE',photo:'namodip.webp',skin:'#ad7658',hair:'#211a19',shirt:'#a94338',pants:'#e5ded0',build:1.02,hairStyle:'short',moustache:true},
   {id:4,name:'Sanjay Biswas',role:'SST Teacher',superName:'CIVICS CLASH',photo:'sanjay-biswas.webp',skin:'#a56f50',hair:'#272320',shirt:'#f1eee8',pants:'#253143',build:1.02,hairStyle:'short',moustache:true,glasses:true},
@@ -146,12 +145,19 @@ try {
   document.body.innerHTML = '<main style="min-height:100vh;display:grid;place-items:center;background:#07101b;color:#f5f7fb;font:16px system-ui;padding:24px;text-align:center"><section><h1>Scottish Showdown could not start</h1><p>Your browser could not create the 3D renderer (WebGL). Please try a modern browser with hardware acceleration enabled.</p></section></main>';
   throw webglErr;
 }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+const gl=renderer.getContext();
+const rendererInfo=gl.getExtension('WEBGL_debug_renderer_info');
+const softwareGraphics=rendererInfo && /SwiftShader|llvmpipe|software/i.test(gl.getParameter(rendererInfo.UNMASKED_RENDERER_WEBGL));
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+function displayScale(){
+  return softwareGraphics?Math.min(1,860/window.innerWidth):Math.min(window.devicePixelRatio||1,1.65);
+}
+renderer.setPixelRatio(displayScale());
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
-renderer.shadowMap.enabled = true;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = !softwareGraphics;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // Shadows refresh on every other rendered frame; the stage and fighters are
 // static between updates, so this halves shadow-pass cost with no visible lag.
@@ -183,38 +189,29 @@ function createSkyTexture(){
   return tex;
 }
 scene.background = createSkyTexture();
-scene.fog = new THREE.Fog(0xd8d2bd, 30, 64);
+scene.fog = new THREE.Fog(0xffce9e, 9, 33);
 const camera = new THREE.PerspectiveCamera(31.5, window.innerWidth/window.innerHeight, .1, 120);
 camera.position.set(0,2.98,14.9);
 camera.lookAt(0,1.3,-.75);
-scene.add(new THREE.HemisphereLight(0xfff2da,0x3e5f4c,1.12));
-const keyLight = new THREE.DirectionalLight(0xffe0ae,2.85);
+scene.add(new THREE.HemisphereLight(0xfff7e9,0xb4c5df,1.25));
+const keyLight = new THREE.DirectionalLight(0xffe2be,2.45);
 keyLight.position.set(-8,14,8);
 keyLight.castShadow=true;
-keyLight.shadow.mapSize.set(2048,2048);
+keyLight.shadow.mapSize.set(1024,1024);
 keyLight.shadow.camera.left=-13;keyLight.shadow.camera.right=13;
 keyLight.shadow.camera.top=12;keyLight.shadow.camera.bottom=-9;
 keyLight.shadow.camera.near=.5;keyLight.shadow.camera.far=38;
 keyLight.shadow.bias=-.00018;keyLight.shadow.normalBias=.025;
 scene.add(keyLight);
-const fillLight = new THREE.DirectionalLight(0x9fd2ff,.8);fillLight.position.set(8,6,-5);scene.add(fillLight);
+const fillLight = new THREE.DirectionalLight(0xffdda4,2.35);fillLight.position.set(8,6,-5);scene.add(fillLight);
 const rimLight = new THREE.PointLight(0xffbf7a,.7,28);rimLight.position.set(0,5.5,-4);scene.add(rimLight);
-// A bright sun disc in the sky gives the golden-hour light a visible source and
-// feeds the bloom pass for a cinematic glow on capable (non-software) GPUs.
-const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(2.2,24,16), new THREE.MeshBasicMaterial({color:0xfff1c6,fog:false}));
-sunDisc.position.set(9,10.5,-28);
-scene.add(sunDisc);
-const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({color:0xffd27a,transparent:true,opacity:.55,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
-sunGlow.position.copy(sunDisc.position);
-sunGlow.scale.set(26,26,1);
-scene.add(sunGlow);
 // Cinematic post-processing: subtle bloom on emissive lights plus a clean final pass.
 // Created only when the optional modules loaded; otherwise the base renderer is used.
 let composer = null, bloomPass = null;
-if (EffectComposer && RenderPass && UnrealBloomPass && OutputPass) {
+if (!softwareGraphics && EffectComposer && RenderPass && UnrealBloomPass && OutputPass) {
   composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.32, 0.45, 0.82);
+  bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.17, 0.36, 0.9);
   composer.addPass(bloomPass);
   composer.addPass(new OutputPass());
   composer.setSize(window.innerWidth, window.innerHeight);
@@ -262,7 +259,7 @@ function stageInstancedSpheres(parent,items){
 }
 function stageLabel(text,x,y,z,width=3.6,color='#f4d59b',height=.46){
   const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=180;const c=canvas.getContext('2d');
-  c.clearRect(0,0,1024,180);c.textAlign='center';c.textBaseline='middle';c.font='900 78px Arial';c.fillStyle=color;c.shadowColor='#17232c';c.shadowBlur=8;c.fillText(text,512,90);
+  c.clearRect(0,0,1024,180);c.textAlign='center';c.textBaseline='middle';c.font='700 80px Arial';c.fillStyle=color;c.shadowColor='#17232c';c.shadowBlur=8;c.fillText(text,512,90,975);
   const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;
   const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width,height),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}));mesh.position.set(x,y,z);stageGroup.add(mesh);return mesh;
 }
@@ -317,10 +314,10 @@ function addCourtEmblem(){
 }
 function addBunting(){
   const triGeo=new THREE.BufferGeometry();
-  triGeo.setAttribute('position',new THREE.Float32BufferAttribute([-.105,0,0,.105,0,0,0,-.27,0],3));
+  triGeo.setAttribute('position',new THREE.Float32BufferAttribute([-.155,0,0,.155,0,0,0,-.36,0],3));
   triGeo.computeVertexNormals();
   const colors=[0xe2544c,0xf4c15a,0x3f9e8f,0xf2e6cf,0xe98d4a];
-  const rows=[[-8.4,-2.85,4.33],[2.85,8.4,4.33]];
+  const rows=[[-8.4,-2.95,3.98],[2.95,8.4,3.98]];
   const flags=[];
   rows.forEach(([x0,x1,baseY],rowIndex)=>{
     const count=13;const points=[];
@@ -370,9 +367,9 @@ function addSchoolCourt(){
   stageBox(stageGroup,25.2,.035,29.2,0xa9b2a8,0,.012,-3.25,{roughness:.96});
   // Main school sports court, inset into the wider playground.
   stageBox(stageGroup,14.6,.055,9.65,0x2c625d,0,.045,.20,{roughness:.88});
-  stageBox(stageGroup,14.25,.012,9.30,0x3d7d75,0,.078,.20,{roughness:.88});
-  stageBox(stageGroup,6.98,.013,9.26,0x37746d,-3.57,.086,.20);
-  stageBox(stageGroup,6.98,.013,9.26,0x43837a,3.57,.086,.20);
+  stageBox(stageGroup,14.25,.012,9.30,0x336662,0,.078,.20,{roughness:.88});
+  stageBox(stageGroup,6.98,.013,9.26,0x276560,-3.57,.086,.20);
+  stageBox(stageGroup,6.98,.013,9.26,0x30716d,3.57,.086,.20);
   const line=(w,d,x,z,color=0xfff1d8)=>stageBox(stageGroup,w,.016,d,color,x,.099,z,{roughness:.7,castShadow:false});
   line(13.92,.045,0,-4.36);line(13.92,.045,0,4.76);line(.045,9.1,-6.96,.20);line(.045,9.1,6.96,.20);line(.035,9.1,0,.20);
   const markingMat=stageMaterial(0xf0e8d7,.72);
@@ -424,7 +421,7 @@ function addSchoolCourt(){
   stageBox(stageGroup,3.5,.16,.68,0xc8b79e,0,.26,-7.30);
   stageBox(stageGroup,2.9,.13,.40,0xd7c7ad,0,.405,-7.05);
   stageBox(stageGroup,5.85,.52,.14,0x9b5145,0,3.72,-8.96);
-  stageLabel('SCOTTISH PUBLIC SCHOOL',0,3.73,-8.865,4.65,'#fff2d8',.44);
+  stageLabel('SCOTTISH PUBLIC SCHOOL',0,3.73,-8.865,4.55,'#fff2d8',.62);
   // Warm porch sconces frame the entrance.
   for(const x of [-1.25,1.25]){
     stageBox(stageGroup,.12,.22,.10,0x3a2a22,x,1.98,-8.88);
@@ -456,6 +453,7 @@ function addSchoolCourt(){
   addBasketballHoop(-6.35,-3.55);addBasketballHoop(6.35,-3.55);
   // Trees, planters and low landscaping frame the school without obscuring fighters.
   for(const [x,z,scale] of [[-9.5,-7.4,1.12],[9.5,-7.6,1.10],[-9.8,-1.2,.95],[9.8,-1.0,.98],[-8.6,4.2,.82],[8.6,4.0,.84]])addTree(x,z,scale);
+  for(const x of [-5.95,5.95])addTree(x,-7.24,1.09);
   stageInstancedSpheres(stageGroup,treeFoliage);
   for(const x of [-8.1,-6.9,6.9,8.1]){
     stageBox(stageGroup,1.15,.32,.72,0x9b8d77,x,.16,-4.55);
@@ -483,7 +481,7 @@ function clearStageEnvironment(){
 let stageEnvironmentBuilt=false;
 function buildStageEnvironment(){
   if(stageEnvironmentBuilt)return;
-  clearStageEnvironment();addSchoolCourt();stageEnvironmentBuilt=true;
+  clearStageEnvironment();addSchoolCourt();stageGroup.position.y=-.1;stageEnvironmentBuilt=true;
 }
 
 // Fighter-model helpers (procedural 3D character parts; no image textures).
@@ -678,11 +676,11 @@ function setupFighterMixer(body,armL,armR,legL,legR,head){
   return mixer;
 }
 function updateFighterFacing(fighter,opponent,dt=0,snap=false){
-  if(!fighter||!opponent)return;
+  if(!fighter||!opponent||fighter.userData.stayDown&&!snap)return;
   const dx=opponent.position.x-fighter.position.x;
   if(Math.abs(dx)<.025)return;
   // Character local forward is +Z. Face directly along the shared combat lane.
-  const targetYaw=Math.atan2(dx,0);
+  const targetYaw=Math.sign(dx)*(Math.PI/2-.06);
   if(snap){fighter.rotation.y=targetYaw;return;}
   const delta=Math.atan2(Math.sin(targetYaw-fighter.rotation.y),Math.cos(targetYaw-fighter.rotation.y));
   fighter.rotation.y+=delta*Math.min(1,dt*14);
@@ -799,64 +797,6 @@ function buildFighter(p,side){
   root.userData.characterHeight=fighterBounds.getSize(new THREE.Vector3()).y;
   return root;
 }
-const RETARGET_BONE_NAMES = {
-  Hips: 'mixamorigHips',
-  Spine: 'mixamorigSpine',
-  Chest: 'mixamorigSpine2',
-  Neck: 'mixamorigNeck',
-  Head: 'mixamorigHead',
-  UpperArm_L: 'mixamorigLeftArm',
-  LowerArm_L: 'mixamorigLeftForeArm',
-  Hand_L: 'mixamorigLeftHand',
-  UpperLeg_L: 'mixamorigLeftUpLeg',
-  LowerLeg_L: 'mixamorigLeftLeg',
-  Foot_L: 'mixamorigLeftFoot',
-  UpperArm_R: 'mixamorigRightArm',
-  LowerArm_R: 'mixamorigRightForeArm',
-  Hand_R: 'mixamorigRightHand',
-  UpperLeg_R: 'mixamorigRightUpLeg',
-  LowerLeg_R: 'mixamorigRightLeg',
-  Foot_R: 'mixamorigRightFoot'
-};
-
-const RIGGED_CLIP_NAMES = {
-  idleBreathing: 'Idle',
-  idleCombat: 'Fight Idle',
-  walkForward: 'Walk',
-  walkBackward: 'Walk Backward',
-  running: 'Run',
-  jumpAnticipation: 'Crouch',
-  jumpRise: 'Jump',
-  airborneMovement: 'Jump',
-  landing: 'Crouch',
-  crouching: 'Crouch',
-  blocking: 'Block',
-  punch: 'Punch',
-  kick: 'Kick',
-  grab: 'Throw',
-  superAttack: 'Push',
-  hitReaction: 'Hit Reaction',
-  knockback: 'Hit Reaction',
-  airborneHit: 'Hit Reaction',
-  knockdown: 'Death',
-  getUp: 'Idle',
-  victory: 'Cheering',
-  defeat: 'Death'
-};
-
-const RIGGED_ACTION_SECONDS = {
-  punch: .46,
-  kick: .60,
-  grab: .72,
-  superAttack: .88,
-  hitReaction: .48,
-  knockback: .48,
-  airborneHit: .48,
-  knockdown: 1.05,
-  victory: 1.0,
-  defeat: 1.05
-};
-
 function normalizeClipName(name) {
   return String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 }
@@ -891,261 +831,6 @@ function loadCharacterGltfWithTimeout(url, timeoutMs = 30000) {
   });
 }
 
-function createRetargetedAnimationController(animationRoot, targetSkin, sourceSkin, sourceAnimations, boneNameMap = RETARGET_BONE_NAMES) {
-  // The GLTF skeleton is usually a sibling of the SkinnedMesh under the model
-  // root. Binding the mixer to the full cloned scene lets Three.js resolve
-  // the named bone tracks correctly while retargetClip still targets the mesh.
-  const mixer = new THREE.AnimationMixer(animationRoot);
-  const actions = {};
-  const retargetCache = new Map();
-  const sourceByName = new Map(sourceAnimations.map(clip => [normalizeClipName(clip.name), clip]));
-
-  for (const [logicalName, sourceName] of Object.entries(RIGGED_CLIP_NAMES)) {
-    const key = normalizeClipName(sourceName);
-    const sourceClip = sourceByName.get(key);
-    if (!sourceClip) continue;
-
-    let retargetedClip = retargetCache.get(key);
-    if (!retargetedClip) {
-      retargetedClip = SkeletonUtils.retargetClip(
-        targetSkin,
-        sourceSkin.skeleton,
-        sourceClip,
-        {
-          names: boneNameMap,
-          hip: 'mixamorigHips',
-          scale: 1,
-          preserveBoneMatrix: true,
-          preserveBonePositions: true
-        }
-      );
-      retargetedClip.name = 'ScottishShowdown_' + key;
-      retargetCache.set(key, retargetedClip);
-    }
-    actions[logicalName] = mixer.clipAction(retargetedClip);
-  }
-
-  if (!actions.idleCombat || !actions.punch || !actions.kick || !actions.jumpRise) {
-    throw new Error('The fighting rig is missing one or more required retargeted clips.');
-  }
-
-  const looped = new Set([
-    'idleBreathing', 'idleCombat', 'walkForward', 'walkBackward',
-    'running', 'crouching'
-  ]);
-  mixer.animations = actions;
-  mixer.animationController = {
-    actions,
-    currentName: null,
-    actionDurations: Object.create(null),
-    play(name, crossfade = .12) {
-      const action = actions[name] || actions.idleCombat;
-      if (!action) return;
-      if (mixer.currentAction === action) {
-        this.currentName = name;
-        return;
-      }
-      const previous = mixer.currentAction;
-      action.reset();
-      action.enabled = true;
-      action.clampWhenFinished = !looped.has(name);
-      action.setLoop(looped.has(name) ? THREE.LoopRepeat : THREE.LoopOnce, looped.has(name) ? Infinity : 1);
-      const desiredDuration = this.actionDurations[name] ?? RIGGED_ACTION_SECONDS[name];
-      if (desiredDuration && action.getClip().duration > 0) action.setDuration(desiredDuration);
-      action.fadeIn(crossfade);
-      if (previous) previous.crossFadeTo(action, crossfade, false);
-      action.play();
-      mixer.currentAction = action;
-      this.currentName = name;
-    }
-  };
-  mixer.animationController.play('idleCombat', .01);
-  return mixer;
-}
-
-function createRiggedFloorContact(fighter, model, targetSkin) {
-  const footBones = ['Foot_L', 'Foot_R', 'LeftFoot', 'RightFoot']
-    .map(name => targetSkin.skeleton.getBoneByName(name))
-    .filter((bone, index, list) => bone && list.indexOf(bone) === index);
-  if (footBones.length < 2) return null;
-
-  // Calibrate the ankle-to-sole distance against the actual skinned idle bounds.
-  // Thereafter, two inexpensive bone probes can detect foot penetration without
-  // recomputing a 40k+ vertex skinned bounding box every rendered frame.
-  fighter.updateMatrixWorld(true);
-  model.updateMatrixWorld(true);
-  const idleBounds = new THREE.Box3().setFromObject(model, true);
-  const probe = new THREE.Vector3();
-  let lowestFootJointY = Infinity;
-  for (const bone of footBones) {
-    bone.getWorldPosition(probe);
-    lowestFootJointY = Math.min(lowestFootJointY, probe.y);
-  }
-  if (!Number.isFinite(idleBounds.min.y) || !Number.isFinite(lowestFootJointY)) return null;
-
-  return {
-    bones: footBones,
-    soleOffset: idleBounds.min.y - lowestFootJointY,
-    probe: new THREE.Vector3(),
-    rawMinY: idleBounds.min.y,
-    correctedMinY: idleBounds.min.y,
-    correction: 0
-  };
-}
-
-function keepRiggedFeetAboveFloor(fighter) {
-  const u = fighter?.userData;
-  const contact = u?.groundContact;
-  if (!contact?.bones?.length) return;
-
-  let lowestSoleY = Infinity;
-  for (const bone of contact.bones) {
-    bone.getWorldPosition(contact.probe);
-    lowestSoleY = Math.min(lowestSoleY, contact.probe.y + contact.soleOffset);
-  }
-  if (!Number.isFinite(lowestSoleY)) return;
-
-  // Only lift the pose when a foot would cross the court plane. Never push a
-  // character downward: that would make the floor correction itself unstable.
-  const correction = Math.max(0, -lowestSoleY);
-  if (correction > 0) u.body.position.y += correction;
-  contact.rawMinY = lowestSoleY;
-  contact.correction = correction;
-  contact.correctedMinY = lowestSoleY + correction;
-}
-
-function buildRiggedFighter(profile, side, modelGltf, fightGltf) {
-  if (!SkeletonUtils?.clone) throw new Error('Skeleton cloning utility is unavailable.');
-  const model = SkeletonUtils.clone(modelGltf.scene);
-  const targetSkin = findSkinnedMesh(model);
-  const sourceSkin = findSkinnedMesh(fightGltf.scene);
-  if (!targetSkin || !sourceSkin) throw new Error('A source or target character does not contain a skinned humanoid mesh.');
-
-  const availableTargetBones = new Set(targetSkin.skeleton.bones.map(bone => bone.name));
-  const availableSourceBones = new Set(sourceSkin.skeleton.bones.map(bone => bone.name));
-  for (const [targetName, sourceName] of Object.entries(RETARGET_BONE_NAMES)) {
-    if (!availableTargetBones.has(targetName) || !availableSourceBones.has(sourceName)) {
-      throw new Error('Humanoid retarget bone is missing: ' + targetName + ' / ' + sourceName);
-    }
-  }
-
-  const root = new THREE.Group();
-  root.name = side === 'left' ? 'PlayerFighter' : 'CpuFighter';
-  root.position.set(side === 'left' ? -2.45 : 2.45, 0, side === 'left' ? .12 : -.12);
-
-  const body = new THREE.Group();
-  body.name = 'RiggedFighterPoseRoot';
-  // Start the same retargeted idle pose that the player will actually see
-  // before measuring. Fitting only the bind pose is inconsistent: the idle
-  // clip can bend the knees/torso and make the post-load measured height
-  // shorter than the intended doorway-safe scale.
-  const mixer = createRetargetedAnimationController(model, targetSkin, sourceSkin, fightGltf.animations || []);
-  mixer.update(.02); // Finish the short idle fade so the initial pose is sampled.
-  model.updateMatrixWorld(true);
-  const idleBounds = new THREE.Box3().setFromObject(model, true);
-  const idleHeight = idleBounds.getSize(new THREE.Vector3()).y;
-  if (!Number.isFinite(idleHeight) || idleHeight < .5) throw new Error('Character model has an invalid animated skinned-vertex height.');
-
-  // Normalize the rendered idle pose to 1.95 units, below the 2.22-unit
-  // school doorway. Preserve any scale authored into the source GLB.
-  const fitScale = 1.95 / idleHeight;
-  const originalModelY = model.position.y;
-  model.scale.multiplyScalar(fitScale);
-  model.position.y = (originalModelY - idleBounds.min.y) * fitScale;
-  model.updateMatrixWorld(true);
-  model.traverse(node => {
-    if (node.isMesh) {
-      node.castShadow = true;
-      node.receiveShadow = true;
-      node.frustumCulled = false;
-    }
-  });
-  body.add(model);
-  root.add(body);
-  const shadow = new THREE.Mesh(
-    new THREE.CircleGeometry(.58, 32),
-    new THREE.MeshBasicMaterial({ color: 0x02070c, transparent: true, opacity: .34, depthWrite: false })
-  );
-  shadow.name = 'GroundShadow';
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = .026;
-  shadow.scale.set(1.25, .67, 1);
-  root.add(shadow);
-
-  model.updateMatrixWorld(true);
-  const finalBounds = new THREE.Box3().setFromObject(model, true);
-  const characterHeight = finalBounds.getSize(new THREE.Vector3()).y;
-  const findBone = name => targetSkin.skeleton.getBoneByName(name);
-  root.userData = {
-    profile, side, body, model, targetSkin,
-    armL: findBone('UpperArm_L'), armR: findBone('UpperArm_R'),
-    legL: findBone('UpperLeg_L'), legR: findBone('UpperLeg_R'),
-    head: findBone('Head'),
-    shadow, mixer, animations: mixer.animations,
-    action: 'idle', actionTime: 0, actionElapsed: 0, cooldown: 0,
-    health: 100, meter: 0, blocking: false, crouching: false,
-    vy: 0, hitFlash: 0, aiThink: 0, move: 0, alive: true,
-    jumpState: 'grounded', jumpHeld: false, jumpAnticipationTimer: 0,
-    landingTimer: 0, jumpImpulse: 12.2, jumpOriginSide: 0,
-    jumpHasClearedOpponent: false, characterHeight,
-    rigged: true, externalAssets: true, modelUrl: profile.modelUrl
-  };
-  scene.add(root);
-  root.updateMatrixWorld(true);
-  root.userData.groundContact = createRiggedFloorContact(root, model, targetSkin);
-  return root;
-}
-
-
-function buildChandraMixamoBoneMap(targetSkin, sourceSkin) {
-  const sourceNames = new Set(sourceSkin.skeleton.bones.map(bone => bone.name));
-  const names = {};
-  for (const bone of targetSkin.skeleton.bones) {
-    if (bone.name.startsWith('kq_cloth_')) continue;
-    const sourceName = bone.name === 'Hips' ? 'mixamorigHips' : 'mixamorig' + bone.name;
-    if (sourceNames.has(sourceName)) names[bone.name] = sourceName;
-  }
-  const required = [
-    'Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head',
-    'LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand',
-    'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot'
-  ];
-  for (const name of required) {
-    if (!names[name]) throw new Error('Chandra is missing a shared animation bone mapping: ' + name);
-  }
-  return names;
-}
-
-function createChandraBoxingGuardClip(bindScene) {
-  // Local-space offsets tuned against Chandra's KinemIQ bind pose so both fists
-  // sit near cheek height while the elbows stay tucked in front of the ribs.
-  const pose = {
-    LeftArm: [[1,0,0,-.27],[0,1,0,-.16],[0,0,1,.14]],
-    LeftForeArm: [[1,0,0,.13],[0,1,0,.16],[0,0,1,.10]],
-    RightArm: [[1,0,0,-.63],[0,1,0,.53],[0,0,1,-.02]],
-    RightForeArm: [[1,0,0,.43],[0,1,0,-.51],[0,0,1,-.16]],
-    Spine1: [[1,0,0,.025]],
-    Spine2: [[1,0,0,.018]]
-  };
-  const times = [0,.6,1.2];
-  const tracks = [];
-  for (const [name, offsets] of Object.entries(pose)) {
-    const bindBone = bindScene.getObjectByName(name);
-    if (!bindBone) throw new Error('Chandra boxing guard is missing bone: ' + name);
-    const guarded = bindBone.quaternion.clone();
-    for (const [x,y,z,angle] of offsets) {
-      guarded.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(x,y,z),angle));
-    }
-    guarded.normalize();
-    const breathe = guarded.clone().multiply(
-      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),name.startsWith('Spine') ? .012 : .008)
-    ).normalize();
-    const values = [...guarded.toArray(),...breathe.toArray(),...guarded.toArray()];
-    tracks.push(new THREE.QuaternionKeyframeTrack(name + '.quaternion',times,values));
-  }
-  return new THREE.AnimationClip('Chandra_Boxing_Guard',1.2,tracks);
-}
-
 async function loadOptionalChandraAnimation(url, expectedName) {
   try {
     const gltf = await loadCharacterGltfWithTimeout(url,15000);
@@ -1160,178 +845,105 @@ async function loadOptionalChandraAnimation(url, expectedName) {
   }
 }
 
-function buildChandraRiggedFighter(profile, side, modelGltf, fightGltf, extraClips = {}) {
-  if (!SkeletonUtils?.clone) throw new Error('Skeleton cloning utility is unavailable.');
-  const model = SkeletonUtils.clone(modelGltf.scene);
+const idleBounds = new WeakMap();
+function buildRiggedFighter(profile, side, asset, library, extras) {
+  const model = SkeletonUtils.clone(asset.scene);
   const targetSkin = findSkinnedMesh(model);
-  const sourceSkin = findSkinnedMesh(fightGltf.scene);
-  if (!targetSkin || !sourceSkin) throw new Error('Chandra or the shared animation source has no skinned humanoid mesh.');
-
-  const humanoidBones = targetSkin.skeleton.bones.filter(bone => !bone.name.startsWith('kq_cloth_'));
-  const fingerBones = humanoidBones.filter(bone =>
-    /^(Left|Right)Hand(Thumb|Index|Middle|Ring|Pinky)\d+$/.test(bone.name)
-  );
-  if (humanoidBones.length < 60 || fingerBones.length < 30) {
-    throw new Error('Chandra rig is incomplete: ' + humanoidBones.length + ' humanoid bones, ' + fingerBones.length + ' finger bones.');
-  }
-
-  const mixamoBoneMap = buildChandraMixamoBoneMap(targetSkin, sourceSkin);
-  const mixer = createRetargetedAnimationController(
-    model, targetSkin, sourceSkin, fightGltf.animations || [], mixamoBoneMap
-  );
-
-  // This export contains Chandra's exact scene hierarchy and its right-jab clip.
-  // Bind it directly to the cloned scene so the animated finger tracks are retained.
-  const jabClip = (modelGltf.animations || []).find(clip =>
-    normalizeClipName(clip.name) === 'punchjabright'
-  );
-  if (!jabClip) throw new Error('The KinemIQ Chandra GLB is missing Punch_-_jab_right.');
-  const jabFingerTrackCount = jabClip.tracks.filter(track =>
-    /RightHand(Thumb|Index|Middle|Ring|Pinky)\d+.*quaternion/i.test(track.name)
-  ).length;
-  if (jabFingerTrackCount < 10) {
-    throw new Error('Chandra jab clip has too few right-finger tracks (' + jabFingerTrackCount + ').');
-  }
-  const jabAction = mixer.clipAction(jabClip);
-  mixer.animationController.actions.punch = jabAction;
-  mixer.animations.punch = jabAction;
-  mixer.animationController.actionDurations.punch = CHANDRA_JAB_PLAYBACK_SECONDS;
-
-  // Replace the generic low-hand Fight Idle with a Chandra-specific boxing guard.
-  const guardClip = createChandraBoxingGuardClip(modelGltf.scene);
-  const guardAction = mixer.clipAction(guardClip);
-  mixer.animationController.actions.idleCombat = guardAction;
-  // mixer.animations aliases the controller's actions map, so keep the action
-  // object here; storing the raw AnimationClip would break play().
-  mixer.animations.idleCombat = guardAction;
-  mixer.stopAllAction();
-  mixer.currentAction = null;
-  mixer.animationController.currentName = null;
-  mixer.animationController.play('idleCombat', .01);
-
-  const installedExtraClips = {};
-  for (const key of ['cross','uppercut']) {
-    const clip = extraClips[key];
-    if (!clip) continue;
-    const missing = clip.tracks.filter(track => {
-      const nodeName = track.name.split('.')[0];
-      return !model.getObjectByName(nodeName);
-    });
-    if (missing.length) {
-      console.warn('Skipping Chandra ' + key + ' clip because target bones are missing:',missing.slice(0,5).map(t=>t.name));
-      continue;
-    }
-    const action = mixer.clipAction(clip);
-    mixer.animationController.actions[key] = action;
-    // mixer.animations is the same map as controller.actions for rigged fighters.
-    // Keep the AnimationAction here; the raw clip is already available as action.getClip().
-    mixer.animations[key] = action;
-    mixer.animationController.actionDurations[key] =
-      key === 'cross' ? CHANDRA_CROSS_PLAYBACK_SECONDS : CHANDRA_UPPERCUT_PLAYBACK_SECONDS;
-    installedExtraClips[key] = clip.name;
-  }
-  mixer.update(.02);
-
-  const root = new THREE.Group();
+  if (!targetSkin) throw Error('Missing skinned fighter mesh');
+  const bones = targetSkin.skeleton.bones.filter(b => !b.name.startsWith('kq_cloth_'));
+  const jab = extras && asset.animations.find(a => normalizeClipName(a.name) === 'punchjabright');
+  if (extras && !jab) throw Error('Missing Chandra jab');
+  if(extras)stabilizeTrousers(targetSkin);
+  const mixer = combatMixer(THREE, model, library, {...extras, punch:jab});
+  const root = new THREE.Group(), body = new THREE.Group();
   root.name = side === 'left' ? 'PlayerFighter' : 'CpuFighter';
-  root.position.set(side === 'left' ? -2.45 : 2.45, 0, side === 'left' ? .12 : -.12);
-  const body = new THREE.Group();
   body.name = 'RiggedFighterPoseRoot';
-
   model.updateMatrixWorld(true);
-  const idleBounds = new THREE.Box3().setFromObject(model, true);
-  const idleHeight = idleBounds.getSize(new THREE.Vector3()).y;
-  if (!Number.isFinite(idleHeight) || idleHeight < .5) {
-    throw new Error('Chandra has an invalid animated skinned-vertex height.');
-  }
-  const fitScale = 1.95 / idleHeight;
-  const originalModelY = model.position.y;
-  model.scale.multiplyScalar(fitScale);
-  model.position.y = (originalModelY - idleBounds.min.y) * fitScale;
-  model.updateMatrixWorld(true);
+  if (!idleBounds.has(asset)) idleBounds.set(asset,new THREE.Box3().setFromObject(model,true));
+  const bounds = idleBounds.get(asset);
+  const height = bounds.max.y - bounds.min.y;
+  if (!Number.isFinite(height) || height < .5) throw Error('Invalid animated height');
+  const scale = 1.95 / height;
+  model.scale.multiplyScalar(scale);
+  model.position.y = (model.position.y - bounds.min.y) * scale;
+  const materials = new Map();
   model.traverse(node => {
-    if (node.isMesh) {
-      node.castShadow = true;
-      node.receiveShadow = true;
-      node.frustumCulled = false;
-    }
+    if (!node.isMesh) return;
+    node.castShadow = true;
+    node.receiveShadow = false;
+    node.frustumCulled = false;
+    // Hit flashes belong to one fighter even in a mirror match.
+    if (!materials.has(node.material)) materials.set(node.material, node.material.clone());
+    node.material = materials.get(node.material);
   });
   body.add(model);
   root.add(body);
-
-  const shadow = new THREE.Mesh(
-    new THREE.CircleGeometry(.58, 32),
-    new THREE.MeshBasicMaterial({color:0x02070c,transparent:true,opacity:.34,depthWrite:false})
-  );
-  shadow.name = 'GroundShadow';
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = .026;
-  shadow.scale.set(1.25,.67,1);
+  const shadow = makeShadow();
   root.add(shadow);
-
-  model.updateMatrixWorld(true);
-  const finalBounds = new THREE.Box3().setFromObject(model, true);
-  const characterHeight = finalBounds.getSize(new THREE.Vector3()).y;
-  const findBone = name => targetSkin.skeleton.getBoneByName(name);
   root.userData = {
-    profile, side, body, model, targetSkin,
-    armL:findBone('LeftArm'), armR:findBone('RightArm'),
-    legL:findBone('LeftUpLeg'), legR:findBone('RightUpLeg'),
-    head:findBone('Head'),
-    shadow, mixer, animations:mixer.animations,
-    action:'idle', actionTime:0, actionElapsed:0, cooldown:0,
-    health:100, meter:0, blocking:false, crouching:false,
-    vy:0, hitFlash:0, aiThink:0, move:0, alive:true,
-    jumpState:'grounded', jumpHeld:false, jumpAnticipationTimer:0,
-    landingTimer:0, jumpImpulse:12.2, jumpOriginSide:0,
-    jumpHasClearedOpponent:false, characterHeight,
-    rigged:true, externalAssets:true, modelUrl:CHANDRA_KINEMIQ_RIG_URL,
-    coreBoneCount:humanoidBones.length, fingerBoneCount:fingerBones.length,
-    customPunchClipName:jabClip.name, customPunchFingerTrackCount:jabFingerTrackCount,
-    boxingGuardClipName:guardClip.name, customChandraAnimations:installedExtraClips,
-    animationDurations:mixer.animationController.actionDurations
+    profile, side, body, model, targetSkin, materials, shadow, mixer, animations:mixer.animations,
+    action:'idle', actionTime:0, actionElapsed:0, cooldown:0, health:100, meter:0,
+    vy:0, hitFlash:0, aiThink:0, move:0, blocking:false, crouching:false,
+    jumpState:'grounded', jumpHeld:false, jumpAnticipationTimer:0, landingTimer:0,
+    jumpOriginSide:0, jumpHasClearedOpponent:false, characterHeight:height * scale,
+    rigged:true, externalAssets:true, modelUrl:extras ? CHANDRA_KINEMIQ_RIG_URL : profile.modelUrl,
+    coreBoneCount:bones.length,
+    fingerBoneCount:bones.filter(b => /Hand.+[0-9]$/.test(b.name)).length,
+    customPunchClipName:jab?.name,
+    customPunchFingerTrackCount:jab?.tracks.filter(t => /RightHand.+quaternion/.test(t.name)).length,
+    boxingGuardClipName:mixer.animations.idleCombat.getClip().name,
+    customChandraAnimations:{cross:extras?.cross?.name,uppercut:extras?.uppercut?.name},
+    groundContact:groundProbes(THREE, model)
   };
+  plantFeet(root);
   scene.add(root);
-  root.updateMatrixWorld(true);
-  root.userData.groundContact = createRiggedFloorContact(root, model, targetSkin);
   return root;
 }
 
-async function loadRiggedFighter(profile, side) {
-  if (!profile?.modelUrl || !gltfLoader || !SkeletonUtils?.retargetClip) {
-    return buildFighter(profile, side);
+let shadowTexture;
+function makeShadow(){
+  if (!shadowTexture) {
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=128;
+    const ctx=canvas.getContext('2d');
+    const grad=ctx.createRadialGradient(64,64,0,64,64,64);
+    grad.addColorStop(0,'#060d19');grad.addColorStop(.5,'#060d1977');grad.addColorStop(1,'#060d1900');
+    ctx.fillStyle=grad;ctx.fillRect(0,0,128,128);
+    shadowTexture=new THREE.CanvasTexture(canvas);
   }
+  const shadow=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({
+    map:shadowTexture, transparent:true, depthWrite:false
+  }));
+  shadow.rotation.x=-Math.PI/2;
+  shadow.name='GroundShadow';
+  return shadow;
+}
 
-  // Chandra alone uses the KinemIQ GLB that contains his skinned model and jab.
-  // Other roster entries retain the original shared 17-bone character path.
+async function loadRiggedFighter(profile, side) {
+  if (!profile?.modelUrl || !gltfLoader || !SkeletonUtils?.clone) return buildFighter(profile,side);
   if (profile.id === 1) {
     try {
-      const [modelGltf, fightGltf] = await Promise.all([
+      const [model,library,cross,uppercut] = await Promise.all([
         loadCharacterGltfWithTimeout(CHANDRA_KINEMIQ_RIG_URL),
-        loadCharacterGltfWithTimeout(FIGHT_ANIMATION_RIG_URL)
-      ]);
-      const [crossClip, uppercutClip] = await Promise.all([
+        loadCharacterGltfWithTimeout(CHANDRA_LIBRARY),
         loadOptionalChandraAnimation(CHANDRA_CROSS_ANIMATION_URL,'Punch_-_cross_right_2'),
         loadOptionalChandraAnimation(CHANDRA_UPPERCUT_ANIMATION_URL,'Punch_-_uppercut')
       ]);
-      return buildChandraRiggedFighter(profile, side, modelGltf, fightGltf, {
-        cross:crossClip, uppercut:uppercutClip
-      });
-    } catch (chandraError) {
-      profile.chandraRigError = String(chandraError?.stack || chandraError?.message || chandraError);
-      console.warn('Chandra KinemIQ rig unavailable; trying the original shared character rig:', chandraError);
+      return buildRiggedFighter(profile,side,model,library,{cross,uppercut});
+    } catch (error) {
+      profile.chandraRigError = String(error);
+      console.warn('Trying shared Chandra rig',error);
     }
   }
-
   try {
-    const [modelGltf, fightGltf] = await Promise.all([
+    const [model,library] = await Promise.all([
       loadCharacterGltfWithTimeout(profile.modelUrl),
-      loadCharacterGltfWithTimeout(FIGHT_ANIMATION_RIG_URL)
+      loadCharacterGltfWithTimeout(COMBAT_LIBRARY)
     ]);
-    return buildRiggedFighter(profile, side, modelGltf, fightGltf);
+    return buildRiggedFighter(profile,side,model,library);
   } catch (error) {
-    console.warn('Falling back to the procedural character for ' + (profile?.name || 'fighter') + ':', error);
-    return buildFighter(profile, side);
+    console.warn('Falling back to the procedural character for ' + profile.name,error);
+    return buildFighter(profile,side);
   }
 }
 
@@ -1341,6 +953,8 @@ function disposeFighter(f){
   scene.remove(f);
   u.mixer?.stopAllAction?.();
   if(u.externalAssets){
+    u.materials.forEach(material => material.dispose());
+    u.model.traverse(node => node.skeleton?.dispose());
     if(u.shadow?.geometry)u.shadow.geometry.dispose();
     if(u.shadow?.material)u.shadow.material.dispose();
     return;
@@ -1354,33 +968,112 @@ function disposeFighter(f){
   });
 }
 
+const previews = {player:null,cpu:null};
+let previewVersion=0, picker='player';
+function releasePreviews(){
+  previewVersion++;
+  for(const key of Object.keys(previews)){
+    disposeFighter(previews[key]);
+    previews[key]=null;
+  }
+  document.body.classList.remove('preview-ready');
+}
+
+function positionPreviews(){
+  const title=gameState==='start';
+  if(!title && gameState!=='select')return;
+  camera.position.set(0,1.5,8.8);
+  camera.lookAt(0,1.37,0);
+  const portrait=camera.aspect<.97;
+  const span=title?2.24:2.84;
+  const z=camera.position.z-span/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2)));
+  for(const [key,actor] of Object.entries(previews)){
+    if(!actor)continue;
+    const dir=key==='player'?1:-1;
+    actor.visible=!portrait;
+    actor.position.set(-dir*span*camera.aspect*(title?.355:.374),title?0:.09,z);
+    actor.rotation.y=dir*(title?1.48:1.38);
+    actor.userData.body.scale.x=dir;
+    actor.userData.shadow.visible=false;
+  }
+  renderRequested=true;
+}
+
+async function previewFighters(){
+  const version=++previewVersion;
+  const chosen=gameState==='start'?{player:roster[0],cpu:roster[1]}:{player:selectedPlayer,cpu:selectedCpu};
+  positionPreviews();
+  await Promise.all(Object.entries(chosen).map(async ([slot,profile])=>{
+    if(previews[slot]?.userData.profile===profile)return;
+    const actor=await loadRiggedFighter(profile,slot==='player'?'left':'right');
+    if(version!==previewVersion){disposeFighter(actor);return;}
+    disposeFighter(previews[slot]);
+    previews[slot]=actor;
+    actor.userData.mixer.update(slot==='player'?.18:1.26);
+    plantFeet(actor);
+    positionPreviews();
+  }));
+  if(version===previewVersion)document.body.classList.add('preview-ready');
+}
+
 function showScreen(name){
   gameState=name;
   document.body.classList.toggle('in-fight',name==='fight');
+  document.body.dataset.screen=name;
   el.start.classList.toggle('active',name==='start');
   el.select.classList.toggle('active',name==='select');
   el.hud.classList.toggle('hidden',name!=='fight');
   el.touch.classList.toggle('hidden',name!=='fight'||!isTouchDevice());
   $('footer-note').classList.toggle('hidden',name==='fight');
-  if(name!=='fight') {el.canvas.style.opacity=name==='start'||name==='select'?'.32':'1'} else el.canvas.style.opacity='1';
+  if(name!=='fight'){
+    clearTimeout(bannerTimer);clearTimeout(toastTimer);
+    el.banner.classList.add('hidden');el.toast.classList.add('hidden');
+    grapple=null;
+    for(const f of [playerFighter,cpuFighter])disposeFighter(f);
+    playerFighter=null;cpuFighter=null;
+    updateEffects(1);
+    setPicker('player');
+    previewFighters();
+  }
   renderRequested=true;
 }
 function isTouchDevice(){return ('ontouchstart' in window)||navigator.maxTouchPoints>0}
 function updateStageBackdrop(){el.backdrop.className='';el.backdrop.style.background='linear-gradient(180deg,#2b6788 0%,#8fb9bf 48%,#f0d2a2 78%,#7f9388 100%)';$('stage-label').textContent='PLAYGROUND';buildStageEnvironment();}
+function setPicker(side){
+  picker=side;
+  el.playerGrid.hidden=side!=='player';
+  el.cpuGrid.hidden=side!=='cpu';
+  document.querySelectorAll('[data-picker]').forEach(btn=>btn.setAttribute('aria-pressed',btn.dataset.picker===side));
+}
 function rosterCard(p,side){
-  const card=document.createElement('button');card.className='roster-card'+((side==='player'?selectedPlayer.id:selectedCpu.id)===p.id?' selected':'');
-  const portrait=p.photo?`<img loading="lazy" src="./assets/teachers/${p.photo}" alt="${escapeHtml(p.name)} portrait">`:`<span class="portrait-placeholder">${escapeHtml(p.name.split(/\s+/).map(x=>x[0]).join('').slice(0,2).toUpperCase())}</span>`;
-  card.innerHTML=`<span class="roster-number">${String(p.id).padStart(2,'0')}</span>${portrait}<b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.role)}</small>`;
-  card.addEventListener('click',()=>{if(side==='player')selectedPlayer=p;else selectedCpu=p;renderRoster();});
+  const card=document.createElement('button');
+  card.className='roster-card';
+  card.title=p.name+' · '+p.role;
+  card.innerHTML=`<img src="./assets/teachers/${p.photo}" alt=""><b>${escapeHtml(p.name)}</b>`;
+  card.addEventListener('click',()=>{
+    if(matchStarting)return;
+    if(side==='player')selectedPlayer=p;else selectedCpu=p;
+    renderRoster();
+  });
   return card;
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function previewHTML(p){const portrait=p.photo?`<img src="./assets/teachers/${p.photo}" alt="">`:`<span class="preview-placeholder">${escapeHtml(p.name.split(/\s+/).map(x=>x[0]).join('').slice(0,2).toUpperCase())}</span>`;return `${portrait}<div><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.role)}</small></div>`}
+function previewHTML(p,label){
+  return `<small>${label} · ${escapeHtml(p.role)}</small><b>${escapeHtml(p.name)}</b><span>${escapeHtml(p.superName)}</span>`;
+}
 function renderRoster(){
-  el.playerGrid.replaceChildren();el.cpuGrid.replaceChildren();
-  roster.forEach(p=>{el.playerGrid.appendChild(rosterCard(p,'player'));el.cpuGrid.appendChild(rosterCard(p,'cpu'))});
-  el.playerPreview.innerHTML=previewHTML(selectedPlayer);el.cpuPreview.innerHTML=previewHTML(selectedCpu);
-  $('selection-count').textContent=`${roster.length} CHARACTERS AVAILABLE`;
+  for(const [side,grid] of [['player',el.playerGrid],['cpu',el.cpuGrid]]){
+    if(!grid.children.length)roster.forEach(p=>grid.appendChild(rosterCard(p,side)));
+    roster.forEach((p,i)=>{
+      const card=grid.children[i];
+      card.classList.toggle('picked-player',selectedPlayer===p);
+      card.classList.toggle('picked-cpu',selectedCpu===p);
+      card.setAttribute('aria-pressed',p===(side==='player'?selectedPlayer:selectedCpu));
+    });
+  }
+  el.playerPreview.innerHTML=previewHTML(selectedPlayer,'1P');
+  el.cpuPreview.innerHTML=previewHTML(selectedCpu,'CPU');
+  if(gameState==='select'&&!matchStarting)previewFighters();
 }
 function renderOptions(){
   document.querySelectorAll('[data-difficulty]').forEach(b=>b.classList.toggle('selected',b.dataset.difficulty===difficultyKey));
@@ -1399,6 +1092,7 @@ async function startMatch(){
   matchStarting = true;
   try {
     closeHelp();
+    releasePreviews();
     // Validate selections and stage before tearing down any existing match.
     const player = roster.find(p => p.id === selectedPlayer?.id) || null;
     const cpu = roster.find(p => p.id === selectedCpu?.id) || null;
@@ -1420,6 +1114,7 @@ async function startMatch(){
     if (playerFighter) { disposeFighter(playerFighter); playerFighter = null; }
     if (cpuFighter) { disposeFighter(cpuFighter); cpuFighter = null; }
     clearTimeout(roundTransitionTimer); roundTransitionTimer = null; roundTransitionPending = false;
+    grapple=null;hitStop=0;shake=0;
     roundPlayer = 0; roundCpu = 0; roundNumber = 1; matchOver = false; paused = false; roundTimer = 0; aiTimer = 0;
     keys.clear();
     el.result.classList.add('hidden');
@@ -1437,8 +1132,9 @@ async function startMatch(){
     updateStageBackdrop();
 
     // Load licensed skinned characters and retarget real combat clips before entering the arena.
+    el.select.inert=true;
     el.fightButton.disabled = true;
-    el.fightButton.textContent = 'LOADING FIGHTERS...';
+    el.fightButton.textContent = 'Loading…';
     [playerFighter, cpuFighter] = await Promise.all([
       loadRiggedFighter(selectedPlayer, 'left'),
       loadRiggedFighter(selectedCpu, 'right')
@@ -1451,12 +1147,16 @@ async function startMatch(){
     updateFighterFacing(playerFighter, cpuFighter, 0, true);
     updateFighterFacing(cpuFighter, playerFighter, 0, true);
 
+    $('player-face').src='./assets/teachers/'+selectedPlayer.photo;
+    $('cpu-face').src='./assets/teachers/'+selectedCpu.photo;
     $('player-name').textContent = selectedPlayer.name.toUpperCase();
     $('cpu-name').textContent = selectedCpu.name.toUpperCase();
     $('player-score').textContent = '0';
     $('cpu-score').textContent = '0';
     updateHUD();
+    cpuFighter.userData.aiThink=.62;
     showScreen('fight');
+    updateCamera(0,true);
     showBanner('ROUND 1 · FIGHT!', 1400);
     playTone(420, .12);
   } catch (err) {
@@ -1476,8 +1176,9 @@ async function startMatch(){
     showToast((err && err.message) ? `Match could not start: ${err.message}` : 'Match could not start. Please try again.', 3200);
   } finally {
     matchStarting = false;
+    el.select.inert=false;
     el.fightButton.disabled = false;
-    el.fightButton.innerHTML = 'FIGHT! <span>⚡</span>';
+    el.fightButton.textContent = 'Fight!';
   }
 }
 function updateHUD(){
@@ -1485,8 +1186,11 @@ function updateHUD(){
   const p=playerFighter.userData,c=cpuFighter.userData;
   $('player-health').style.width=`${Math.max(0,p.health)}%`;$('cpu-health').style.width=`${Math.max(0,c.health)}%`;
   $('player-meter').style.width=`${p.meter}%`;$('cpu-meter').style.width=`${c.meter}%`;
+  $('player-meter').parentElement.classList.toggle('full',p.meter>=100);
+  $('cpu-meter').parentElement.classList.toggle('full',c.meter>=100);
   $('player-score').textContent=String(roundPlayer);$('cpu-score').textContent=String(roundCpu);
   $('round-label').textContent=`ROUND ${roundNumber}`;
+  $('stage-label').textContent=grapple?.landings?`THROW ${grapple.landings} / ${THROW_COUNT}`:selectedStage.name;
   for(let i=1;i<=2;i++){$(`p-round-${i}`).classList.toggle('won',roundPlayer>=i);$(`c-round-${i}`).classList.toggle('won',roundCpu>=i)}
 }
 function playTone(freq=260,duration=.08,type='triangle'){
@@ -1499,7 +1203,7 @@ function handlePlayerPunchInput(f){
   const u=f.userData;
   // This first combo tree is deliberately Chandra-only. Other teachers keep
   // their current actions until their own custom move clips are supplied.
-  if(u.profile?.id!==1)return setAction(f,'punch');
+  if(!u.customPunchClipName)return setAction(f,'punch');
 
   // Buffer timestamps use clamped simulation time so the combo window stays
   // consistent with actionTime and cooldown on slow frames.
@@ -1550,67 +1254,266 @@ function handlePlayerPunchInput(f){
 
 function handlePlayerAttackInput(f,action){
   if(action==='punch')return handlePlayerPunchInput(f);
+  if(action==='kick' && f?.userData.rigged){
+    const dir=Math.sign(cpuFighter.position.x-f.position.x);
+    const toward=dir>0 ? keys.has('d')||keys.has('arrowright') : keys.has('a')||keys.has('arrowleft');
+    if(keys.has('s')||keys.has('arrowdown'))action='sweep';
+    else if(toward)action='flyingKick';
+  }
   return setAction(f,action);
 }
 
-function setAction(f,action,allowComboFollowup=false){
-  if(!f||(!allowComboFollowup&&f.userData.cooldown>0)||paused||matchOver)return false;
-  const u=f.userData;const target=f===playerFighter?cpuFighter:playerFighter;const tu=target?.userData;
-  if(action==='super'&&u.meter<100){showToast('SHAKTI METER NOT FULL');return false}
-  const animationKey=action==='super'?'superAttack'
-    :action==='lowJab'?'punch'
-    :action==='forwardPunch'?'cross'
-    :action;
-  if(['cross','uppercut','forwardPunch'].includes(action)&&!u.mixer.animationController.actions[animationKey]){
-    showToast('CHANDRA ' + animationKey.toUpperCase() + ' ANIMATION IS NOT INSTALLED');
-    return false;
-  }
-  const data={
-    punch:{damage:7,range:1.62,duration:.24,cool:.34,meter:13,hitTime:.12},
-    lowJab:{damage:5,range:1.48,duration:.82,cool:.32,meter:11,hitTime:.15},
-    cross:{damage:9,range:1.78,duration:.94,cool:.40,meter:15,hitTime:.28},
-    uppercut:{damage:12,range:1.58,duration:1.04,cool:.52,meter:18,hitTime:.42},
-    forwardPunch:{damage:13,range:1.92,duration:.94,cool:.56,meter:18,hitTime:.34},
-    kick:{damage:10,range:1.82,duration:.32,cool:.5,meter:16,hitTime:.17},
-    grab:{damage:13,range:1.45,duration:.38,cool:.62,meter:18,hitTime:.2},
-    super:{damage:24,range:2.65,duration:.72,cool:1.1,meter:0,hitTime:.31}
-  }[action];
+// Contact is a fraction of the trimmed clip, measured at full extension.
+// A move can miss if the opponent moves out of reach during its wind-up.
+const strikes = {
+  punch:       {damage:7, reach:1.21, meter:13, contact:8/19, height:1.51},
+  lowJab:      {damage:5, reach:1.21, meter:11, contact:8/19, height:1.06, clip:'punch'},
+  cross:       {damage:9, reach:1.23, meter:15, contact:8/28, height:1.5},
+  uppercut:    {damage:12,reach:1.24, meter:18, contact:9/31, height:1.72},
+  forwardPunch:{damage:13,reach:1.3, meter:18, contact:8/28, height:1.49, clip:'cross', travel:.46},
+  kick:        {damage:10,reach:1.64, meter:16, contact:18/39,height:1.17},
+  flyingKick:  {damage:14,reach:1.35, meter:18, contact:11/40,height:1.62, travel:1.88, activeUntil:17/40},
+  sweep:       {damage:9, reach:1.64, meter:15, contact:21/37,height:.74},
+  grab:        {damage:4, reach:1.22, meter:6,  contact:.37,  height:1.26},
+  super:       {damage:24,reach:2.65, meter:0,  contact:.42,  height:1.25, clip:'superAttack'}
+};
+
+let hitStop=0, shake=0, grapple=null;
+const rivalOf=f=>f===playerFighter?cpuFighter:playerFighter;
+const clampLane=x=>THREE.MathUtils.clamp(x,-5.75,5.75);
+function beginPose(f,action,length){
+  const u=f.userData;
   u.action=action;
-  u.actionTime=u.rigged?(u.animationDurations?.[animationKey]??RIGGED_ACTION_SECONDS[animationKey]??data.duration):data.duration;
-  if(action==='super'&&u.profile?.superDuration)u.actionTime=Math.max(u.actionTime,u.profile.superDuration);
-  u.cooldown=data.cool;u.actionDone=false;
-  if(action==='super')u.meter=0;
-  const customSuper=action==='super'?startCharacterSuper(f,target):false;
-  if(tu&&Math.abs(f.position.x-target.position.x)<=data.range){
-    const hitHeight=Math.abs(f.position.y-target.position.y)<1.15;
-    if(hitHeight){
-      let damage=data.damage;
-      if(tu.blocking&&action!=='grab'&&action!=='super')damage*=.15;
-      else if(tu.blocking&&action==='super')damage*=.08;
-      else if(tu.blocking&&action==='grab')damage*=1;
-      if(damage>1){
-        tu.health=Math.max(0,tu.health-damage);tu.hitFlash=.2;tu.action='hit';tu.actionTime=tu.rigged?.48:.24;tu.vy=action==='super'?1.25:.35;
-        u.meter=Math.min(100,u.meter+data.meter);
-        spawnImpact(target.position.clone().add(new THREE.Vector3(0,1.55,.5)),action==='super');
-        if(action==='super'&&!customSuper)showBanner(u.profile.superName||'SPECIAL MOVE!',900);
-        else if(action==='grab')showToast('GRAB CONNECTED');
-        playTone(action==='super'?110:action==='kick'?170:220,action==='super'?.28:.08,action==='super'?'sawtooth':'triangle');
-      }else{showToast('BLOCKED!');playTone(130,.05)}
+  u.actionTime=length;
+  u.actionElapsed=0;
+  u.actionDone=false;
+  u.move=0;
+  u.walkSpeed=0;
+  u.blocking=false;
+  u.crouching=false;
+  u.restartClip=true;
+}
+
+function setAction(f,action,followup=false){
+  if(!f||paused||matchOver||roundTimer>0||grapple||gameState!=='fight')return false;
+  const u=f.userData, target=rivalOf(f), data=strikes[action];
+  if(!data||!target||['hit','swept','recover'].includes(u.action))return false;
+  if(action==='super' && activeSuperSequence)return false;
+  if(!followup&&(u.cooldown>0||u.action!=='idle'))return false;
+  if(['grab','sweep','flyingKick'].includes(action)&&u.jumpState!=='grounded')return false;
+  const isKesari=action==='super'&&u.profile.superKey==='kesari';
+  if(isKesari&&u.jumpState!=='grounded')return false;
+  const clip=isKesari&&u.rigged?'kesari':data.clip||action;
+  if(!u.mixer.animationController.actions[clip])return false;
+  if(action==='super'&&u.meter<100){showToast('SHAKTI METER NOT FULL');return false}
+  // Keep the first strike visible when keys are mashed in the same frame.
+  if(followup&&strikes[u.action]&&u.actionElapsed<u.contactTime+.055){
+    u.queue??=[];
+    if(u.queue.length>=2)return false;
+    u.queue.push(action);
+    return true;
+  }
+  if(!followup){u.queue=[];u.punchInputBuffer=[];}
+  const length=isKesari?kesari.duration:durations[clip];
+  beginPose(f,action,length);
+  u.cooldown=length;
+  u.facing=Math.sign(target.position.x-f.position.x)||1;
+  u.contactTime=length*data.contact;
+  u.travelled=0;
+  u.stepBack=action==='kick'||action==='sweep'
+    ? Math.max(0,1.42-Math.abs(f.position.x-target.position.x)) : 0;
+  if(action==='super'){
+    u.meter=0;
+    if(!startCharacterSuper(f,target))showBanner(u.profile.superName||'SUPER!',900);
+  }
+  playTone(action==='kick'||action==='sweep'?115:180,.065);
+  updateHUD();
+  return true;
+}
+
+const THROW_COUNT=3;
+function beginThrow(owner,target){
+  const sign=owner.userData.facing;
+  const mid=THREE.MathUtils.clamp((owner.position.x+target.position.x)/2,-4.6,4.6);
+  grapple={owner,target,sign,mid,landings:0};
+  for(const f of [owner,target]){
+    const u=f.userData;
+    u.queue=[];
+    u.punchInputBuffer=[];
+    u.body.scale.x=1;
+    u.push=0;
+  }
+  startThrowPhase(grapple,false);
+}
+
+function startThrowPhase(pair,link){
+  pair.link=link;
+  pair.landed=false;
+  for(const f of [pair.owner,pair.target]){
+    const victim=f===pair.target;
+    const name=(victim?'thrown':'throw')+(link?'Link':'');
+    beginPose(f,name,durations[name]);
+    f.userData.cooldown=durations[name];
+    f.userData.facing=pair.sign*(victim?-1:1);
+    f.rotation.y=f.userData.facing*Math.PI/2;
+  }
+}
+
+function advanceThrow(){
+  const pair=grapple;
+  const {owner,target,sign,mid,link}=pair;
+  const elapsed=owner.userData.actionElapsed;
+  if(link){
+    const end=pair.landings===THROW_COUNT;
+    if(elapsed>=(end?.24:durations.throwLink)){
+      if(end){
+        grapple=null;
+        beginPose(owner,'idle',0);
+        beginPose(target,'recover',.26);
+      }else startThrowPhase(pair,false);
+    }
+    return;
+  }
+  const fraction=Math.min(1,elapsed/durations.throw);
+  for(const f of [owner,target]){
+    const u=f.userData, direction=f===owner?sign:-sign;
+    const controller=u.mixer.animationController;
+    const travel=controller.travel[u.action];
+    const forward=travel.evaluate(fraction*controller.actions[u.action].getClip().duration)[0];
+    f.position.x=THREE.MathUtils.lerp(f.position.x,mid+direction*(forward-.495),Math.min(1,elapsed/.12));
+  }
+  // Frame 87 is the first contact with the ground in the paired capture.
+  if(!pair.landed && fraction>=(87-36)/63){
+    pair.landed=true;
+    pair.landings++;
+    dealDamage(owner,target,strikes.grab,.22);
+    if(target.userData.health<=0){
+      grapple=null;
+      target.userData.stayDown=true;
+      return;
     }
   }
-  updateHUD();return true;
-}
-function spawnImpact(pos,big=false){
-  const count=big?22:9;
-  const colors=big?[0xffd16b,0x5ce0d1,0xffffff]:[0xffd16b,0xffffff];
-  for(let i=0;i<count;i++){
-    const mesh=new THREE.Mesh(new THREE.SphereGeometry(big?.065:.04,7,6),new THREE.MeshBasicMaterial({color:colors[i%colors.length]}));mesh.position.copy(pos);scene.add(mesh);
-    effects.push({mesh,v:new THREE.Vector3((Math.random()-.5)*(big?5:3),Math.random()*(big?4:2.5),(Math.random()-.5)*2),life:big?.5:.3});
+  if(fraction===1){
+    pair.mid=(owner.position.x+target.position.x)/2;
+    pair.sign*=-1;
+    startThrowPhase(pair,true);
   }
-  if(big){const ring=new THREE.Mesh(new THREE.TorusGeometry(.6,.06,8,32),new THREE.MeshBasicMaterial({color:0xffcd70,transparent:true,opacity:.95}));ring.position.copy(pos);ring.rotation.x=Math.PI/2;scene.add(ring);effects.push({mesh:ring,v:new THREE.Vector3(0,0,0),life:.45,ring:true})}
-  if(big)flashScreen('rgba(255,210,120,0.45)',200);
 }
-function updateEffects(dt){for(let i=effects.length-1;i>=0;i--){const e=effects[i];e.life-=dt;if(e.ring){e.mesh.scale.multiplyScalar(1+dt*3);e.mesh.material.opacity=Math.max(0,e.life/.45)}else{e.mesh.position.addScaledVector(e.v,dt);e.v.y-=6*dt;e.mesh.material.opacity=Math.max(0,e.life/.5)}if(e.life<=0){scene.remove(e.mesh);e.mesh.geometry.dispose();e.mesh.material.dispose();effects.splice(i,1)}}}
+
+function dealDamage(f,target,data,height,amount=data.damage){
+  const u=f.userData,v=target.userData;
+  const blocked=v.blocking && data!==strikes.grab;
+  const damage=blocked ? (data===strikes.super?2:0) : amount;
+  v.health=Math.max(0,v.health-damage);
+  const heavy=damage>=12||(data===strikes.grab&&grapple?.landings===THROW_COUNT);
+  if(!blocked){
+    u.meter=Math.min(100,u.meter+data.meter);
+    v.hitFlash=.14;
+    // Chandra can take damage during the wind-up, but a jab cannot
+    // detach the packet from the animation or cancel a spent meter.
+    if(!grapple && !(activeSuperSequence?.key==='kesari'&&activeSuperSequence.owner===target)){
+      v.queue=[];v.punchInputBuffer=[];
+      const sweep=data===strikes.sweep;
+      beginPose(target,sweep?'swept':'hit',sweep?durations.swept:durations.hitReaction);
+      v.cooldown=v.actionTime;
+      v.push=u.facing*(sweep?.45:heavy?2.8:1.15);
+    }
+  }
+  const hit=target.position.clone();
+  hit.y+=height;
+  if(!grapple && u.rigged && data!==strikes.super){
+    const foot=['sweep','kick','flyingKick'].includes(u.action);
+    const left=u.action==='flyingKick'||u.action==='uppercut'||(u.action==='punch'&&!u.customPunchClipName);
+    const limb=foot?'Foot':'Hand';
+    const joint=u.customPunchClipName?(left?'Left':'Right')+limb:limb+(left?'_L':'_R');
+    u.targetSkin.skeleton.getBoneByName(joint).getWorldPosition(hit);
+    // Allow for the shoe or knuckles beyond the joint. For close contact,
+    // place the spark on the opponent's near side rather than behind them.
+    const near=target.position.x-u.facing*.17;
+    hit.x=u.facing*Math.min(near*u.facing,hit.x*u.facing+.1);
+    hit.y=Math.min(hit.y,target.position.y+1.78);
+  }
+  hit.z=.42;
+  spawnImpact(hit,heavy,blocked);
+  hitStop=blocked?.026:heavy?.085:.052;
+  shake=blocked?.012:heavy?.085:.038;
+  impactSound(heavy,blocked);
+  updateHUD();
+}
+
+function advanceAttack(f){
+  const u=f.userData, data=strikes[u.action];
+  if(!data||grapple||u.health<=0)return;
+  if(u.action==='super'&&u.profile.superKey==='kesari')return;
+  const target=rivalOf(f), v=target.userData;
+  if(data.travel){
+    const fraction=Math.min(1,u.actionElapsed/(u.action==='flyingKick'?.54:u.contactTime));
+    const distance=data.travel*fraction;
+    const room=(target.position.x-f.position.x)*u.facing-(u.action==='flyingKick'?1.15:1.01);
+    f.position.x=clampLane(f.position.x+u.facing*Math.max(0,Math.min(distance-u.travelled,room)));
+    u.travelled=distance;
+  }
+  if(u.actionDone){
+    if(u.queue?.length && u.actionElapsed>=u.contactTime+.055)setAction(f,u.queue.shift(),true);
+    return;
+  }
+  if(u.actionElapsed<u.contactTime)return;
+  const dx=(target.position.x-f.position.x)*u.facing;
+  const dy=target.position.y-f.position.y;
+  // A flying kick can close the last few centimetres while the leg stays
+  // extended. Keep checking until retraction, then consume the strike once.
+  if(dx>data.reach && data.activeUntil && u.actionElapsed<durations[u.action]*data.activeUntil)return;
+  u.actionDone=true;
+  if(dx<0||dx>data.reach||dy>data.height-.18||dy<data.height-2.09||
+     v.action==='swept'||v.action==='recover'||v.health<=0)return;
+  if(v.crouching&&data.height>1.44)return;
+  if(u.action==='grab'){
+    if(v.jumpState!=='grounded'||activeSuperSequence?.owner===target&&activeSuperSequence.key==='kesari')return;
+    if(u.rigged&&v.rigged)return beginThrow(f,target);
+  }
+  dealDamage(f,target,data,data.height);
+}
+
+function impactSound(heavy,blocked){
+  if(!audioCtx)return;
+  const ctx=audioCtx, now=ctx.currentTime;
+  const osc=ctx.createOscillator(), gain=ctx.createGain();
+  osc.frequency.setValueAtTime(heavy?149:215,now);
+  osc.frequency.exponentialRampToValueAtTime(heavy?35:61,now+.105);
+  gain.gain.setValueAtTime(blocked?.055:heavy?.32:.2,now);
+  gain.gain.exponentialRampToValueAtTime(.001,now+.18);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(now);osc.stop(now+.2);
+  const noise=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.085),ctx.sampleRate);
+  const samples=noise.getChannelData(0);
+  for(let i=0;i<samples.length;i++)samples[i]=(Math.random()*2-1)*(1-i/samples.length)**4*.26;
+  const source=ctx.createBufferSource(), filter=ctx.createBiquadFilter();
+  source.buffer=noise;filter.frequency.value=blocked?5100:heavy?1650:2750;
+  source.connect(filter).connect(ctx.destination);source.start(now);
+}
+
+function spawnImpact(pos,big=false,blocked=false){
+  const count=big?19:11;
+  const colors=blocked?[0x52c9ff,0xe8fbff]:[0xff8020,0xffdb59,0xfffbe8];
+  for(let i=0;i<count;i++){
+    const mesh=new THREE.Mesh(new THREE.OctahedronGeometry(1),new THREE.MeshBasicMaterial({
+      color:colors[i%colors.length],transparent:true,depthWrite:false,toneMapped:false
+    }));
+    const angle=(i+Math.random()*.7)*2*Math.PI/count;
+    mesh.scale.set(big?.18:.11,.015+Math.random()*.018,.016);
+    mesh.rotation.z=angle;
+    const v=new THREE.Vector3(Math.cos(angle),Math.sin(angle),.12).multiplyScalar(1.1+Math.random()*(big?4:2.5));
+    mesh.position.copy(pos).addScaledVector(v,.025);
+    scene.add(mesh);
+    effects.push({mesh,v,life:big?.34:.24});
+  }
+  const ring=new THREE.Mesh(new THREE.RingGeometry(.123,.14,36),new THREE.MeshBasicMaterial({
+    color:blocked?0x96edff:0xffebac,transparent:true,opacity:.9,depthWrite:false,toneMapped:false
+  }));
+  ring.position.copy(pos);scene.add(ring);
+  effects.push({mesh:ring,life:.2,ring:true});
+}
+function updateEffects(dt){for(let i=effects.length-1;i>=0;i--){const e=effects[i];e.life-=dt;if(e.ring){e.mesh.scale.setScalar(1+(.2-e.life)*14);e.mesh.material.opacity=Math.max(0,e.life/.2)}else{e.mesh.position.addScaledVector(e.v,dt);e.v.y-=6*dt;e.mesh.material.opacity=Math.min(1,e.life/.16)}if(e.life<=0){scene.remove(e.mesh);e.mesh.geometry.dispose();e.mesh.material.dispose();effects.splice(i,1)}}}
 
 // Original character-specific cinematic supers. These are built from Three.js
 // primitives and original choreography; they do not reuse FightKaro assets.
@@ -1648,6 +1551,7 @@ function disposeSuperSequence(){
   const group=activeSuperSequence.group;
   scene.remove(group);
   group.traverse(node=>{
+    if(node.isInstancedMesh)node.dispose();
     if(node.geometry)node.geometry.dispose();
     if(node.material){
       const materials=Array.isArray(node.material)?node.material:[node.material];
@@ -1658,66 +1562,6 @@ function disposeSuperSequence(){
     }
   });
   activeSuperSequence=null;
-}
-function buildKesariSequence(owner,target){
-  const group=new THREE.Group();
-  const x=(owner.position.x+target.position.x)*.5;
-  const z=(owner.position.z+target.position.z)*.5-.35;
-  group.position.set(x,0,z);
-  scene.add(group);
-
-  const tin=new THREE.Group();
-  tin.position.set(-.42,.12,0);
-  group.add(tin);
-  const tinBody=new THREE.Mesh(
-    new THREE.CylinderGeometry(.43,.43,.94,32),
-    new THREE.MeshStandardMaterial({color:0xb51f2c,metalness:.48,roughness:.3})
-  );
-  tinBody.position.y=.63;tinBody.castShadow=true;tin.add(tinBody);
-  const tinTop=new THREE.Mesh(
-    new THREE.CylinderGeometry(.45,.45,.10,32),
-    new THREE.MeshStandardMaterial({color:0xe9b84d,metalness:.72,roughness:.23})
-  );
-  tinTop.position.y=1.13;tin.add(tinTop);
-  const tinBase=new THREE.Mesh(
-    new THREE.TorusGeometry(.41,.035,8,40),
-    new THREE.MeshStandardMaterial({color:0xf4d17a,metalness:.7,roughness:.24})
-  );
-  tinBase.position.y=.18;tin.add(tinBase);
-  const tinLabel=makeSuperLabel('KESARI','#ffe6a4');
-  tinLabel.position.set(0,.67,.445);tinLabel.scale.set(1.18,.34,1);tin.add(tinLabel);
-
-  const plume=new THREE.Mesh(
-    new THREE.ConeGeometry(.48,1.55,20,1,true),
-    new THREE.MeshBasicMaterial({color:0xff8b20,transparent:true,opacity:.34,side:THREE.DoubleSide,depthWrite:false})
-  );
-  plume.position.set(-.42,2.02,0);group.add(plume);
-  const rings=[
-    makeSuperRing(group,.72,0xffbd42,.055),
-    makeSuperRing(group,1.06,0xe95728,.035),
-    makeSuperRing(group,.54,0xffe39a,.025)
-  ];
-  rings[0].position.set(-.42,.25,0);
-  rings[1].position.set(-.42,.72,0);
-  rings[2].position.set(-.42,1.2,0);
-  const shock=makeSuperRing(group,.7,0xffc64d,.085);
-  shock.position.set(-.42,.12,0);
-  shock.scale.setScalar(.12);
-
-  const particleCount=64;
-  const particles=new THREE.InstancedMesh(
-    new THREE.SphereGeometry(.052,8,7),
-    new THREE.MeshBasicMaterial({color:0xff9d24}),
-    particleCount
-  );
-  particles.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  group.add(particles);
-  const label=makeSuperLabel('BOLO ZUBAAN KESARI!','#ffe8a5');
-  label.position.set(0,3.55,-.05);group.add(label);
-  const dummy=new THREE.Object3D();
-
-  return {key:'kesari',name:'BOLO ZUBAAN KESARI',group,owner,target,duration:3.85,elapsed:0,
-    tin,plume,rings,shock,particles,particleCount,label,dummy};
 }
 function buildDahiChuraSequence(owner,target){
   const group=new THREE.Group();
@@ -1803,18 +1647,27 @@ function startCharacterSuper(owner,target){
   if(key!=='kesari'&&key!=='dahi-chura')return false;
   disposeSuperSequence();
   activeSuperSequence=key==='kesari'
-    ?buildKesariSequence(owner,target||owner)
+    ?buildKesariSequence(THREE,owner,target)
     :buildDahiChuraSequence(owner,target||owner);
-  // Keep the fighter's authored super pose duration independent from the
-  // longer prop choreography; the cinematic sequence owns its own clock.
-  activeSuperSequence.lastTimestamp=performance.now()/1000;
+  if(key==='kesari')scene.add(activeSuperSequence.group);
+  else activeSuperSequence.lastTimestamp=performance.now()/1000;
   showBanner(activeSuperSequence.name,2600);
   playTone(key==='kesari'?145:185,.42,'sawtooth');
   return true;
 }
+function advanceKesari(){
+  const s=activeSuperSequence;
+  if(s?.key!=='kesari')return;
+  const u=s.owner.userData;
+  if(u.action!=='super'||u.health<=0){disposeSuperSequence();return;}
+  s.update(u.actionElapsed,height=>{
+    u.facing=Math.sign(s.target.position.x-s.owner.position.x)||u.facing;
+    dealDamage(s.owner,s.target,strikes.super,height,kesari.damage);
+  },audioCtx);
+}
 function updateSuperSequence(now){
   const s=activeSuperSequence;
-  if(!s)return;
+  if(!s||s.key==='kesari')return;
   // requestAnimationFrame timestamps use the same monotonic clock as
   // performance.now(). Do not use the gameplay dt, which is capped at 33 ms
   // and makes cinematics run in slow motion on low-FPS hardware.
@@ -1829,34 +1682,7 @@ function updateSuperSequence(now){
   const ease=Math.min(1,t/.62);
   const easeOut=1-Math.pow(1-ease,3);
 
-  if(s.key==='kesari'){
-    s.tin.scale.setScalar(easeOut);
-    s.tin.position.y=.12+Math.sin(t*4.1)*.075;
-    s.tin.rotation.y=t*2.5;
-    s.plume.scale.set(.55+Math.sin(t*5)*.08,Math.min(1.35,t/1.1),.55+Math.sin(t*5)*.08);
-    s.plume.material.opacity=Math.max(0,.34-Math.max(0,t-2.6)*.28);
-    s.rings.forEach((ring,index)=>{
-      ring.rotation.z=(index%2?1:-1)*t*(1.8+index*.45);
-      ring.scale.setScalar(.82+Math.sin(t*4+index)*.12);
-      ring.material.opacity=Math.max(0,.88-Math.max(0,t-2.55)*.72);
-    });
-    const burst=Math.min(1,Math.max(0,(t-1.72)/.62));
-    for(let i=0;i<s.particleCount;i++){
-      const angle=(i/s.particleCount)*Math.PI*2+t*(2.1+(i%5)*.08);
-      const rise=(i*.618+t*.72)%1;
-      const radius=.58+.22*Math.sin(i*1.7+t*2)+burst*1.95;
-      s.dummy.position.set(-.42+Math.cos(angle)*radius,.35+rise*(2.25+burst*.8),Math.sin(angle)*radius*.56);
-      const size=.72+.42*Math.sin(i*3.2+t*5);
-      s.dummy.scale.setScalar(Math.max(.18,size));
-      s.dummy.rotation.set(angle,t+i*.2,angle*.5);
-      s.dummy.updateMatrix();s.particles.setMatrixAt(i,s.dummy.matrix);
-    }
-    s.particles.instanceMatrix.needsUpdate=true;
-    s.shock.scale.setScalar(.12+burst*2.9);
-    s.shock.material.opacity=Math.max(0,.92-burst*.82);
-    s.label.position.y=3.25+Math.sin(t*3)*.08;
-    s.label.material.opacity=Math.max(0,1-Math.max(0,t-3.05)*1.2);
-  }else if(s.key==='dahi-chura'){
+  if(s.key==='dahi-chura'){
     s.bowl.scale.setScalar(easeOut);
     s.bowl.position.y=.06+Math.sin(t*3.3)*.055;
     s.curdSwirl.rotation.z=t*2.8;
@@ -1906,17 +1732,17 @@ function updateSuperSequence(now){
 
   if(t>=s.duration)disposeSuperSequence();
 }
-const JUMP_GRAVITY=18.5;
+const JUMP_GRAVITY=25.5;
 const JUMP_IMPULSE=12.2;
 const JUMP_ANTICIPATION=.12;
-const LANDING_RECOVERY=.28;
-const FIGHTER_GROUND_SEPARATION=.74;
+const LANDING_RECOVERY=.17;
+const FIGHTER_GROUND_SEPARATION=.96;
 const JUMP_CLEARANCE_MARGIN=.14;
 
 function beginFighterJump(f,impulse=JUMP_IMPULSE){
   if(!f||!f.userData)return false;
   const u=f.userData;
-  if(u.jumpState!=='grounded'||u.blocking||u.crouching)return false;
+  if(u.jumpState!=='grounded'||u.blocking||u.crouching||u.action!=='idle')return false;
   const opponent=f===playerFighter?cpuFighter:playerFighter;
   u.jumpState='anticipation';
   u.jumpAnticipationTimer=JUMP_ANTICIPATION;
@@ -1960,9 +1786,32 @@ function updateFighterVertical(f,dt){
   }
 }
 
+// The walk clips cover about 1.5 court units per full stride. Accelerate
+// into a step, brake quickly when released, and leave jumps under air control.
+const WALK_STRIDE=1.54;
+function moveFighter(f,dt){
+  const u=f.userData, cpu=f===cpuFighter;
+  if(u.jumpState!=='grounded'||u.blocking||u.crouching||u.action!=='idle'){
+    u.walkSpeed=0;
+    if(u.jumpState==='airborne')f.position.x=clampLane(f.position.x+u.move*(cpu?4:4.15)*dt);
+    return;
+  }
+  const dx=rivalOf(f).position.x-f.position.x;
+  const toward=dx*u.move>0;
+  const pace=toward?durations.walkForward:durations.walkBackward;
+  const speed=WALK_STRIDE/pace*(cpu&&difficultyKey!=='hard'?.92:1);
+  const limit=toward&&Math.abs(dx)<=FIGHTER_GROUND_SEPARATION+.002;
+  const desired=limit?0:u.move*speed;
+  u.walkSpeed=THREE.MathUtils.damp(u.walkSpeed||0,desired,desired?14:24,dt);
+  if(Math.abs(u.walkSpeed)<.035)u.walkSpeed=0;
+  const before=f.position.x;
+  f.position.x=clampLane(before+u.walkSpeed*dt);
+  if(before===f.position.x||limit)u.walkSpeed=0;
+}
 function playerInput(dt){
   if(!playerFighter)return;
   const f=playerFighter,u=f.userData;
+  if(u.action!=='idle'){u.move=0;return;}
   const left=keys.has('a')||keys.has('arrowleft');
   const right=keys.has('d')||keys.has('arrowright');
   const up=keys.has('w')||keys.has('arrowup');
@@ -1981,19 +1830,14 @@ function playerInput(dt){
   else if(right&&!left)move=1;
 
   const canMove=!u.blocking&&!u.crouching&&u.jumpState!=='anticipation';
-  if(canMove&&move!==0){
-    const speed=u.jumpState==='airborne'?4.15:3.45;
-    f.position.x+=move*speed*dt;
-    u.move=move;
-  }else{
-    u.move=0;
-  }
-  f.position.x=THREE.MathUtils.clamp(f.position.x,-5.75,5.75);
+  u.move=canMove?move:0;
+  moveFighter(f,dt);
 }
 function cpuAI(dt){
   if(!cpuFighter||!playerFighter)return;
   const f=cpuFighter,u=f.userData,p=playerFighter.userData;
   const d=playerFighter.position.x-f.position.x;
+  if(u.action!=='idle'){u.move=0;return;}
   u.aiThink-=dt;
 
   if(u.aiThink<=0&&u.cooldown<=.05&&u.jumpState==='grounded'){
@@ -2004,8 +1848,9 @@ function cpuAI(dt){
     u.crouching=false;
     const dist=Math.abs(d);
     const toward=Math.sign(d);
-    if(dist>cfg.range+.2){
-      u.move=toward;
+    if(dist>1.5){
+      if(u.rigged && dist<2.51 && Math.random()<cfg.attackChance*.45)setAction(f,'flyingKick');
+      else u.move=toward;
     }else if(Math.random()<cfg.blockChance&&p.action!=='idle'&&p.actionTime>0){
       u.blocking=true;
     }else if(dist>1.15&&dist<3.2&&Math.random()<.12){
@@ -2014,92 +1859,85 @@ function cpuAI(dt){
       const r=Math.random();
       let action=r<.48?'punch':r<.82?'kick':r<.94?'grab':'super';
       if(action==='super'&&u.meter<100)action='kick';
+      if(dist>1.21&&action!=='super')action='kick';
+      if(action==='kick'&&u.rigged&&Math.random()<.22)action='sweep';
       setAction(f,action);
     }else if(dist>1.4){
       u.move=toward;
     }
   }
 
-  if(u.jumpState==='anticipation')u.move=0;
-  if(u.move!==0&&u.jumpState!=='anticipation'){
-    const speed=u.jumpState==='airborne'?4.0:2.6*(difficultyKey==='hard'?1.12:1);
-    f.position.x+=u.move*speed*dt;
-  }
-  f.position.x=THREE.MathUtils.clamp(f.position.x,-5.75,5.75);
+  if(u.jumpState==='anticipation'||(u.jumpState==='grounded'&&Math.abs(d)<1.1))u.move=0;
+  moveFighter(f,dt);
 }
 function animateModel(f,time,dt){
-  if(!f)return;
   const u=f.userData;
   u.cooldown=Math.max(0,u.cooldown-dt);
-  u.actionTime=Math.max(0,u.actionTime-dt);
   u.hitFlash=Math.max(0,u.hitFlash-dt);
-  if(u.actionTime<=0&&['punch','lowJab','cross','forwardPunch','uppercut','kick','grab','super','hit','victory','defeat'].includes(u.action)){
-    u.action='idle';
+  u.actionElapsed+=dt;
+  u.actionTime=Math.max(0,u.actionTime-dt);
+  if(!u.actionTime && !grapple && !roundTransitionPending && u.action!=='idle'){
+    if(u.action==='swept')beginPose(f,'recover',.43);
+    else {u.action='idle';u.restartClip=false;}
   }
-
+  if(u.push){
+    f.position.x=clampLane(f.position.x+u.push*dt);
+    u.push*=Math.exp(-dt*10);
+    if(Math.abs(u.push)<.01)u.push=0;
+  }
   updateFighterVertical(f,dt);
-  const moving=Math.abs(u.move)>.01;
-  const crouch=u.crouching&&u.jumpState==='grounded';
-  // Rigged idle clips already pose the torso. Keep their root at court level;
-  // the procedural fallback gets a small upward-only breathing bob. Crouching
-  // must bend/scale the pose, not translate the whole shoe/foot rig below floor.
-  u.body.position.y=u.rigged?0:Math.max(0,Math.sin(time*3.3+(u.side==='left'?0:1))*.018);
-  u.body.scale.y=crouch?.88:1;
-  if(u.head&&!u.rigged)u.head.rotation.z=Math.sin(time*1.7)*.018;
-
-  const controller=u.mixer.animationController;
-  if(u.jumpState==='anticipation'){
-    controller.play('jumpAnticipation',.08);
-  }else if(u.action==='hit'&&u.jumpState==='airborne'){
-    controller.play('airborneHit',.06);
-  }else if(u.action==='punch'||u.action==='lowJab'){
-    controller.play('punch',.07);
-  }else if(u.action==='cross'||u.action==='forwardPunch'){
-    controller.play('cross',.08);
-  }else if(u.action==='uppercut'){
-    controller.play('uppercut',.08);
-  }else if(u.action==='kick'){
-    controller.play('kick',.07);
-  }else if(u.action==='grab'){
-    controller.play('grab',.08);
-  }else if(u.action==='super'){
-    controller.play('superAttack',.08);
-  }else if(u.action==='hit'){
-    controller.play('hitReaction',.06);
-  }else if(u.action==='victory'){
-    controller.play('victory',.10);
-  }else if(u.action==='defeat'){
-    controller.play('defeat',.10);
-  }else if(u.jumpState==='landing'){
-    controller.play('landing',.06);
-  }else if(u.jumpState==='airborne'){
-    controller.play(u.vy>0?'jumpRise':'airborneMovement',.08);
-  }else if(u.blocking){
-    controller.play('blocking',.08);
-  }else if(crouch){
-    controller.play('crouching',.08);
-  }else if(moving){
-    const forwardSign=Math.sign(Math.sin(f.rotation.y))||1;
-    controller.play(u.move*forwardSign>0?'walkForward':'walkBackward',.12);
+  u.body.position.y=u.rigged?0:Math.max(0,Math.sin(time*3.3)*.018);
+  // Keep a full roundhouse from going through a nearby rival. Shift the
+  // weight onto the rear foot on wind-up and settle back during recovery.
+  if(u.stepBack && (u.action==='kick'||u.action==='sweep')){
+    const phase=u.actionElapsed/u.contactTime;
+    u.body.position.z=-u.stepBack*Math.sin(Math.min(2,phase)*Math.PI/2)**2;
   }else{
-    controller.play('idleCombat',.16);
+    u.body.position.z=THREE.MathUtils.damp(u.body.position.z,0,18,dt);
   }
-
+  const low=!u.rigged&&u.crouching;
+  u.body.scale.y=THREE.MathUtils.damp(u.body.scale.y,low?.76:1,20,dt);
+  const controller=u.mixer.animationController;
+  const forwardSign=Math.sign(Math.sin(f.rotation.y))||1;
+  let name='idleCombat', blend=.15;
+  if(u.action==='hit'){
+    name=u.jumpState==='airborne'?'airborneHit':'hitReaction';blend=.046;
+  }else if(u.action==='recover'){
+    // Roll into a crouch before returning to the standing guard.
+    name=u.actionTime>.16?'crouching':'idleCombat';blend=name==='crouching'?.25:.16;
+  }else if(u.action!=='idle'){
+    name=u.action==='super'&&u.profile.superKey==='kesari'&&u.rigged
+      ?'kesari':strikes[u.action]?.clip||u.action;
+    blend=(u.action==='defeat'||u.action==='sweep')?.12:.085;
+    if(grapple&&(grapple.link||grapple.landings>0))blend=0;
+  }else if(u.jumpState==='anticipation')name='jumpAnticipation';
+  else if(u.jumpState==='landing')name='landing';
+  else if(u.jumpState==='airborne')name=u.vy>0?'jumpRise':'airborneMovement';
+  else if(u.blocking){name='blocking';blend=.08;}
+  else if(u.crouching)name='crouching';
+  else if(u.walkSpeed){
+    name=u.walkSpeed*forwardSign>0?'walkForward':'walkBackward';
+    blend=.19;
+  }
+  if(u.rigged && !grapple && !u.stayDown){
+    u.body.scale.x=forwardSign;
+  }
+  controller.play(name,blend,u.restartClip,u.action);
+  if(name==='walkForward'||name==='walkBackward'){
+    const step=u.mixer.currentAction;
+    step.setEffectiveTimeScale(step.getClip().duration*Math.abs(u.walkSpeed)/WALK_STRIDE);
+  }
+  u.restartClip=false;
+  controller.blend?.(dt);
   u.mixer.update(dt);
-  keepRiggedFeetAboveFloor(f);
-  if(u.hitFlash>0){
-    u.body.traverse(o=>{
-      if(o.isMesh&&o.material&&o.material.emissive){
-        o.material.emissive.setHex(0x44120a);
-        o.material.emissiveIntensity=u.hitFlash*3;
-      }
-    });
-  }
-  u.shadow.position.y=.026-f.position.y;
-  u.shadow.material.opacity=.32-f.position.y*.07;
-  u.shadow.scale.set(1.2+f.position.y*.06,.65+f.position.y*.06,1);
+  plantFeet(f);
+  u.materials?.forEach(m=>{
+    if(m.emissive){m.emissive.setHex(0xff5326);m.emissiveIntensity=u.hitFlash*1.8;}
+  });
+  u.shadow.position.y=.021-f.position.y;
+  u.shadow.material.opacity=Math.max(.1,.56-f.position.y*.17);
+  u.shadow.scale.set(.95,1.88,1);
 }
-
 function enforceJumpClearance(jumper,opponent){
   if(!jumper||!opponent)return;
   const u=jumper.userData,other=opponent.userData;
@@ -2134,13 +1972,16 @@ function scheduleRoundTransition(){
 function endRound(winner){
   if(roundTimer>0||matchOver)return;roundTimer=2.35;
   if(winner==='player')roundPlayer++;else roundCpu++;
+  if(activeSuperSequence?.key==='kesari')disposeSuperSequence();
   const winningFighter=winner==='player'?playerFighter:cpuFighter;
   const losingFighter=winner==='player'?cpuFighter:playerFighter;
   for(const f of [winningFighter,losingFighter]){
     if(f?.userData){f.userData.move=0;f.userData.blocking=false;f.userData.crouching=false;f.userData.cooldown=0}
   }
-  if(winningFighter?.userData){winningFighter.userData.action='victory';winningFighter.userData.actionTime=RIGGED_ACTION_SECONDS.victory||1}
-  if(losingFighter?.userData){losingFighter.userData.action='defeat';losingFighter.userData.actionTime=RIGGED_ACTION_SECONDS.defeat||1.05}
+  beginPose(winningFighter,'victory',durations.victory);
+  if(!losingFighter.userData.stayDown && losingFighter.userData.action!=='swept'){
+    beginPose(losingFighter,'defeat',durations.defeat);
+  }
   updateHUD();showBanner(winner==='player'?'ROUND WON!':'ROUND LOST',1800);playTone(winner==='player'?520:130,.3,'sawtooth');
   if(roundPlayer>=2||roundCpu>=2)matchOver=true;
 
@@ -2165,7 +2006,7 @@ function advanceRound(){
   updateFighterFacing(cpuFighter,playerFighter,0,true);
   for(const f of [playerFighter,cpuFighter]){
     const u=f.userData;
-    u.cooldown=0;
+    Object.assign(u,{stayDown:false,walkSpeed:0,queue:[],punchInputBuffer:[],push:0,hitFlash:0,aiThink:.45,cooldown:0});
     u.action='idle';
     u.actionTime=0;
     u.actionElapsed=0;
@@ -2179,8 +2020,10 @@ function advanceRound(){
     u.blocking=false;
     u.crouching=false;
     u.move=0;
-    u.mixer.animationController.play('idleCombat',.05);
+    u.mixer.animationController.play('idleCombat',0);
   }
+  disposeSuperSequence();
+  updateCamera(0,true);
   updateHUD();
   showBanner(`ROUND ${roundNumber} · FIGHT!`,1300);
 }
@@ -2213,11 +2056,17 @@ function updateGame(dt,time){
   }
   if(matchOver){finishMatch();return;}
 
-  playerInput(dt);
-  cpuAI(dt);
+  if(!grapple){playerInput(dt);cpuAI(dt);}
   animateModel(playerFighter,time,dt);
   animateModel(cpuFighter,time,dt);
 
+  if(grapple)advanceThrow();
+  else {
+    advanceKesari();
+    advanceAttack(playerFighter);
+    advanceAttack(cpuFighter);
+  }
+  if(grapple)return;
   // Airborne fighters may only pass through the opponent after their feet clear
   // the opponent's measured head height. Below that height, horizontal movement
   // is held at a safe capsule-like separation instead of visually cutting through.
@@ -2241,45 +2090,79 @@ function updateGame(dt,time){
   else if(cpuFighter.userData.health<=0)endRound('player');
   updateHUD();
 }
-function updateCamera(dt){
-  const targetFov=activeSuperSequence?28.5:31.5;
-  if(Math.abs(camera.fov-targetFov)>.02){camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,3.2,dt);camera.updateProjectionMatrix();}
-  if(!playerFighter||!cpuFighter)return;
-  const mid=(playerFighter.position.x+cpuFighter.position.x)*.5;
-  const spread=Math.abs(playerFighter.position.x-cpuFighter.position.x);
-  const targetX=THREE.MathUtils.clamp(mid,-1.35,1.35);
-  const jumpHeight=Math.max(playerFighter.position.y,cpuFighter.position.y,0);
-  // Track most of the jump arc so the whole fighter remains visible.
-  // The old 0.22/0.25 follow left airborne characters clipped above the screen.
-  const jumpFollow=jumpHeight*.72;
-  camera.position.x=THREE.MathUtils.damp(camera.position.x,targetX,3.2,dt);
-  camera.position.y=2.98+jumpFollow+(spread>5.5?.18:0);
-  camera.position.z=14.9-(spread>5.5?.35:0);
-  camera.lookAt(targetX,1.3+jumpFollow,-.75);
+function updateCamera(dt,snap=false){
+  if(gameState!=='fight'||!playerFighter||!cpuFighter)return;
+  const a=playerFighter.position,b=cpuFighter.position;
+  const mid=(a.x+b.x)*.5;
+  const spread=Math.abs(a.x-b.x);
+  const jump=Math.max(a.y,b.y);
+  // Briefly frame the pocket and face, then pull out before the spit.
+  const s=activeSuperSequence;
+  const close=s?.key==='kesari'&&!reducedMotion.matches
+    ?THREE.MathUtils.smoothstep(s.elapsed,0,.52)-THREE.MathUtils.smoothstep(s.elapsed,1.55,2.22):0;
+  const focus=grapple?.mid??THREE.MathUtils.lerp(mid,s?.owner.position.x??mid,close*.92);
+  // Fit both fighters (including the highest point of a cross-over) without
+  // cropping feet, even on a narrow viewport. Pull back faster than we zoom in.
+  const wide=Math.max((spread+2.22)/camera.aspect, (s?.key==='dahi-chura'?4.6:3.68)+spread*.118+jump*1.24);
+  const span=THREE.MathUtils.lerp(wide,Math.max(2.16,1.75/camera.aspect),close);
+  const targetZ=span/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2)));
+  const ease=(v,target,speed)=>snap?target:THREE.MathUtils.damp(v,target,speed,dt);
+  camera.position.z=Math.max(targetZ-.28,ease(camera.position.z,targetZ,4.3));
+  camera.position.x=ease(camera.position.x,focus,7.6);
+  const kick=reducedMotion.matches?0:shake;
+  const x=camera.position.x+kick*Math.sin(gameTime*117);
+  const y=1.23+close*.22+jump*.54+kick*Math.cos(gameTime*83);
+  camera.position.y=1.53+jump*.56;
+  camera.lookAt(x,y,0);
+  shake*=Math.exp(-15*dt);
 }
 let renderRequested=true,shadowFrame=0,renderQuality=1,slowRenderFrames=0;
 let bloomEnabled=(!navigator.webdriver||new URLSearchParams(location.search).has('bloom'))&&!!composer,fastRenderFrames=0;
 function frame(t){
   requestAnimationFrame(frame);
-  const time=t/1000;const rawDt=(t-lastTime)/1000;const dt=Math.min(.033,rawDt||.016);lastTime=t;gameTime+=dt;
-  updateGame(dt,time);updateEffects(dt);updateSuperSequence(time);updateCamera(dt);updateStageAmbient(time);
+  const time=t/1000, rawDt=(t-lastTime)/1000;
+  const dt=Math.min(.08,rawDt||.016);
+  lastTime=t;
+  if(gameState==='fight'&&!paused){
+    const freeze=Math.min(hitStop,dt);
+    hitStop-=freeze;
+    // Substep dropped frames so limbs cannot skip over a contact pose.
+    let remaining=dt-freeze;
+    while(remaining>1e-6 && !hitStop){
+      const step=Math.min(remaining,1/30);
+      gameTime+=step;
+      updateEffects(step);
+      updateGame(step,time);
+      remaining-=step;
+    }
+    updateCamera(dt);
+    updateStageAmbient(time);
+  }
+  updateSuperSequence(time);
   // Render continuously only during live combat. Menu and loading screens keep
   // the last scene frame, so their CPU/GPU time goes to asset loading instead.
-  const live=gameState==='fight'&&!paused;
+  const live=gameState==='fight'&&!paused&&el.result.classList.contains('hidden');
   if(live){
-    // Low-end GPUs (and software WebGL) drop render scale in two small steps
-    // when frames stay very slow, keeping controls responsive at 80% resolution.
-    if(rawDt>.085){slowRenderFrames++;fastRenderFrames=0;}else{slowRenderFrames=Math.max(0,slowRenderFrames-1);fastRenderFrames++;}
-    if(slowRenderFrames>=8&&renderQuality>.9){
-      renderQuality=Math.max(.9,renderQuality-.1);slowRenderFrames=0;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2)*renderQuality);
+    // Drop bloom and reduce render scale when frames stay slow.
+    if(rawDt>.048){slowRenderFrames++;fastRenderFrames=0;}else{slowRenderFrames=Math.max(0,slowRenderFrames-1);fastRenderFrames++;}
+    if(slowRenderFrames>=8&&bloomEnabled)bloomEnabled=false;
+    if(slowRenderFrames>=8&&renderQuality>.7){
+      renderQuality=Math.max(.7,renderQuality-.15);slowRenderFrames=0;
+      renderer.setPixelRatio(displayScale()*renderQuality);
       if(composer)composer.setSize(window.innerWidth,window.innerHeight);
     }
     // Disable the expensive bloom pass on slow (software) renderers, and bring
     // it back once the machine sustains a smooth frame rate for a while.
     if(composer&&!navigator.webdriver){
-      if(bloomEnabled&&slowRenderFrames>=15){bloomEnabled=false;fastRenderFrames=0;}
-      else if(!bloomEnabled&&fastRenderFrames>=120){bloomEnabled=true;}
+      if(!bloomEnabled&&fastRenderFrames>=120&&renderQuality===1)bloomEnabled=true;
+    }
+  }
+  if(gameState!=='fight' && !matchStarting && !reducedMotion.matches && !softwareGraphics){
+    for(const actor of Object.values(previews)){
+      if(!actor?.visible)continue;
+      actor.userData.mixer.update(dt*.83);
+      plantFeet(actor);
+      renderRequested=true;
     }
   }
   if(live||renderRequested){
@@ -2298,40 +2181,57 @@ function setPause(value){
   keys.clear();
   if(!value&&roundTransitionPending&&roundTransitionTimer===null)scheduleRoundTransition();
 }
-function openHelp(){el.help.classList.remove('hidden')}
-function closeHelp(){el.help.classList.add('hidden')}
+let resumeAfterHelp=false;
+function openHelp(){
+  if(!el.help.classList.contains('hidden'))return;
+  resumeAfterHelp=gameState==='fight'&&!paused&&!matchOver;
+  if(resumeAfterHelp)setPause(true);
+  el.help.classList.remove('hidden');
+  $('close-help').focus();
+}
+function closeHelp(){
+  el.help.classList.add('hidden');
+  if(resumeAfterHelp)setPause(false);
+  resumeAfterHelp=false;
+}
+document.querySelectorAll('[data-picker]').forEach(b=>b.addEventListener('click',()=>setPicker(b.dataset.picker)));
 $('start-button').addEventListener('click',()=>{renderRoster();renderOptions();showScreen('select')});
 $('how-button').addEventListener('click',openHelp);$('select-help').addEventListener('click',openHelp);$('close-help').addEventListener('click',closeHelp);
 $('back-start').addEventListener('click',()=>showScreen('start'));
 $('fight-button').addEventListener('click',()=>{ startMatch(); });
 document.querySelectorAll('[data-difficulty]').forEach(b=>b.addEventListener('click',()=>{difficultyKey=b.dataset.difficulty;renderOptions()}));
 $('pause-button').addEventListener('click',()=>setPause(true));$('resume-button').addEventListener('click',()=>setPause(false));
-$('quit-button').addEventListener('click',()=>{setPause(false);disposeSuperSequence();el.result.classList.add('hidden');showScreen('select');renderRoster();renderOptions()});
+$('quit-button').addEventListener('click',()=>{setPause(false);disposeSuperSequence();el.result.classList.add('hidden');showScreen('select');renderOptions()});
 $('rematch-button').addEventListener('click',()=>{el.result.classList.add('hidden');startMatch()});
-$('result-select-button').addEventListener('click',()=>{disposeSuperSequence();el.result.classList.add('hidden');showScreen('select');renderRoster();renderOptions()});
+$('result-select-button').addEventListener('click',()=>{disposeSuperSequence();el.result.classList.add('hidden');showScreen('select');renderOptions()});
 
 const keyAliases={' ':'space'};
 window.addEventListener('keydown',e=>{
   const k=keyAliases[e.key]||e.key.toLowerCase();
   if(['arrowleft','arrowright','arrowup','arrowdown',' '].includes(e.key.toLowerCase()))e.preventDefault();
+  if(matchStarting)return;
   if(e.key==='Escape'){
     if(!el.help.classList.contains('hidden'))closeHelp();else if(gameState==='fight'&&!matchOver)setPause(!paused);return;
   }
+  if(!el.help.classList.contains('hidden'))return;
+  if(k==='enter' && e.target.tagName==='BUTTON' && !e.target.matches('.roster-card, .option-button'))return;
+  if(k==='enter'&&gameState==='select')e.preventDefault();
+  if(k==='enter'&&gameState==='start'&&!e.repeat){$('start-button').click();return;}
   if(k==='?'||k==='/'){openHelp();return}
   if(gameState==='select'){
     if(k==='arrowleft'||k==='arrowright'){
-      const current=roster.findIndex(p=>p.id===selectedPlayer.id);selectedPlayer=roster[(current+(k==='arrowright'?1:-1)+roster.length)%roster.length];renderRoster();return;
+      setPicker('player');const current=roster.findIndex(p=>p.id===selectedPlayer.id);selectedPlayer=roster[(current+(k==='arrowright'?1:-1)+roster.length)%roster.length];renderRoster();return;
     }
     if(k==='arrowup'||k==='arrowdown'){
-      const current=roster.findIndex(p=>p.id===selectedCpu.id);selectedCpu=roster[(current+(k==='arrowdown'?1:-1)+roster.length)%roster.length];renderRoster();return;
+      setPicker('cpu');const current=roster.findIndex(p=>p.id===selectedCpu.id);selectedCpu=roster[(current+(k==='arrowdown'?1:-1)+roster.length)%roster.length];renderRoster();return;
     }
     if(['1','2','3'].includes(k)){difficultyKey=({1:'easy',2:'normal',3:'hard'})[k];renderOptions();return;}
     if(k==='enter'){ startMatch(); return; }
     return;
   }
-  if(gameState!=='fight'||paused||matchOver)return;
-  if(!keys.has(k)){
-    if(k==='j')handlePlayerPunchInput(playerFighter);if(k==='k')setAction(playerFighter,'kick');if(k==='i')setAction(playerFighter,'grab');if(k==='l'||k==='space')setAction(playerFighter,'super');
+  if(gameState!=='fight'||paused||matchOver||roundTimer>0)return;
+  if(!keys.has(k)&&!e.repeat){
+    if(k==='j')handlePlayerPunchInput(playerFighter);if(k==='k')handlePlayerAttackInput(playerFighter,'kick');if(k==='i')setAction(playerFighter,'grab');if(k==='l'||k==='space')setAction(playerFighter,'super');
   }
   keys.add(k);
 });
@@ -2343,7 +2243,7 @@ document.querySelectorAll('.touch-movement [data-key]').forEach(btn=>{
   btn.addEventListener('pointerdown',down);btn.addEventListener('pointerup',up);btn.addEventListener('pointercancel',up);btn.addEventListener('pointerleave',up);
 });
 document.querySelectorAll('.touch-actions [data-action]').forEach(btn=>btn.addEventListener('pointerdown',e=>{e.preventDefault();const a=btn.dataset.action;handlePlayerAttackInput(playerFighter,a)}));
-window.addEventListener('resize',()=>{camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight,false);renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2)*renderQuality);if(composer)composer.setSize(window.innerWidth,window.innerHeight);if(bloomPass)bloomPass.resolution.set(window.innerWidth,window.innerHeight);renderRequested=true});
+window.addEventListener('resize',()=>{camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight,false);renderer.setPixelRatio(displayScale()*renderQuality);if(composer)composer.setSize(window.innerWidth,window.innerHeight);positionPreviews();if(bloomPass)bloomPass.resolution.set(window.innerWidth,window.innerHeight);renderRequested=true});
 
 // Build the single school playground once; it remains loaded for the whole session.
 updateStageBackdrop();renderRoster();renderOptions();showScreen('start');
@@ -2355,7 +2255,7 @@ window.__SCOTTISH_SHOWDOWN__ = {
   get fighters(){return {player:playerFighter,cpu:cpuFighter}},
   get camera(){return camera},
   get input(){return {keys:Array.from(keys),paused,matchOver}},
-  get superSequence(){return activeSuperSequence?{key:activeSuperSequence.key,name:activeSuperSequence.name,elapsed:Number(activeSuperSequence.elapsed.toFixed(2)),duration:activeSuperSequence.duration}:null},
+  get superSequence(){return activeSuperSequence?{key:activeSuperSequence.key,name:activeSuperSequence.name,phase:activeSuperSequence.phase,elapsed:Number(activeSuperSequence.elapsed.toFixed(2)),duration:activeSuperSequence.duration}:null},
   // Read-only round state for deterministic browser regression diagnostics.
   get match(){return {roundPlayer,roundCpu,roundNumber,roundTimer,matchOver,gameState,resultVisible:!el.result.classList.contains('hidden')}},
   get animation(){
@@ -2403,5 +2303,5 @@ window.__SCOTTISH_SHOWDOWN__ = {
 const startButton = $('start-button');
 startButton.disabled = false;
 startButton.removeAttribute('aria-busy');
-startButton.innerHTML = 'ENTER THE ARENA <span>→</span>';
+startButton.innerHTML = 'Enter the arena <span>»</span>';
 window.__SCOTTISH_SHOWDOWN_READY__ = true;

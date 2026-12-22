@@ -4,7 +4,7 @@ A browser-playable 2.5D fighting game for the Scottish Public School, Katihar co
 
 ## Run it
 
-The game is served locally, but it downloads Three.js from jsDelivr (with an unpkg fallback), so the first run needs an internet connection.
+Run `npm ci` once to install Three.js for offline use. The fonts, portraits, fighters and animation libraries are included in this checkout. A static deployment without `node_modules` falls back to the Three.js CDN.
 
 ### Linux / macOS
 
@@ -27,15 +27,15 @@ Then open `http://localhost:8080`.
 ## What's in Build 0.5
 
 - Twenty-one roster entries: Pawan is now slot 16; Bihu (Robotics) is an additional slot 21.
-- Teacher portraits remain available in character select; Pawan's new portrait is included.
-- Pawan has an individualized procedural profile with rectangular glasses, fine moustache, side-parted hair, pinstriped shirt, tie, and lanyard.
-- 3D fighters use volumetric head meshes with modelled eyes, eyelids, eyebrows, nose, ears, mouth, hair, optional moustache/beard and glasses; teacher photos are used only in the selection UI, never pasted onto the 3D face.
+- The picker shows the full roster and 3D previews on landscape screens. Use the player and CPU tabs to choose either fighter.
+- Pawan has an individualized procedural fallback profile with rectangular glasses, fine moustache, side-parted hair, pinstriped shirt, tie, and lanyard.
+- Chandra Mohan uses the supplied 101-joint KinemIQ character. The other 20 teachers have generic rigged models. See [the animation pipeline](docs/CHARACTER-PIPELINE.md) for the source files, baking command and fallback behavior.
 - Fighters dynamically orient toward their opponent with a slight camera-side bias for a readable three-quarter combat profile; the camera never drives fighter facing. A perspective three-quarter camera reveals playground depth while preserving 2.5D movement.
 - One environment only: the School Playground. The Science Lab and Classroom are removed from the stage registry, selection flow and runtime environment loader.
 - The playground is a deeper Three.js environment with a school façade, recessed windows, central entrance and veranda, boundary wall and fencing, trees, planters, benches, basketball hoops, tiled apron and court markings. It uses actual 3D geometry rather than a flat school photograph.
 - The character-selection screen identifies the School Playground as the only arena; there is no stage cycling control.
 - Single-player versus CPU with Easy / Normal / Hard difficulty.
-- 2.5D side-view combat, movement, jump, crouch, back-block, punch, kick, grab, and meter-charged super.
+- 2.5D side-view combat, movement, jump, crouch, blocking, punch, kick, grab, and meter-charged super.
 - Best-of-three rounds, health bars, super meters, hit effects, pause, rematch, keyboard and touch controls.
 - Teacher dialogue has intentionally not been written; it will be added after the user supplies approved lines.
 
@@ -50,19 +50,23 @@ Then open `http://localhost:8080`.
 | Move | `A` / `D` or `←` / `→` |
 | Jump | `W` or `↑` |
 | Crouch | `S` or `↓` |
-| Block | Hold away from the opponent |
+| Block | Hold `Shift` |
 | Punch | `J` |
-| Kick | `K` |
-| Grab | `I` |
+| Chandra's punch chain | `J`, `J`, `J` for jab, cross and uppercut |
+| Chandra's low jab | `↓` + `J`, then `J` for uppercut |
+| Chandra's lunging cross | Toward the rival + `J` |
+| MMA kick | `K` |
+| Flying kick | Toward the rival + `K` |
+| Leg sweep | `↓` + `K` |
+| Triple shoulder throw | Tap `I` once up close, even against a block. Each landing takes 4 HP (12 total). |
 | Super | `L` or `Space` when the meter is full |
+| Chandra’s Bolo Zubaan Kesari | Use Super on the ground. The spray deals 40 HP on contact or 2 HP through a block. |
 | Pause | `Esc` |
 
 
 ### Roster order
 
 01 Chandra Mohan · 02 Sahil · 03 Namodip · 04 Sanjay Biswas · 05 Suprita · 06 Shree Niwas · 07 Kausik · 08 Jaydeep · 09 Sanjay · 10 Avinash · 11 Geet Avinash · 12 Pradip · 13 I.W. · 14 S.K.T. · 15 Salace · **16 Pawan** · 17 Coach 3 · 18 Kunal · 19 Naresh · 20 Huk · 21 Bihu (Robotics).
-
-Pawan's supplied portrait is included in the character-selection and preview UI. His 3D profile uses individually assigned geometry traits (side-parted dark hair, rectangular glasses, fine moustache, light-blue pinstriped shirt, dark tie, red lanyard, and dark trousers); his portrait is not mapped onto the 3D face. Bihu is retained as an extra entry at 21, rather than replacing Pawan.
 
 ## School playground reference
 
@@ -72,7 +76,7 @@ The game does not hotlink this photograph as a fight background. It is used as a
 
 ## Teacher photographs and likenesses
 
-The teacher portrait files in `assets/teachers/` were supplied by the user and are used only in the character-selection cards. Facial geometry and grooming are stylised 3D interpretations; they are not face scans and should not be represented as photorealistic likenesses. Pawan is listed in slot 16 and his portrait is included in the selection UI. The portrait is not used as a 3D face texture; his model uses separate procedural facial geometry and per-character styling. Bihu is listed as an additional character in slot 21. Obtain each teacher's permission before using their identifiable likeness in a public exhibition or sharing the game publicly. Obtain school/image-holder approval before public distribution of school references.
+The user-supplied portraits appear in the picker and health display. Chandra's 3D model is based on his likeness. The remaining characters use separate stylized models. Confirm permission for identifiable likenesses and review the asset terms in [ASSETS.md](ASSETS.md) before a public release.
 
 ## Reference game
 
@@ -80,11 +84,10 @@ The game borrows high-level genre conventions from FightKaro / Sansad Showdown (
 
 Reference guide: https://www.fightkaro.com/how-to-play
 
-## Known limitations
+## Testing
 
-- This is an independent exhibition prototype, not a feature-for-feature FightKaro clone.
-- The heads are procedural stylised 3D geometry, not photogrammetry or scanned heads. Facial similarity is limited by the available reference photos and manually authored per-character traits. Pawan now has a supplied portrait and a manually individualized stylised model profile; his facial resemblance remains an approximation rather than a scan. The game should be evaluated in the actual browser and on the exhibition laptop.
-- Online multiplayer, accounts, story campaign, ranked matchmaking, persistent progression, and cinematic character-specific supers are not included.
-- The school playground is a stylised Three.js reconstruction and should not be presented as an exact copy of the school grounds.
-- Teacher dialogue remains unimplemented until approved lines are supplied.
-- Static source and local asset checks have been run, but a complete in-browser gameplay/render test has not been confirmed in the build environment. Test on the actual exhibition laptop and display. Verify teacher and school permissions before public use.
+Run `npm run test:e2e -- --workers=1` with Playwright Chromium installed. On Linux with a working desktop OpenGL driver, use `SHOWDOWN_GPU=1 npm run test:e2e -- --workers=1` to use hardware rendering.
+
+## Scope
+
+The game supports local single-player CPU matches on one stylised playground. Chandra Mohan and S.K.T. have signature super sequences. Online multiplayer, accounts, story mode and recorded teacher dialogue are outside this build.
