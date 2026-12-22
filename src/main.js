@@ -1858,12 +1858,20 @@ function playerInput(dt){
   const left=keys.has('a')||keys.has('arrowleft');
   const right=keys.has('d')||keys.has('arrowright');
   const down=keys.has('s')||keys.has('arrowdown');
+  const up=keys.has('w')||keys.has('arrowup');
 
   u.blocking=keys.has('shift')&&u.jumpState==='grounded';
   u.crouching=down&&!u.blocking&&u.jumpState==='grounded';
   let move=0;
   if(left&&!right)move=-1;
   else if(right&&!left)move=1;
+
+  // Holding W/Up keeps jumping: each time the fighter fully lands and the
+  // key is still held, start another jump. beginFighterJump only succeeds
+  // while grounded, so this never interrupts an in-flight jump.
+  if(up && u.jumpState==='grounded' && u.action==='idle' && !u.blocking && !u.crouching){
+    beginFighterJump(f,(right?1:0)-(left?1:0));
+  }
 
   if(u.jumpState==='anticipation'&&move)u.jumpDirection=move;
   // Airborne easing is handled centrally in updateFighterVertical.
