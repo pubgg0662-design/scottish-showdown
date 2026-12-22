@@ -1,10 +1,12 @@
+import {kesariPlayDuration} from './kesari.js';
 // Named tracks bind directly to the cloned skeleton. Only immutable clips are
 // shared across matches. Each actor has a mixer, blend weights and travel curve.
 export const durations = {
   walkForward:1.0, walkBackward:1.12, crouching:.22, blocking:.14,
-  jumpRise:.72, airKick:.48, knockdown:1.2, getUp:.67, punch:.39, cross:.48, uppercut:.64, kick:.66,
+  jumpRise:.72, airKick:.48, knockdown:1.45, getUp:.82, punch:.39, cross:.48, uppercut:.64, kick:.66,
   flyingKick:.84, sweep:.79, swept:1.08, grab:.4, throw:1.02, thrown:1.02, throwLink:.42, thrownLink:.42,
-  idleCombat:8.15, superAttack:.88, hitReaction:.3, victory:1.4, defeat:1.26
+  idleCombat:8.15, superAttack:1.05, hitReaction:.3, victory:1.4, defeat:1.26,
+  kesari:kesariPlayDuration
 };
 
 export function combatMixer(THREE, model, library, punches = {}) {

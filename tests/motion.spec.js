@@ -3,7 +3,7 @@ const {test,expect}=require('@playwright/test');
 test.use({viewport:{width:844,height:390},hasTouch:true});
 
 test('both rigs play the imported moves at contact, through recovery and KO',async({page})=>{
-  test.setTimeout(180000);
+  test.setTimeout(300000);
   const errors=[];
   page.on('pageerror', e=>errors.push(String(e)));
   page.on('console', m=>{
@@ -13,7 +13,7 @@ test('both rigs play the imported moves at contact, through recovery and KO',asy
   await page.locator('#start-button').tap();
   await page.locator('[data-picker=cpu]').tap();
   await page.locator('#cpu-grid .roster-card').nth(2).tap();
-  await expect(page.locator('#cpu-preview')).toContainText('Namodip');
+  await expect(page.locator('#cpu-preview')).toContainText('Sanjay Biswas');
   await page.locator('#fight-button').tap();
   await expect(page.locator('#fight-hud')).toBeVisible({timeout:60000});
   await page.waitForFunction(()=>window.__SCOTTISH_SHOWDOWN__.match.ready);
@@ -140,7 +140,7 @@ test('both rigs play the imported moves at contact, through recovery and KO',asy
 });
 
 test('a roster fighter steps into a grab and an early KO ends the chain',async({page})=>{
-  test.setTimeout(120000);
+  test.setTimeout(240000);
   await page.goto('/');
   await page.locator('#start-button').tap();
   await page.locator('#player-grid .roster-card').nth(1).tap();

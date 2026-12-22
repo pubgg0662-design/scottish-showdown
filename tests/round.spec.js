@@ -61,7 +61,7 @@ test('round cues, combos, jump contacts, rival supers and sudden death',async({p
     document.querySelector('[data-key=ArrowLeft]').dispatchEvent(new PointerEvent('pointerdown'));
     step(.57);
     r.lock=[g.superSequence?.key,g.input.paused,a.health,b.health,g.input.keys.length,g.match.clock===now];
-    step(.46);
+    step(.60);
     r.unlocked=[g.match.ready,p.position.x<-.54,a.queue.length];
     step(.35);
     p.position.x=-.56;c.position.x=.56;

@@ -1,5 +1,8 @@
 // Seconds on the baked fighter clip. Mouth offset is head-local in both rigs.
+// The cinematic plays this baked timeline slower; keep the bake values fixed.
 export const kesari = {duration:3.1, spit:2.267, mouth:[0,.022,.135], damage:40};
+export const KESARI_SLOW = 1.1;
+export const kesariPlayDuration = kesari.duration * KESARI_SLOW;
 
 function sachet(T) {
   const canvas=document.createElement('canvas');
@@ -82,14 +85,15 @@ export function buildKesariSequence(T,owner,target) {
     spray.setMatrixAt(spray.count++,dummy.matrix);
   };
   const s={key:'kesari',name:owner.userData.profile.superName,owner,target,group,
-    duration:kesari.duration,elapsed:0,phase:'pocket'};
+    duration:kesariPlayDuration,elapsed:0,phase:'pocket'};
   let sign=owner.userData.facing, flight=0, resolved=false, thrown=false;
 
   // Called after skinning, on the same clock as the fighter. The sachet
   // follows the actual hand all the way to the lip, including mirrored poses.
-  s.update=(t,onContact,audioCtx)=>{
-    const previous=s.elapsed;
-    s.elapsed=t;
+  s.update=(elapsed,onContact,audioCtx)=>{
+    const previous=s.elapsed/KESARI_SLOW;
+    s.elapsed=elapsed;
+    const t=elapsed/KESARI_SLOW;
     s.phase=t<.44?'pocket':t<1.05?'draw':t<1.48?'pour':t<kesari.spit?'chew':resolved?'recover':'spit';
     spray.count=0;
     if(head)head.localToWorld(mouth.set(...kesari.mouth));

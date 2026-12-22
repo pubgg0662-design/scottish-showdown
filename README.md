@@ -26,10 +26,9 @@ Then open `http://localhost:8080`.
 
 ## What's in Build 0.5
 
-- Twenty-one roster entries: Pawan is now slot 16; Bihu (Robotics) is an additional slot 21.
+- Seven roster entries: Chandra Mohan (Kesari King), Sahil (Bodybuilder), Sanjay Biswas (Bapuu Fan), Geet Avinash (Director Babu), I.W., S.K.T. and Bihu (Bhubhu).
 - The picker shows the full roster and 3D previews on landscape screens. Use the player and CPU tabs to choose either fighter.
-- Pawan has an individualized procedural fallback profile with rectangular glasses, fine moustache, side-parted hair, pinstriped shirt, tie, and lanyard.
-- Chandra Mohan uses the supplied 101-joint KinemIQ character. The other 20 teachers have generic rigged models. See [the animation pipeline](docs/CHARACTER-PIPELINE.md) for the source files, baking command and fallback behavior.
+- Chandra Mohan uses the supplied 101-joint KinemIQ character. The other 6 fighters have generic rigged models. See [the animation pipeline](docs/CHARACTER-PIPELINE.md) for the source files, baking command and fallback behavior.
 - Fighters dynamically orient toward their opponent with a slight camera-side bias for a readable three-quarter combat profile; the camera never drives fighter facing. A perspective three-quarter camera reveals playground depth while preserving 2.5D movement.
 - One environment only: the School Playground. The Science Lab and Classroom are removed from the stage registry, selection flow and runtime environment loader.
 - The playground is a deeper Three.js environment with a school façade, recessed windows, central entrance and veranda, boundary wall and fencing, trees, planters, benches, basketball hoops, tiled apron and court markings. It uses actual 3D geometry rather than a flat school photograph.
@@ -83,7 +82,7 @@ Movement, attacks, pause, help, touch controls and the CPU are locked during eve
 
 ### Roster order
 
-01 Chandra Mohan · 02 Sahil · 03 Namodip · 04 Sanjay Biswas · 05 Suprita · 06 Shree Niwas · 07 Kausik · 08 Jaydeep · 09 Sanjay · 10 Avinash · 11 Geet Avinash · 12 Pradip · 13 I.W. · 14 S.K.T. · 15 Salace · **16 Pawan** · 17 Coach 3 · 18 Kunal · 19 Naresh · 20 Huk · 21 Bihu (Robotics).
+01 Chandra Mohan (Kesari King) · 02 Sahil (Bodybuilder) · 04 Sanjay Biswas (Bapuu Fan) · 11 Geet Avinash (Director Babu) · 13 I.W. · 14 S.K.T. · 21 Bihu (Bhubhu).
 
 ## School playground reference
 

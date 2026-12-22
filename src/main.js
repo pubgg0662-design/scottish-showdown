@@ -1,5 +1,5 @@
 import {Round} from './round.js';
-import {kesari, buildKesariSequence} from './kesari.js';
+import {kesari, kesariPlayDuration, KESARI_SLOW, buildKesariSequence} from './kesari.js';
 import {stabilizeTrousers, combatMixer, durations, groundProbes, plantFeet} from './motion.js';
 let THREE, GLTFLoader = null, SkeletonUtils = null;
 try {
@@ -45,6 +45,8 @@ try {
   console.warn('Post-processing unavailable; using the base renderer.', postFxError);
 }
 const COMBAT_LIBRARY = './assets/3d/animations/roster-combat.glb';
+const DAHI_CHURA_DURATION = 4.05;
+const SUPER_SLOWDOWN = 1.1;
 const CHANDRA_LIBRARY = './assets/3d/animations/chandra-combat.glb';
 const CHANDRA_KINEMIQ_RIG_URL = './assets/3d/characters/chandra-mohan-punch.glb';
 const CHANDRA_CROSS_ANIMATION_URL = './assets/3d/characters/chandra-cross-animation.glb';
@@ -52,27 +54,13 @@ const CHANDRA_UPPERCUT_ANIMATION_URL = './assets/3d/characters/chandra-uppercut-
 // The School Playground is an original Three.js environment informed by the school
 // Game Court gallery; no school photograph is used as the fighting backdrop.
 const roster = [
-  {id:1,name:'Chandra Mohan',role:'Math Teacher',superName:'BOLO ZUBAAN KESARI',superKey:'kesari',superDuration:kesari.duration,photo:'chandra-mohan.webp',skin:'#a86f53',hair:'#24201e',shirt:'#aeb9cb',pants:'#202e45',build:.94,hairStyle:'short',moustache:true,glasses:true,accessory:'lanyard'},
-  {id:2,name:'Sahil',role:'Science Teacher',superName:'MOLECULAR MAYHEM',photo:'sahil.webp',skin:'#9a684e',hair:'#17191a',shirt:'#e9e8e2',pants:'#3e4e3a',build:1.24,hairStyle:'short',beard:true,sleeveless:true},
-  {id:3,name:'Namodip',role:'SST Teacher',superName:'HISTORY SHOCKWAVE',photo:'namodip.webp',skin:'#ad7658',hair:'#211a19',shirt:'#a94338',pants:'#e5ded0',build:1.02,hairStyle:'short',moustache:true},
-  {id:4,name:'Sanjay Biswas',role:'SST Teacher',superName:'CIVICS CLASH',photo:'sanjay-biswas.webp',skin:'#a56f50',hair:'#272320',shirt:'#f1eee8',pants:'#253143',build:1.02,hairStyle:'short',moustache:true,glasses:true},
-  {id:5,name:'Suprita',role:'Exam Manager · Science',superName:'EXAM SHOCK',photo:'suprita.webp',skin:'#c58d6d',hair:'#151314',shirt:'#a93438',pants:'#d5bc8e',build:.92,hairStyle:'long',female:true,accessory:'dupatta'},
-  {id:6,name:'Shree Niwas',role:'Principal',superName:'PRINCIPAL’S DECREE',photo:'shree-niwas.webp',skin:'#a7775c',hair:'#5b5148',shirt:'#777d83',pants:'#30343b',build:1.10,hairStyle:'short',moustache:true,beard:true,glasses:true,coat:true},
-  {id:7,name:'Kausik',role:'Art Teacher',superName:'MASTERPIECE SMASH',photo:'kausik.webp',skin:'#9c6d55',hair:'#1e1a19',shirt:'#18212c',pants:'#252b34',build:1.06,hairStyle:'short',moustache:true,glasses:true,coat:true},
-  {id:8,name:'Jaydeep',role:'Vice Principal',superName:'VICE-PRINCIPAL VERDICT',photo:'jaydeep.webp',skin:'#a9785b',hair:'#292320',shirt:'#e7e8e6',pants:'#283a4a',build:.97,hairStyle:'short',moustache:true,accessory:'lanyard'},
-  {id:9,name:'Sanjay',role:'Sanskrit Teacher',superName:'SANSKRIT SHASTRA',photo:'sanjay-sanskrit.webp',skin:'#a97858',hair:'#26201b',shirt:'#a6b4bd',pants:'#26364a',build:1.0,hairStyle:'short',moustache:true,accessory:'lanyard'},
-  {id:10,name:'Avinash',role:'Founder',superName:'FOUNDER’S FORCE',photo:'avinash.webp',skin:'#a87557',hair:'#26201f',shirt:'#547fa0',pants:'#233246',build:1.02,hairStyle:'short',moustache:true,glasses:true},
-  {id:11,name:'Geet Avinash',role:'Director',superName:'DIRECTOR’S DECISION',photo:'geet-avinash.webp',skin:'#986c51',hair:'#211d1b',shirt:'#c5d3da',pants:'#252b34',build:1.13,hairStyle:'short',beard:true,glasses:true,coat:true},
-  {id:12,name:'Pradip',role:'Math Teacher',superName:'NUMBER CRUNCH',photo:'pradip.webp',skin:'#9c6a4e',hair:'#201b1a',shirt:'#e5e8e7',pants:'#252c37',build:.94,hairStyle:'short',moustache:true},
+  {id:1,name:'Chandra Mohan',nickname:'KESARI KING',role:'Math Teacher',superName:'BOLO ZUBAAN KESARI',superKey:'kesari',superDuration:kesariPlayDuration,photo:'chandra-mohan.webp',skin:'#a86f53',hair:'#24201e',shirt:'#aeb9cb',pants:'#202e45',build:.94,hairStyle:'short',moustache:true,glasses:true,accessory:'lanyard'},
+  {id:2,name:'Sahil',nickname:'BODYBUILDER',role:'Science Teacher',superName:'MOLECULAR MAYHEM',photo:'sahil.webp',skin:'#9a684e',hair:'#17191a',shirt:'#e9e8e2',pants:'#3e4e3a',build:1.24,hairStyle:'short',beard:true,sleeveless:true},
+  {id:4,name:'Sanjay Biswas',nickname:'BAPUU FAN',role:'SST Teacher',superName:'CIVICS CLASH',photo:'sanjay-biswas.webp',skin:'#a56f50',hair:'#272320',shirt:'#f1eee8',pants:'#253143',build:1.02,hairStyle:'short',moustache:true,glasses:true},
+  {id:11,name:'Geet Avinash',nickname:'DIRECTOR BABU',role:'Director',superName:'DIRECTOR’S DECISION',photo:'geet-avinash.webp',skin:'#986c51',hair:'#211d1b',shirt:'#c5d3da',pants:'#252b34',build:1.13,hairStyle:'short',beard:true,glasses:true,coat:true},
   {id:13,name:'I.W.',role:'English Teacher',superName:'WORD STORM',photo:'iw.webp',skin:'#a9785e',hair:'#272321',shirt:'#d18e9d',pants:'#252e37',build:1.02,hairStyle:'short',beard:true,glasses:true,accessory:'lanyard'},
-  {id:14,name:'S.K.T.',role:'Sanskrit Teacher',superName:'DAHI CHURA',superKey:'dahi-chura',superDuration:4.05,photo:'skt.webp',skin:'#a27359',hair:'#28211e',shirt:'#71899a',pants:'#303745',build:.98,hairStyle:'short',moustache:true,accessory:'lanyard'},
-  {id:15,name:'Salace',role:'Math Teacher',superName:'GEOMETRY BARRAGE',photo:'salace.webp',skin:'#a06e52',hair:'#24201e',shirt:'#c6c8c7',pants:'#252a31',build:1.08,hairStyle:'short',moustache:true,coat:true},
-  {id:16,name:'Pawan',role:'Teacher',superName:'PAWAN POWER',photo:'pawan.webp',skin:'#a8755a',hair:'#171719',shirt:'#b7c4cd',pants:'#292b30',build:1.01,hairStyle:'side',moustache:true,moustacheStyle:'thin',glasses:true,glassesStyle:'rect',accessory:'lanyard',lanyardColor:'#a52e3a',tie:true,tieColor:'#1c2d4b',pinstripe:true,faceWidth:.92,faceHeight:1.06},
-  {id:17,name:'Coach 3',role:'Physical Education',superName:'SPRINT SMASH',photo:'coach-3.webp',skin:'#a9785c',hair:'#25201d',shirt:'#a4aeb5',pants:'#293b45',build:1.12,hairStyle:'short',moustache:true,accessory:'lanyard'},
-  {id:18,name:'Kunal',role:'English Teacher',superName:'VOCABULARY VOLLEY',photo:'kunal.webp',skin:'#946448',hair:'#16191c',shirt:'#404b53',pants:'#242c36',build:1.0,hairStyle:'short',beard:true},
-  {id:19,name:'Naresh',role:'Hindi · Sanskrit',superName:'DOHA DRUMROLL',photo:'naresh.webp',skin:'#a87659',hair:'#29211d',shirt:'#a8b8c5',pants:'#283443',build:1.04,hairStyle:'short',moustache:true,glasses:true},
-  {id:20,name:'Huk',role:'Urdu Teacher',superName:'ALFAAZ ASSAULT',photo:'huk.webp',skin:'#a57557',hair:'#292421',shirt:'#9eabb2',pants:'#1f2935',build:1.0,hairStyle:'short',moustache:true,coat:true},
-  {id:21,name:'Bihu',role:'Robotics',superName:'ROBOTICS RUSH',photo:'bihu.webp',skin:'#a7775c',hair:'#151719',shirt:'#344c65',pants:'#202832',build:.97,hairStyle:'short',accessory:'lanyard'}
+  {id:14,name:'S.K.T.',role:'Sanskrit Teacher',superName:'DAHI CHURA',superKey:'dahi-chura',superDuration:DAHI_CHURA_DURATION*SUPER_SLOWDOWN,photo:'skt.webp',skin:'#a27359',hair:'#28211e',shirt:'#71899a',pants:'#303745',build:.98,hairStyle:'short',moustache:true,accessory:'lanyard'},
+  {id:21,name:'Bihu',nickname:'BHUBHU',role:'Robotics',superName:'ROBOTICS RUSH',photo:'bihu.webp',skin:'#a7775c',hair:'#151719',shirt:'#344c65',pants:'#202832',build:.97,hairStyle:'short',accessory:'lanyard'}
 ];
 
 // Public CC BY 4.0 humanoid models from vinish.dev. They are generic game characters,
@@ -81,24 +69,10 @@ const roster = [
 const characterModelUrls = {
   1: './assets/3d/characters/01-chandra-mohan.glb',
   2: './assets/3d/characters/02-sahil.glb',
-  3: './assets/3d/characters/03-namodip.glb',
   4: './assets/3d/characters/04-sanjay-biswas.glb',
-  5: './assets/3d/characters/05-suprita.glb',
-  6: './assets/3d/characters/06-shree-niwas.glb',
-  7: './assets/3d/characters/07-kausik.glb',
-  8: './assets/3d/characters/08-jaydeep.glb',
-  9: './assets/3d/characters/09-sanjay.glb',
-  10: './assets/3d/characters/10-avinash.glb',
   11: './assets/3d/characters/11-geet-avinash.glb',
-  12: './assets/3d/characters/12-pradip.glb',
   13: './assets/3d/characters/13-iw.glb',
   14: './assets/3d/characters/14-skt.glb',
-  15: './assets/3d/characters/15-salace.glb',
-  16: './assets/3d/characters/16-pawan.glb',
-  17: './assets/3d/characters/17-coach-3.glb',
-  18: './assets/3d/characters/18-kunal.glb',
-  19: './assets/3d/characters/19-naresh.glb',
-  20: './assets/3d/characters/20-huk.glb',
   21: './assets/3d/characters/21-bihu.glb'
 };
 roster.forEach(profile => { profile.modelUrl = characterModelUrls[profile.id] || null; });
@@ -1050,8 +1024,8 @@ function setPicker(side){
 function rosterCard(p,side){
   const card=document.createElement('button');
   card.className='roster-card';
-  card.title=p.name+' · '+p.role;
-  card.innerHTML=`<img src="./assets/teachers/${p.photo}" alt=""><b>${escapeHtml(p.name)}</b>`;
+  card.title=p.name+(p.nickname?' “'+p.nickname+'”':'')+' · '+p.role;
+  card.innerHTML=`<img src="./assets/teachers/${p.photo}" alt=""><b>${escapeHtml(p.name)}</b>${p.nickname?`<span class="roster-nick">${escapeHtml(p.nickname)}</span>`:''}`;
   card.addEventListener('click',()=>{
     if(matchStarting)return;
     if(side==='player')selectedPlayer=p;else selectedCpu=p;
@@ -1061,7 +1035,7 @@ function rosterCard(p,side){
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function previewHTML(p,label){
-  return `<small>${label} · ${escapeHtml(p.role)}</small><b>${escapeHtml(p.name)}</b><span>${escapeHtml(p.superName)}</span>`;
+  return `<small>${label} · ${escapeHtml(p.role)}</small><b>${escapeHtml(p.name)}</b>${p.nickname?`<em class="profile-nick">${escapeHtml(p.nickname)}</em>`:''}<span>${escapeHtml(p.superName)}</span>`;
 }
 function renderRoster(){
   for(const [side,grid] of [['player',el.playerGrid],['cpu',el.cpuGrid]]){
@@ -1658,7 +1632,7 @@ function buildDahiChuraSequence(owner,target){
   quip.scale.set(4.85,.72,1);quip.position.set(0,2.62,-.08);quip.material.opacity=0;group.add(quip);
   const dummy=new THREE.Object3D();
 
-  return {key:'dahi-chura',name:'DAHI CHURA',group,owner,target,duration:4.05,elapsed:0,
+  return {key:'dahi-chura',name:'DAHI CHURA',group,owner,target,duration:DAHI_CHURA_DURATION,elapsed:0,
     bowl,spoon,curdSwirl,flakes,flakeCount,targetBall,ballFlakes,wave,label,quip,dummy};
 }
 function startCharacterSuper(owner,target){
@@ -1685,7 +1659,7 @@ function startCharacterSuper(owner,target){
   $('pause-button').disabled=true;
   el.touch.inert=true;
   el.toast.classList.add('hidden');
-  round.announce(name||'SUPER!','super',.8);
+  round.announce(name||'SUPER!','super',1.25);
   if(key)playTone(key==='kesari'?145:185,.42,'sawtooth');
 }
 function advanceKesari(){
@@ -1703,7 +1677,7 @@ function updateSuperSequence(dt){
   if(!s)return;
   if(s.key==='kesari'){advanceKesari();return;}
   s.elapsed+=dt;
-  const t=s.elapsed;
+  const t=s.key==='dahi-chura'?s.elapsed/SUPER_SLOWDOWN:s.elapsed;
   const ease=Math.min(1,t/.62);
   const easeOut=1-Math.pow(1-ease,3);
 
@@ -1779,7 +1753,7 @@ function updateFighterVertical(f,dt){
   const u=f.userData;
   if(u.action==='knockdown'){
     // Let the tucked pose open into a back fall just before court contact.
-    const t=Math.min(1,u.actionElapsed/.66);
+    const t=Math.min(1,u.actionElapsed/(durations.knockdown*.55));
     f.position.y=(1-t)*u.launchHeight+4*t*(1-t)*u.launchPeak;
     f.position.x=clampLane(u.launchStart+u.launchDistance*t*(1.24-.24*t));
     if(t===1&&!u.actionDone){
@@ -2184,8 +2158,11 @@ function updateCamera(dt,snap=false){
   const extent=actor=>{
     const u=actor.userData;
     if(!['knockdown','swept','getUp','defeat'].includes(u.action))return actor.position.x;
-    const prone=u.action==='getUp'?1-THREE.MathUtils.smoothstep(u.actionElapsed,0,.48)
-      :THREE.MathUtils.smoothstep(u.actionElapsed,.22,.68);
+    const prone=u.action==='getUp'
+      ?1-THREE.MathUtils.smoothstep(u.actionElapsed,0,.48*durations.getUp/.67)
+      :u.action==='knockdown'
+        ?THREE.MathUtils.smoothstep(u.actionElapsed,.22*durations.knockdown/1.2,.68*durations.knockdown/1.2)
+        :THREE.MathUtils.smoothstep(u.actionElapsed,.22,.68);
     return actor.position.x+Math.sign(actor.position.x-rivalOf(actor).position.x)*prone*1.04;
   };
   const left=extent(playerFighter),right=extent(cpuFighter);
@@ -2201,7 +2178,7 @@ function updateCamera(dt,snap=false){
   // Briefly frame the pocket and face, then pull out before the spit.
   const s=activeSuperSequence;
   const close=s?.key==='kesari'&&!reducedMotion.matches
-    ?THREE.MathUtils.smoothstep(s.elapsed,0,.52)-THREE.MathUtils.smoothstep(s.elapsed,1.55,2.22):0;
+    ?THREE.MathUtils.smoothstep(s.elapsed,0,.52*KESARI_SLOW)-THREE.MathUtils.smoothstep(s.elapsed,1.55*KESARI_SLOW,2.22*KESARI_SLOW):0;
   const focus=grapple?.mid??THREE.MathUtils.lerp(mid,s?.owner.position.x??mid,close*.92);
   // Fit both fighters (including the highest point of a cross-over) without
   // cropping feet, even on a narrow viewport. Pull back faster than we zoom in.

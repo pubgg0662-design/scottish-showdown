@@ -84,6 +84,7 @@ h2{font:400 clamp(24px,5vh,66px)/1.14 var(--display);letter-spacing:.045em;trans
 .roster-card img{width:100%;height:100%;display:block;object-fit:cover;object-position:50% 8%}
 .roster-card b{position:absolute;bottom:0;left:0;right:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:none;padding:.85em 0 .18em;background:linear-gradient(transparent,#0b0914 58%);font-size:clamp(9px,min(1.04vw,1.78vh),18px);color:white}
 .roster-card:hover{border-color:white}
+.roster-card .roster-nick{position:absolute;left:50%;top:.3em;transform:translateX(-50%) skew(-6deg);max-width:94%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:.14em .5em;border-radius:3px;background:#ffbe37;color:#241407;font:400 clamp(8px,.84vw,14px)/1 var(--display);letter-spacing:.03em;box-shadow:0 2px 6px #0009}
 .picked-player{border-color:var(--gold)}
 .picked-cpu{border-color:var(--sky)}
 .picked-player::before,.picked-cpu::after{
@@ -106,6 +107,7 @@ h2{font:400 clamp(24px,5vh,66px)/1.14 var(--display);letter-spacing:.045em;trans
 .selected-profile b{font:400 min(2.85vw,5.1vh)/1.12 var(--display);letter-spacing:.02em;transform:skew(-7deg)}
 .selected-profile small,.selected-profile span{font-size:min(1.28vw,2.28vh);letter-spacing:.05em;color:var(--side)}
 .selected-profile span{color:#ffefd3}
+.selected-profile em.profile-nick{font:400 min(1.8vw,3.15vh)/1.05 var(--display);letter-spacing:.03em;font-style:normal;color:var(--side);transform:skew(-7deg)}
 .selected-profile span::before{content:'★ ';color:var(--side)}
 /* Combat */
 .hud{

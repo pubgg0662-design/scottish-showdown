@@ -5,7 +5,7 @@
 The game loads an animation-only GLB alongside a character model. Named tracks bind directly to nodes in the cloned model. Each fighter has an independent mixer, materials and action state. The loader caches immutable assets for the picker and rematches.
 
 - Chandra Mohan uses `assets/3d/characters/chandra-mohan-punch.glb`, with 65 humanoid joints and 36 cloth helpers, and `assets/3d/animations/chandra-combat.glb`.
-- The other 20 fighters use the 17-joint Vinish.dev skeleton and `assets/3d/animations/roster-combat.glb`.
+- The other 6 fighters use the 17-joint Vinish.dev skeleton and `assets/3d/animations/roster-combat.glb`.
 - Chandra falls back to the original cardigan model if the custom rig fails. A failed shared rig or animation load falls back to the procedural fighter. The full stunt set requires the skinned rigs.
 - `window.__SCOTTISH_SHOWDOWN__.characterPipeline` reports the active models and floor contacts. The `animation` getter reports the current logical actions.
 
@@ -43,7 +43,7 @@ The shared rig uses separate cross and uppercut poses from `scripts/combat-poses
 
 `scripts/combat-poses.mjs` builds the tuck, air kick, launched fall and get-up clips. The jump starts on a press and samples the pose from flight progress. A neutral jump has a 0.72-second flight. Moving toward a nearby opponent at takeoff selects the higher 0.85-second arc. Only a jumper above the other actor’s head can cross the lane.
 
-An uppercut, a flying or airborne kick, or a hit against an airborne opponent starts a 1.2-second knockdown. Each rig blends into the last pose of its sweep fall, then uses the same 0.67-second get-up. Guard, range and invulnerability are checked before applying damage. A match-ending strike keeps the loser on the ground.
+An uppercut, a flying or airborne kick, or a hit against an airborne opponent starts a 1.45-second knockdown. Each rig blends into the last pose of its sweep fall, then uses the same 0.82-second get-up. Guard, range and invulnerability are checked before applying damage. A match-ending strike keeps the loser on the ground.
 
 `src/round.js` owns the announcements, hit counter and 60-second clock. Gameplay waits for the opening cues to finish. A tied timeout enters sudden death.
 

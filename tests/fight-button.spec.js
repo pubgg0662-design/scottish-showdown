@@ -93,8 +93,8 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     await expect(page.locator('#start-screen')).not.toHaveClass(/active/);
 
     // Roster is populated.
-    await expect(page.locator('#player-grid .roster-card')).toHaveCount(21);
-    await expect(page.locator('#cpu-grid .roster-card')).toHaveCount(21);
+    await expect(page.locator('#player-grid .roster-card')).toHaveCount(7);
+    await expect(page.locator('#cpu-grid .roster-card')).toHaveCount(7);
 
     // Click Fight.
     await page.locator('#fight-button').click();
@@ -661,7 +661,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
       .toMatchObject({ key: 'dahi-chura', name: 'DAHI CHURA' });
     await expect.poll(
       () => page.evaluate(() => window.__SCOTTISH_SHOWDOWN__.superSequence),
-      { timeout: 20000 }
+      { timeout: 45000 }
     ).toBeNull();
 
     const fatal = pageErrors.filter(e => !/favicon/i.test(e));
