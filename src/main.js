@@ -116,6 +116,8 @@ let keys = new Set();
 // through the round intro moves as soon as the FIGHT cue ends.
 const heldKeys = new Set();
 const movementKeys = new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift']);
+// Android app virtual joystick state. Inactive in the desktop/browser build.
+const joystick={active:false,pointerId:null,x:0,y:0,keys:new Set()};
 let lastTime = 0, gameTime = 0, aiTimer = 0, roundTimer = 0, matchOver = false;
 let matchStarting = false;
 const round=new Round(playAnnouncement);
@@ -1922,7 +1924,7 @@ function playerInput(dt){
   const down=keys.has('s')||keys.has('arrowdown');
   const up=keys.has('w')||keys.has('arrowup');
 
-  u.blocking=keys.has('shift')&&u.jumpState==='grounded';
+  u.blocking=(keys.has('shift')||joystickWantsBlock())&&u.jumpState==='grounded';
   u.crouching=down&&!u.blocking&&u.jumpState==='grounded';
   let move=0;
   if(left&&!right)move=-1;
@@ -2444,13 +2446,90 @@ window.addEventListener('keydown',e=>{
   if(!e.repeat)holdKey(k);
 });
 window.addEventListener('keyup',e=>{const k=keyAliases[e.key]||e.key.toLowerCase();heldKeys.delete(k);keys.delete(k)});
-window.addEventListener('blur',()=>{heldKeys.clear();keys.clear()});
+window.addEventListener('blur',()=>{resetJoystick();heldKeys.clear();keys.clear()});
 // Mobile controls: momentary directional keys and action buttons.
 document.querySelectorAll('.touch-movement [data-key]').forEach(btn=>{
   const key=btn.dataset.key.toLowerCase();const down=e=>{e.preventDefault();if(movementKeys.has(key)&&!activeSuperSequence&&!(gameState==='fight'&&paused))heldKeys.add(key);holdKey(key)};const up=e=>{e.preventDefault();heldKeys.delete(key);keys.delete(key)};
   btn.addEventListener('pointerdown',down);btn.addEventListener('pointerup',up);btn.addEventListener('pointercancel',up);btn.addEventListener('pointerleave',up);
 });
-document.querySelectorAll('.touch-actions [data-action]').forEach(btn=>btn.addEventListener('pointerdown',e=>{e.preventDefault();if(inputLocked())return;const a=btn.dataset.action;handlePlayerAttackInput(playerFighter,a)}));
+// Android app: virtual joystick (left) and four action buttons (right).
+// The native app adds this user-agent token; the browser layout stays unchanged.
+if(/ScottishShowdownAndroid/.test(navigator.userAgent))document.body.classList.add('android-app');
+const joystickPad=document.querySelector('.android-joystick');
+const joystickKnob=joystickPad?.querySelector('.joystick-knob');
+const JOY_THRESHOLD=.34;
+function joystickWantsBlock(){
+  if(!joystick.active||!playerFighter||!cpuFighter)return false;
+  // Pushing up jumps; pushing back (away from the rival) guards when not attacking.
+  if(joystick.y<=-JOY_THRESHOLD)return false;
+  const rival=Math.sign(cpuFighter.position.x-playerFighter.position.x)||1;
+  return joystick.x*rival<=-.45;
+}
+function joystickDirectionKeys(){
+  const out=new Set();
+  if(joystick.x<=-JOY_THRESHOLD)out.add('a');
+  if(joystick.x>=JOY_THRESHOLD)out.add('d');
+  if(joystick.y<=-JOY_THRESHOLD)out.add('w');
+  if(joystick.y>=JOY_THRESHOLD)out.add('s');
+  return out;
+}
+function syncJoystickKeys(){
+  const next=joystick.active?joystickDirectionKeys():new Set();
+  const canRemember=!activeSuperSequence&&!(gameState==='fight'&&paused);
+  for(const k of joystick.keys){
+    if(!next.has(k)){keys.delete(k);heldKeys.delete(k);}
+  }
+  for(const k of next){
+    if(joystick.keys.has(k))continue;
+    if(canRemember)heldKeys.add(k);
+    if(!inputLocked())holdKey(k);
+  }
+  joystick.keys=next;
+}
+function updateJoystickFromPointer(e){
+  const rect=joystickPad.getBoundingClientRect(),radius=rect.width/2;
+  let dx=(e.clientX-(rect.left+radius))/radius,dy=(e.clientY-(rect.top+rect.height/2))/radius;
+  const length=Math.hypot(dx,dy);
+  if(length>1){dx/=length;dy/=length;}
+  if(Math.hypot(dx,dy)<.16){dx=0;dy=0;}
+  joystick.x=dx;joystick.y=dy;
+  const travel=radius*.52;
+  if(joystickKnob)joystickKnob.style.transform='translate(calc(-50% + '+(dx*travel).toFixed(2)+'px), calc(-50% + '+(dy*travel).toFixed(2)+'px))';
+  syncJoystickKeys();
+}
+function resetJoystick(pointerId){
+  if(pointerId!==undefined&&pointerId!==joystick.pointerId)return;
+  const activePointer=joystick.pointerId;
+  joystick.active=false;joystick.pointerId=null;joystick.x=0;joystick.y=0;
+  if(joystickKnob)joystickKnob.style.transform='translate(-50%,-50%)';
+  joystickPad?.classList.remove('active');
+  if(joystickPad&&activePointer!==null&&joystickPad.hasPointerCapture?.(activePointer)){
+    try{joystickPad.releasePointerCapture(activePointer)}catch{}
+  }
+  syncJoystickKeys();
+}
+if(joystickPad){
+  joystickPad.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='mouse'&&e.button!==0)return;
+    e.preventDefault();
+    if(joystick.pointerId!==null)return;
+    joystick.active=true;joystick.pointerId=e.pointerId;
+    joystickPad.classList.add('active');
+    try{joystickPad.setPointerCapture(e.pointerId)}catch{}
+    updateJoystickFromPointer(e);
+  });
+  joystickPad.addEventListener('pointermove',e=>{
+    if(!joystick.active||e.pointerId!==joystick.pointerId)return;
+    e.preventDefault();
+    updateJoystickFromPointer(e);
+  });
+  const end=e=>resetJoystick(e.pointerId);
+  joystickPad.addEventListener('pointerup',end);
+  joystickPad.addEventListener('pointercancel',end);
+  joystickPad.addEventListener('lostpointercapture',end);
+}
+document.querySelectorAll('.touch-actions [data-action],.android-actions [data-action]').forEach(btn=>btn.addEventListener('pointerdown',e=>{e.preventDefault();if(inputLocked())return;const a=btn.dataset.action;handlePlayerAttackInput(playerFighter,a)}));
+el.touch?.addEventListener('contextmenu',e=>e.preventDefault());
 window.addEventListener('resize',()=>{camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight,false);renderer.setPixelRatio(displayScale()*renderQuality);if(composer)composer.setSize(window.innerWidth,window.innerHeight);positionPreviews();if(bloomPass)bloomPass.resolution.set(window.innerWidth,window.innerHeight);renderRequested=true});
 
 // Build the single school playground once; it remains loaded for the whole session.

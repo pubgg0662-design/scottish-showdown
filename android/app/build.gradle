@@ -1,0 +1,72 @@
+plugins {
+  id 'com.android.application'
+}
+
+def repoRoot = rootProject.projectDir.parentFile
+def generatedWebAssetsDir = layout.buildDirectory.dir('generated/webAssets').get().asFile
+def webAssetsRoot = new File(generatedWebAssetsDir, 'www')
+
+android {
+  namespace 'com.scottishshowdown.game'
+  compileSdk 37
+
+  defaultConfig {
+    applicationId 'com.scottishshowdown.game'
+    minSdk 24
+    targetSdk 37
+    versionCode 1
+    versionName '0.5.0'
+  }
+
+  buildTypes {
+    debug {
+    }
+    release {
+      minifyEnabled false
+      signingConfig signingConfigs.debug
+    }
+  }
+
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+
+  sourceSets {
+    main {
+      assets.srcDir(generatedWebAssetsDir)
+    }
+  }
+}
+
+tasks.register('syncWebAssets', Sync) {
+  into(webAssetsRoot)
+  from(repoRoot) {
+    include 'index.html'
+    include 'styles.css'
+    include 'src/**'
+    include 'assets/**'
+    include 'node_modules/three/**'
+  }
+  doLast {
+    // The Android copy is fully offline. Skip the browser's HEAD probe so the
+    // bundled Three.js is always used instead of the CDN fallback.
+    def index = new File(webAssetsRoot, 'index.html')
+    if (index.exists()) {
+      def text = index.text
+      def updated = text.replaceAll(
+        /(?s)const hasLocal = await fetch\(local \+ 'build\/three\.module\.js', \{method:'HEAD'\}\).*?\.catch\(\(\) => false\);/,
+        'const hasLocal = true;'
+      )
+      if (updated == text) {
+        logger.warn('syncWebAssets: could not patch the Three.js local probe in the Android copy of index.html')
+      } else {
+        index.text = updated
+      }
+    }
+  }
+}
+
+tasks.named('preBuild') {
+  dependsOn('syncWebAssets')
+}

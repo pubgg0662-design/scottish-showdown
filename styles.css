@@ -336,4 +336,53 @@ body.cinematic .pause-button,body.cinematic .touch-controls{visibility:hidden}
   .selected-profile b{font-size:3.3vw}
   .selected-profile small{font-size:2vw}
 }
+/* Android app touch layout (not active in the desktop/browser build). */
+.android-joystick,.android-actions{display:none}
+body.android-app .touch-controls{
+  inset:auto 0 0 0;bottom:max(10px,env(safe-area-inset-bottom,0px));
+  padding:0 max(18px,env(safe-area-inset-right,0px)) 0 max(18px,env(safe-area-inset-left,0px));
+  align-items:flex-end;pointer-events:none;
+  --stick:clamp(96px,30vh,132px);--abtn:clamp(50px,16.5vh,76px);
+}
+body.android-app .touch-movement,body.android-app .touch-actions{display:none}
+body.android-app .android-joystick{
+  position:relative;display:block;flex:0 0 auto;width:var(--stick);height:var(--stick);margin:0 0 4px 2px;border-radius:50%;
+  border:2px solid #ffe2ae9e;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
+  background:radial-gradient(circle at 50% 44%,#ffb84d2e 0%,#2a1614b8 46%,#0b0b1fcc 100%);
+  box-shadow:0 10px 24px #000a,inset 0 0 24px #0007,0 0 0 5px #ffffff0b;
+  transition:border-color .16s ease,box-shadow .16s ease;
+}
+body.android-app .android-joystick::before{content:'';position:absolute;inset:11%;border-radius:50%;border:1px dashed #ffffff2e;pointer-events:none}
+body.android-app .android-joystick.active{
+  border-color:#ffd47a;
+  box-shadow:0 10px 24px #000a,inset 0 0 28px #0008,0 0 0 5px #ffcf681f,0 0 22px #ffb43a3d;
+}
+body.android-app .joystick-knob{
+  position:absolute;left:50%;top:50%;width:44%;height:44%;border-radius:50%;pointer-events:none;will-change:transform;
+  transform:translate(-50%,-50%);
+  background:radial-gradient(circle at 36% 30%,#fff7cf 0%,#ffd465 30%,#f5932d 66%,#b64f13 100%);
+  box-shadow:0 5px 12px #0009,inset 0 -4px 7px #7c2d0c80,inset 0 3px 6px #fff5b580,0 0 16px #ffb23a4d;
+}
+body.android-app .android-actions{
+  display:grid;grid-template-columns:repeat(2,var(--abtn));grid-template-rows:repeat(2,var(--abtn));
+  gap:clamp(6px,1.4vh,12px);align-items:center;justify-items:center;pointer-events:none;
+}
+body.android-app .android-actions button{
+  width:var(--abtn);height:var(--abtn);padding:0;border-radius:50%;display:grid;place-items:center;
+  border:2px solid #fff9;color:#fff;font-weight:800;font-size:clamp(10px,2.55vh,15px);line-height:1;letter-spacing:.02em;
+  text-shadow:0 2px 4px #0009;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
+  background:radial-gradient(circle at 35% 26%,#ffffff66 0%,#ffffff1a 34%,transparent 56%),radial-gradient(circle at 50% 112%,#00000045 0%,transparent 55%),linear-gradient(180deg,var(--btn-a),var(--btn-b));
+  box-shadow:0 5px 12px #0009,inset 0 0 0 2px #0002,inset 0 -7px 10px #0003;
+  transition:transform .07s ease,filter .07s ease;
+}
+body.android-app .android-actions button:active,body.android-app .android-actions button.pressed{transform:scale(.92);filter:brightness(1.2)}
+body.android-app .android-actions .action-grab{--btn-a:#58dc74;--btn-b:#158a3a}
+body.android-app .android-actions .action-super{--btn-a:#ffd85c;--btn-b:#b16d0a;color:#251305;border-color:#fff3c4;text-shadow:0 1px 0 #fff7}
+body.android-app .android-actions .action-punch{--btn-a:#ffab45;--btn-b:#c9520e}
+body.android-app .android-actions .action-kick{--btn-a:#4ea6ee;--btn-b:#1456a3}
+#app:has(.power-player .full) .android-actions .super-touch{
+  color:#251305;background:radial-gradient(circle at 35% 26%,#fffbe0 0%,#ffe06a 35%,#ff9f1c 100%);
+  box-shadow:0 0 22px #ffb124d9,0 5px 12px #0009,inset 0 0 0 2px #fff8;animation:superPulse 1.05s ease-in-out infinite;
+}
+@keyframes superPulse{50%{box-shadow:0 0 30px #ffcc4d,0 5px 12px #0009,inset 0 0 0 2px #fff}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
