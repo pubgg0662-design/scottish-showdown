@@ -61,9 +61,6 @@ h1 span::before{content:attr(data-text);position:absolute;inset:0;z-index:-1;col
 h1 span+span{background-image:linear-gradient(#f6ffff 5%,#afeaff 43%,#3ba8ff 63%,#2461d5 100%);-webkit-text-stroke:.009em #d2f0ff}
 h1 span+span::before{color:#0d193a;-webkit-text-stroke-color:#0d193a;text-shadow:0 .067em #153f8e}
 #how-button{margin-top:2.7vh}
-#footer-note{position:absolute;bottom:1.6vh;width:100%;text-align:center;pointer-events:none;font:500 clamp(10px,1.4vh,14px) Arial,sans-serif;color:#e1d9d4}
-#footer-note a{color:inherit;pointer-events:auto;text-underline-offset:2px}
-.asset-credit:before{content:' · '}
 
 /* Fighter select */
 .select-nav{position:absolute;inset:2.5vh 2vw auto;display:flex;align-items:center;justify-content:space-between}
@@ -76,26 +73,34 @@ h2{font:400 clamp(24px,5vh,66px)/1.14 var(--display);letter-spacing:.045em;trans
   margin-top:4vh;
 }
 .tabs,.match-settings,#difficulty-options{display:flex;align-items:center;justify-content:center;gap:.52em}
-.tabs{font-size:clamp(14px,min(1.54vw,2.55vh),25px)}
-.tabs button{flex:1;padding:.38em .1em;color:#c7c7cc;background:#ffffff09;border-radius:4px;border:1px solid #ffffff2e}
+.tabs{font-size:min(1.95vw,3.65vh,clamp(14px,2.55vh,25px))}
+.tabs button{flex:1 1 0;min-width:0;white-space:nowrap;padding:.38em .1em;color:#c7c7cc;background:#ffffff09;border-radius:4px;border:1px solid #ffffff2e}
 .tabs button[aria-pressed=true]{background:#ffaf231d;border-color:var(--gold);color:var(--gold)}
 .tabs button+button[aria-pressed=true]{background:#3caffe26;border-color:var(--sky);color:var(--sky)}
 .roster-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:min(.46vw,.96vh);min-height:0}
-.roster-card{position:relative;min-width:0;aspect-ratio:.89;padding:0;border:2px solid #847267;border-radius:5px;overflow:hidden;background:radial-gradient(ellipse at 50% 80%,#ad6b42,#502a32 74%,#2c1826);letter-spacing:0}
-.roster-card img{position:absolute;inset:10% 0 0;width:100%;height:90%;object-fit:cover;object-position:50% 14%}
+.roster-card{container-type:inline-size;position:relative;min-width:0;aspect-ratio:.89;padding:0;border:2px solid #847267;border-radius:5px;overflow:hidden;background:radial-gradient(ellipse at 50% 80%,#ad6b42,#502a32 74%,#2c1826);letter-spacing:0}
+.roster-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 14%}
 .roster-card.picked-player{background:radial-gradient(ellipse at 50% 74%,#ffdd79,#aa5620 76%,#642822)}
 .roster-card.picked-cpu{background:radial-gradient(ellipse at 50% 74%,#84e3ff,#196597 76%,#172451)}
-.roster-card b{position:absolute;bottom:0;left:0;right:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:none;padding:.85em 0 .18em;background:linear-gradient(transparent,#0b0914 58%);font-size:clamp(9px,min(1.04vw,1.78vh),18px);color:white}
-.roster-card:hover{border-color:white}
-.roster-card .roster-nick{position:absolute;left:50%;top:.18em;transform:translateX(-50%) skew(-6deg);max-width:94%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:.14em .5em;border-radius:3px;background:#ffbe37;color:#241407;font:400 clamp(7px,.73vw,14px)/1 var(--display);letter-spacing:.03em;box-shadow:0 2px 6px #0009}
+.roster-card b{
+  position:absolute;bottom:0;left:0;right:0;white-space:nowrap;padding:1em 0 .24em;
+  background:linear-gradient(transparent,#0b0914e8 56%,#0b0914);
+  font:400 11px/1.05 "Bebas Neue",var(--display);font-size:16cqw;letter-spacing:.015em;color:white
+}
+.roster-card.picked-player b{color:var(--gold)}
+.roster-card.picked-cpu b{color:var(--sky)}
+.roster-card:not(:disabled):hover{border-color:white}
+.roster-card:disabled{opacity:1;cursor:not-allowed}
+.roster-card:disabled img{filter:grayscale(1) brightness(.53)}
+.roster-card:disabled b{color:#d7cebe}
 .picked-player{border-color:var(--gold)}
 .picked-cpu{border-color:var(--sky)}
 .picked-player::before,.picked-cpu::after{
-  position:absolute;z-index:2;bottom:18%;padding:0 .32em .1em;background:var(--gold);color:var(--ink);
+  position:absolute;z-index:2;top:0;padding:0 .32em .1em;background:var(--gold);color:var(--ink);
   font:400 clamp(9px,min(.96vw,1.6vh),18px) var(--display)
 }
-.picked-player::before{content:'1P';left:0;border-radius:0 .2em .2em 0}
-.picked-cpu::after{content:'CPU';right:0;background:var(--sky);border-radius:.2em 0 0 .2em}
+.picked-player::before{content:'1P';left:0;border-radius:0 0 .2em 0}
+.picked-cpu::after{content:'CPU';right:0;background:var(--sky);border-radius:0 0 0 .2em}
 .match-settings{font-size:clamp(13px,min(1.28vw,2.1vh),21px);letter-spacing:.09em;gap:1.2em}
 .option-button{padding:.25em .95em;border-radius:4px;border:1px solid #ffffff50}
 .option-button.selected{background:#ffe094;border-color:#fff1cc;color:var(--ink)}
@@ -110,7 +115,6 @@ h2{font:400 clamp(24px,5vh,66px)/1.14 var(--display);letter-spacing:.045em;trans
 .selected-profile b{font:400 min(2.85vw,5.1vh)/1.12 var(--display);letter-spacing:.02em;transform:skew(-7deg)}
 .selected-profile small,.selected-profile span{font-size:min(1.28vw,2.28vh);letter-spacing:.05em;color:var(--side)}
 .selected-profile span{color:#ffefd3}
-.selected-profile em.profile-nick{font:400 min(1.8vw,3.15vh)/1.05 var(--display);letter-spacing:.03em;font-style:normal;color:var(--side);transform:skew(-7deg)}
 .selected-profile span::before{content:'★ ';color:var(--side)}
 /* Combat */
 .hud{
@@ -175,6 +179,8 @@ body.cinematic .pause-button,body.cinematic .touch-controls{visibility:hidden}
 .combat-banner[data-kind="ko"]{--shadow:#400211;font-size:min(17vw,27vh)}
 .combat-banner[data-kind="ko"] span{background-image:linear-gradient(#ffe2e9 13%,#ff99a1 37%,#fc3843 57%,#b5061a 84%)}
 .combat-banner[data-kind="winner"]{font-size:min(11vw,19vh)}
+.combat-banner:is([data-kind="win"],[data-kind="loss"]){font-size:min(21vw,25vh)}
+.combat-banner[data-kind="loss"] span{background-image:linear-gradient(#fff 12%,#dde4ef 39%,#98a9bb 60%,#636e81 85%)}
 .signature-banner{
   --h:min(18.6vh,17vw);position:absolute;top:68%;left:0;width:100%;height:var(--h);
   display:flex;align-items:center;gap:calc(var(--h)*.22);padding-inline:5.2vw;
@@ -217,7 +223,7 @@ body.cinematic .pause-button,body.cinematic .touch-controls{visibility:hidden}
 }
 .signature-banner[data-fighter="sahil"] .signature-portrait{background:#a5ff31}
 .signature-banner[data-fighter="sahil"] .signature-title{
-  font-size:min(calc(var(--h)*.53),7.4vw);
+  font-size:min(calc(var(--h)*.49),5.05vw);
   text-shadow:0 .05em 0 #098043,0 0 .3em #63ff78ab;
 }
 .signature-banner[data-fighter="sahil"] .signature-title small{color:#bcff5c}
@@ -253,20 +259,194 @@ body.cinematic .pause-button,body.cinematic .touch-controls{visibility:hidden}
 .glass-panel{padding:clamp(18px,4vh,40px);background:linear-gradient(140deg,#261925,#0c142a);border:1px solid #ffd68988;border-radius:12px;box-shadow:0 10px 60px #0008;text-align:center;width:min(410px,92vw);max-height:95dvh;overflow:auto}
 .glass-panel p{font:400 clamp(13px,1.9vh,20px)/1.43 Arial,sans-serif;color:#e1dced;margin:1em auto}
 .glass-panel h2{color:#ffe2a1;margin:.26em 0}
-.glass-panel .primary-button{font-size:clamp(18px,3vh,30px);margin:.55em auto;display:block}
-.eyebrow,h3{letter-spacing:.12em;color:var(--gold);text-transform:uppercase}
-.result-score{display:flex;justify-content:space-evenly;font-size:1.8em;align-items:center}
-.result-score small{display:block;font-size:.5em}
+.help-card h3{letter-spacing:.12em;color:var(--gold);text-transform:uppercase}
+
+/* Keep the frozen court in view behind the match menus. */
+.match-overlay{
+  background:radial-gradient(ellipse at 50% 43%,#150c0dbf 5%,#100a0da6 55%,#0c080ee0);
+  backdrop-filter:none;animation:dim-court .18s ease-out;
+}
+.match-overlay h2{transform:none;text-shadow:none}
+#app:has(#pause-overlay:not(.hidden)) :is(.combat-banner,.touch-controls,.pause-button){visibility:hidden}
+@keyframes dim-court{from{opacity:0}}
+.match-overlay button{
+  display:flex;align-items:center;justify-content:center;gap:.6em;
+  background:linear-gradient(#231c1bf0,#0b090bf5);color:#fff5de;
+  border:max(1px,.08em) solid #f7d99e;border-radius:.29em;
+  box-shadow:inset 0 0 0 1px #0008,0 .14em 0 #180c09,0 .23em .6em #07030566;
+  letter-spacing:.065em;text-shadow:0 .1em .13em #000;font-size:1em;
+}
+.match-overlay button svg{
+  width:1.16em;height:1.16em;flex:none;fill:none;stroke:currentColor;
+  stroke-linecap:round;stroke-linejoin:round;stroke-width:2;pointer-events:none;
+}
+.match-overlay button.match-action{
+  font:400 1.34em/1 var(--display);letter-spacing:.045em;color:#fffbe7;
+  border-color:#fff4bf;gap:.32em;text-shadow:0 .065em #842d0a,0 0 .22em #912907;
+  background:linear-gradient(#ffca54 0%,#ff9b1d 44%,#ea610b 100%);
+  box-shadow:inset 0 1px 0 #fff7b1,0 .11em #822f0a,0 .19em .35em #10070a88;
+}
+.match-action svg{max-width:.92em;filter:drop-shadow(0 .065em #9a3908)}
+.match-overlay button:hover,.match-overlay button:focus-visible{border-color:#fff;background-color:#594017;translate:0 -1px}
+.match-overlay button:active{translate:0 2px}
+.recess{
+  display:grid;justify-items:center;font-size:min(3.75dvh,5.6vw,38px);
+  animation:take-break .27s cubic-bezier(.16,.85,.3,1.2);
+}
+@keyframes take-break{from{transform:translateY(.75em) scale(.94)}}
+#pause-overlay[inert]{visibility:hidden}
+#pause-title{
+  display:flex;align-items:center;gap:.11em;font:400 min(4.9em,22vw)/.98 "Bebas Neue",var(--display);
+  letter-spacing:.025em;filter:drop-shadow(.03em .032em #6a2106) drop-shadow(0 .04em .08em #13070185);
+}
+#pause-title span{
+  padding:0 .03em;transform:skewX(-13deg);
+  color:transparent;background:linear-gradient(#fff9d6 12%,#ffe7a0 47%,#ffae32 83%);background-clip:text;
+}
+.school-bell{width:.93em;height:.93em;transform-origin:50% 15%;transform:rotate(14deg);animation:school-bell .68s ease-out}
+@keyframes school-bell{0%{transform:rotate(-26deg)}35%{transform:rotate(34deg)}65%{transform:rotate(3deg)}}
+#pause-detail{
+  display:flex;align-items:center;gap:.7em;margin:.62em 0 1.2em;letter-spacing:.105em;
+  text-shadow:0 2px 4px #070000;text-transform:uppercase;font-size:.88em;line-height:1.1;
+}
+#pause-detail b{display:flex;align-items:center;gap:.7em;color:#ffcf63}
+#pause-detail b:before,#pause-detail b:after{content:"";width:.27em;height:.27em;transform:rotate(45deg);background:currentColor}
+.recess-menu{width:11.6em;display:grid;gap:.54em}
+.recess-menu button{height:2.18em;padding:0 .88em;justify-content:start}
+.recess-menu .match-action{justify-content:center;height:2.12em;margin-bottom:.14em}
+.recess-menu button b{margin-left:auto;color:#ffcd5b}
+.recess-menu button:not(.match-action) svg{color:#ffda93}
+#sound-button[aria-pressed=true] .sound-off,#sound-button[aria-pressed=false] .sound-on{display:none}
+#sound-button[aria-pressed=false] b{color:#cec4b7}
+
+/* The final edition. Dimensions scale with the sheet, including the printed type. */
+.match-report{width:32em;font-size:min(2.24vw,4.15dvh,40px);display:grid;gap:1.34em}
+.newspaper{
+  --ink:#241f19;--print:#f8f1df;color:var(--ink);font-family:Georgia,"Times New Roman",serif;
+  display:grid;grid-template-columns:27% 1fr;column-gap:.9em;
+  padding:.68em 1em .95em;position:relative;transform:rotate(-1.4deg);
+  background:
+    radial-gradient(#67390712 .65px,transparent .9px) 0 0/3px 3px,
+    linear-gradient(101deg,#eddfc5,transparent 14% 88%,#ecddbf),var(--print);
+  box-shadow:inset 0 0 0 1px #fff9,0 2px #d8c5a5,0 .35em 1em #090305b0;
+  animation:deliver-paper .45s cubic-bezier(.15,.8,.24,1.07);
+}
+@keyframes deliver-paper{from{transform:translateY(10%) rotate(-9deg) scale(.65);opacity:0}}
+.newspaper header,#result-headline{grid-column:1/-1;text-align:center}
+.masthead{
+  display:flex;align-items:center;justify-content:center;gap:.42em;
+  font:bold 1.97em/1.05 Georgia,"Times New Roman",serif;letter-spacing:-.055em;
+}
+.masthead:before,.masthead:after{content:'';flex:1;height:.09em;border-block:1px solid}
+.dateline{
+  display:flex;justify-content:space-between;align-items:center;margin-top:.5em;padding:.24em 0;
+  font:700 .59em/1.2 var(--label);letter-spacing:.13em;text-transform:uppercase;
+  border-top:3px double;border-bottom:1px solid;
+}
+.dateline span{min-width:25%;text-align:left}
+.dateline span:last-child{text-align:right}
+#result-headline{
+  margin:.35em 0 .41em;font:400 1.88em/1.12 var(--display);letter-spacing:.006em;text-wrap:balance;
+}
+.press-photo{
+  position:relative;overflow:hidden;height:7.45em;background:radial-gradient(#fff7e6,#b2a795);
+  outline:1px solid;outline-offset:2px;margin:3px;
+}
+.press-photo img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 24%;filter:grayscale(1) contrast(1.13);mix-blend-mode:multiply}
+.press-photo:after{
+  content:"";position:absolute;inset:0;background:radial-gradient(#120c0480 .6px,transparent 1px) 0 0/3px 3px;opacity:.5;
+}
+.result-copy{display:grid;grid-template-rows:auto 1fr;border-block:1px solid}
+#result-score{
+  display:grid;grid-template-columns:1fr auto 1fr;align-items:center;text-align:center;
+  padding:.43em 0 .5em;border-bottom:3px double;
+}
+#result-score small{display:block;text-transform:uppercase;letter-spacing:.14em;font:700 .62em/1.3 var(--label)}
+#result-score span{font:400 1em/1.4 "Bebas Neue",var(--display);letter-spacing:.035em;white-space:nowrap}
+.scoreline{display:flex;align-items:center;gap:.2em;font:400 1.88em/1 var(--display)}
+.scoreline b{font-weight:400}
+.result-story{display:grid;grid-template-columns:1fr auto;align-items:center;gap:.95em;padding:.55em .43em .48em 0}
+#result-kicker{margin:0 0 .2em;font-size:.94em;line-height:1.1}
+#result-subtitle{font:italic .77em/1.18 Georgia,"Times New Roman",serif;text-wrap:pretty}
+#result-title{
+  font:400 1.68em/1 "Bebas Neue",var(--display);white-space:nowrap;
+  letter-spacing:.045em;padding:.19em .33em .1em;transform:rotate(-10deg);
+  color:#a7281e;border:.08em solid;border-radius:.12em;
+  outline:1px solid;outline-offset:-.16em;mix-blend-mode:multiply;
+  animation:print-verdict .24s .38s both cubic-bezier(.12,.8,.2,1.32);
+}
+[data-outcome=win] #result-title{color:#116344}
+@keyframes print-verdict{from{opacity:0;transform:rotate(-15deg) scale(1.9)}}
+.result-actions{display:flex;justify-content:center;align-items:center;gap:.68em;animation:press-actions .25s .2s backwards}
+@keyframes press-actions{from{transform:translateY(.5em);opacity:0}}
+.result-actions button{height:2.35em;width:10.25em;font-size:.91em}
+.result-actions button.match-action{height:2.12em;width:8em;font-size:1.15em}
+@media(max-height:520px) and (orientation:landscape){
+  .recess{font-size:4.03dvh}
+  .recess-menu{width:12.4em}
+  .match-report{font-size:min(2.75vw,4.35dvh)}
+  .dateline{font-size:.72em}
+  #result-subtitle{font-size:.84em}
+}
+@media(max-aspect-ratio:6/5) and (min-aspect-ratio:9/10){
+  .match-report{font-size:2.8vw}
+}
+@media(max-aspect-ratio:9/10){
+  .match-report{font-size:min(2.85vw,2.32dvh);gap:1.8em}
+  .newspaper{grid-template-columns:40% 1fr;row-gap:.7em;padding:1.2em;transform:rotate(-.9deg)}
+  .masthead{font-size:2.75em}
+  .dateline{font-size:.92em;letter-spacing:.06em}
+  #result-headline{font-size:2.75em;margin:.16em 0}
+  .press-photo{height:12em}
+  .result-copy{display:contents}
+  .result-story{grid-area:3/2;grid-template-columns:1fr;gap:.3em;padding:.3em 0 .8em}
+  #result-kicker{font-size:1.55em}
+  #result-subtitle{font-size:1.23em}
+  #result-title{justify-self:center;font-size:2.12em}
+  #result-score{grid-column:1/-1;border-top:1px solid;font-size:1.51em}
+  .result-actions{font-size:1.57em;gap:.52em}
+  .result-actions button.match-action{font-size:1.04em;height:2.48em}
+  .result-actions button{height:2.78em}
+}
 .help-card{width:min(660px,95vw);position:relative}
 .close-button{position:absolute;top:8px;right:12px;font-size:28px;z-index:1}
 .control-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 1.5em;margin:1em auto 1.4em}
 .control-grid div{display:flex;justify-content:space-between;align-items:center;gap:.6em;padding:.52em 0;border-bottom:1px solid #ffffff22}
 .control-grid b{color:#ffdf92}
-.mobile-note{display:none}
+.phone-help{
+  width:min(92vw,200dvh,960px);padding:3dvh min(3vw,6dvh) 2.3dvh;
+  font-size:clamp(12px,min(1.97vw,3.92dvh),21px);
+}
+.phone-help h2{margin:0;font-size:1.68em}
+.phone-help .close-button{
+  display:grid;place-items:center;top:.16em;right:.32em;width:1.55em;height:1.55em;
+  padding:0;font:400 1.8em/1 Arial,sans-serif;color:#ffe2a1;
+}
+.phone-controls{display:grid;grid-template-columns:1fr 1.22fr;gap:4%;text-align:left;margin:.93em 0 .7em}
+.phone-controls h3{font-size:1em;line-height:1.2;border-bottom:1px solid #ffca6f80;padding-bottom:.42em}
+.phone-controls dl{
+  display:grid;grid-template-columns:max-content 1fr;gap:0 1.1em;
+  align-items:stretch;margin:0;font-size:1em;line-height:1.18;
+}
+.phone-controls dt,.phone-controls dd{
+  margin:0;display:flex;align-items:center;min-height:2.17em;
+  border-bottom:1px solid #fff2;padding:.22em 0;
+}
+.phone-controls dt{color:#ffda94;letter-spacing:.03em}
+.phone-controls dd{color:#f3eff9}
+.phone-controls .punch-tip{color:#ffab5e}
+.phone-controls .kick-tip{color:#81ceff}
+.phone-controls .grab-tip{color:#9fea80}
+.phone-help p.touch-tip{font:700 1em/1.2 var(--label);color:#ffdfa2;margin:.7em 0 .35em}
+.phone-help p.credits{font:400 max(10px,.74em)/1.2 Arial,sans-serif;color:#c2b9b4;margin:.55em 0 0}
+@media(max-aspect-ratio:13/10){
+  .phone-help{font-size:clamp(14px,3.8vw,19px);width:min(92vw,560px);padding:1.15em}
+  .phone-controls{grid-template-columns:1fr;gap:1em}
+}
 .touch-controls{position:absolute;bottom:10vh;inset-inline:3vw;display:flex;justify-content:space-between;align-items:end;pointer-events:none;--key:clamp(37px,min(8vw,11.5vh),74px)}
 .touch-controls button{width:var(--key);height:var(--key);border:1px solid #fff7;border-radius:50%;background:#0a1026bd;pointer-events:auto;user-select:none;touch-action:none;padding:0;font-size:calc(.24 * var(--key));letter-spacing:0}
 .touch-controls button:active{background:#a95016df}
-#app:has(.power-player .full) .touch-actions .super-touch{
+.touch-controls.charged .super-touch{
   color:#1f1726;background:linear-gradient(#ffef85,#ffa625);box-shadow:0 0 17px #ffb1249e
 }
 .touch-movement,.touch-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
@@ -275,22 +455,21 @@ body.cinematic .pause-button,body.cinematic .touch-controls{visibility:hidden}
 .touch-movement button:nth-child(2){grid-area:2/3}
 .touch-movement button:nth-child(3){grid-area:1/2}
 .touch-movement button:nth-child(4){grid-area:2/2}
-.touch-actions button:nth-child(1){grid-area:2/2;border-color:var(--gold)}
-.touch-actions button:nth-child(2){grid-area:2/3;border-color:var(--gold)}
-.touch-actions button:nth-child(3){grid-area:2/1}
-.touch-actions button:nth-child(4){grid-area:1/3;color:var(--gold);border-color:var(--gold)}
-@media(pointer:coarse){.mobile-note{display:block}}
+.touch-actions .action-punch{grid-area:2/2;border-color:var(--gold)}
+.touch-actions .action-kick{grid-area:2/3;border-color:var(--gold)}
+.touch-actions .action-grab{grid-area:2/1}
+.touch-actions .action-super{grid-area:1/3;color:var(--gold);border-color:var(--gold)}
 @media(max-height:520px) and (orientation:landscape){
   .select-shell{width:min(54vw,97vh);gap:1.35vh;padding:1.6vh}
   .roster-card{aspect-ratio:.82}
-  .roster-card b{font-size:8px}
-  .tabs button,.option-button{padding:.13em .54em}
+  .tabs{font-size:min(2.23vw,3.85vh)}
+  .tabs button{padding:.3em .08em}
+  .option-button{padding:.2em .54em}
   #fight-button{padding:.28em}
   .select-nav{top:1vh}
   .text-button{font-size:13px}
-  #footer-note{font-size:9px;bottom:1vh}
   .school{font-size:10px}
-  .glass-panel{padding:14px}
+  .glass-panel:not(.phone-help){padding:14px}
   .help-card p{margin:.5em 0}
   .control-grid{margin:.5em 0}
   .control-grid div{padding:.28em 0}
@@ -303,12 +482,9 @@ body.cinematic .pause-button,body.cinematic .touch-controls{visibility:hidden}
   .select-shell{width:94vw;gap:1.4vh;padding:3vw;margin-top:8vh}
   .tabs{font-size:4vw}
   .roster-card{aspect-ratio:.74}
-  .roster-card b{font-size:2.3vw}
   .selected-profile{width:50%;bottom:auto;top:10vh}
   .selected-profile small,.selected-profile span{font-size:2.6vw}
   .selected-profile b{font-size:5.1vw}
-  #footer-note{font-size:10px;padding:0 5vw}
-  .asset-credit{display:block;margin-top:4px}.asset-credit:before{content:''}
   .hud{inset:2vh 2vw 3vh;grid-template-columns:1fr 21vw 1fr;--face:8vw}
   .fighter-hud{padding:0}.fighter-hud img{display:none}
   .hud-name-row{font-size:3.35vw}
@@ -322,67 +498,102 @@ body.cinematic .pause-button,body.cinematic .touch-controls{visibility:hidden}
   .roster-grid{grid-template-columns:repeat(3,1fr);gap:1.4vw}
   .roster-card{aspect-ratio:1.02}
   .roster-card img{object-position:50% 24%}
-  .roster-card b{font-size:3.05vw}
-  .roster-card .roster-nick{font-size:2.35vw}
   .picked-player::before,.picked-cpu::after{font-size:2.7vw}
 }
 @media(max-aspect-ratio:97/100) and (min-aspect-ratio:2/3){
   .select-shell{width:76vw;margin-top:16vh;gap:1vh;padding:1.6vw}
   .roster-grid{grid-template-columns:repeat(6,1fr)}
   .roster-card{aspect-ratio:.88}
-  .roster-card b{font-size:1.5vw}
   .tabs{font-size:2.5vw}
   .selected-profile span{display:none}
   .selected-profile b{font-size:3.3vw}
   .selected-profile small{font-size:2vw}
 }
-/* Android app touch layout (not active in the desktop/browser build). */
-.android-joystick,.android-actions{display:none}
-body.android-app .touch-controls{
-  inset:auto 0 0 0;bottom:max(10px,env(safe-area-inset-bottom,0px));
-  padding:0 max(18px,env(safe-area-inset-right,0px)) 0 max(18px,env(safe-area-inset-left,0px));
-  align-items:flex-end;pointer-events:none;
-  --stick:clamp(96px,30vh,132px);--abtn:clamp(50px,16.5vh,76px);
+/* A WebView game is sized in CSS pixels, including when Android density changes. */
+body.android-app{
+  -webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent;
+  user-select:none;overscroll-behavior:none;
+  --safe-x:max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));
 }
-body.android-app .touch-movement,body.android-app .touch-actions{display:none}
-body.android-app .android-joystick{
-  position:relative;display:block;flex:0 0 auto;width:var(--stick);height:var(--stick);margin:0 0 4px 2px;border-radius:50%;
-  border:2px solid #ffe2ae9e;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
-  background:radial-gradient(circle at 50% 44%,#ffb84d2e 0%,#2a1614b8 46%,#0b0b1fcc 100%);
-  box-shadow:0 10px 24px #000a,inset 0 0 24px #0007,0 0 0 5px #ffffff0b;
-  transition:border-color .16s ease,box-shadow .16s ease;
+.android-app .select-nav{inset-inline:max(2vw,var(--safe-x))}
+.android-app .match-overlay button{white-space:nowrap}
+@media(orientation:landscape){
+  .android-app .select-shell{width:min(55vw,104dvh);gap:1.55dvh;padding:2dvh}
+  .android-app .tabs{font-size:min(2.16vw,4dvh);letter-spacing:.03em}
+  .android-app .tabs button{padding:.35em .08em;letter-spacing:.04em;line-height:1.16}
+  .android-app .match-settings{font-size:min(2.1vw,3.8dvh)}
+  .android-app .option-button{padding:.26em .65em}
+  .android-app #fight-button{font-size:clamp(16px,5dvh,35px);padding:.38em}
+  .android-app .roster-card b{font-size:15.3cqw}
+  .android-app .selected-profile{width:22.5vw}
+  .android-app .selected-profile span{font-size:min(1.25vw,2.35dvh)}
+  .android-app .match-report{
+    font-size:min(2.68vw,4dvh);gap:1.28em;
+    max-width:calc(100vw - var(--safe-x)*2 - 1em);
+  }
+  .android-app .result-actions{font-size:1.15em}
+  .android-app .result-actions button{height:2.7em}
+  .android-app .result-actions .match-action{height:2.32em}
+  .android-app .dateline{font-size:.71em}
+  .android-app #result-subtitle{font-size:.85em}
+  .android-app #result-score small{font-size:.73em}
+  .android-app .recess-menu{width:13em}
+  .android-app .recess-menu button:not(.match-action){height:2.42em}
+  .android-app .recess{font-size:min(3.83dvh,5.4vw,38px)}
+  .android-app .hud{inset-inline:max(var(--safe-x),2.7vw);align-content:start}
+  .android-app .arena-caption{position:static;grid-area:2/2;justify-self:center;translate:none;margin-top:1vh}
+  .android-app #stage-label{display:none}
+  .android-app .pause-button{position:relative;width:clamp(32px,8vh,50px);height:clamp(25px,6vh,40px);border-radius:4px}
+  .android-app .pause-button:before{content:'';position:absolute;inset:-9px}
+  /* Use the space alongside the two round markers, clear of the portraits. */
+  .android-app .power{
+    position:static;align-self:end;display:flex;align-items:center;gap:.5em;
+    width:calc(100% - var(--face) - 3vw - 6vh);height:3.55vh;font:400 clamp(9px,2.48vh,20px)/1 "Bebas Neue",var(--display);
+  }
+  .android-app .power-player{grid-area:1/1;justify-self:end}
+  .android-app .power-cpu{grid-area:1/3;justify-self:start;flex-direction:row-reverse}
+  .android-app .fighter-hud,.android-app .match-center{grid-row:1}
+  .android-app .left-hud{grid-column:1}
+  .android-app .right-hud{grid-column:3}
+  .android-app .meter-track{flex:1;margin:0;height:clamp(5px,1.46vh,12px)}
 }
-body.android-app .android-joystick::before{content:'';position:absolute;inset:11%;border-radius:50%;border:1px dashed #ffffff2e;pointer-events:none}
-body.android-app .android-joystick.active{
-  border-color:#ffd47a;
-  box-shadow:0 10px 24px #000a,inset 0 0 28px #0008,0 0 0 5px #ffcf681f,0 0 22px #ffb43a3d;
+.android-joystick,.android-app .touch-movement{display:none}
+.android-app .touch-controls{
+  --stick:clamp(96px,min(23vw,31dvh),198px);
+  --abtn:clamp(48px,min(11vw,15.5dvh),88px);
+  --spacing:clamp(6px,1.9dvh,13px);
+  inset:auto max(4.5vw,var(--safe-x),20px) max(6.8dvh,env(safe-area-inset-bottom,0px),12px) max(6vw,var(--safe-x),24px);
+  align-items:center;touch-action:none;
 }
-body.android-app .joystick-knob{
-  position:absolute;left:50%;top:50%;width:44%;height:44%;border-radius:50%;pointer-events:none;will-change:transform;
-  transform:translate(-50%,-50%);
-  background:radial-gradient(circle at 36% 30%,#fff7cf 0%,#ffd465 30%,#f5932d 66%,#b64f13 100%);
-  box-shadow:0 5px 12px #0009,inset 0 -4px 7px #7c2d0c80,inset 0 3px 6px #fff5b580,0 0 16px #ffb23a4d;
+.android-app .android-joystick{
+  display:block;position:relative;width:var(--stick);height:var(--stick);border-radius:50%;
+  pointer-events:auto;touch-action:none;border:1px solid #ffefbd72;
+  background:radial-gradient(closest-side,#29190863,#120c08a3);
+  box-shadow:inset 0 1px 6px #1208054a,0 2px 6px #10080538;
 }
-body.android-app .android-actions{
-  display:grid;grid-template-columns:repeat(2,var(--abtn));grid-template-rows:repeat(2,var(--abtn));
-  gap:clamp(6px,1.4vh,12px);align-items:center;justify-items:center;pointer-events:none;
+.android-joystick.active{border-color:#ffda80}
+.joystick-knob{
+  position:absolute;left:50%;top:50%;width:44%;height:44%;border-radius:50%;
+  transform:translate(-50%,-50%);pointer-events:none;
+  background:radial-gradient(circle at 43% 30%,#ffe4a1,#ffbe54 48%,#e27e1a 95%);
+  box-shadow:inset 0 1px 2px #fff8c6b3,0 3px 6px #1d0d0573;
 }
-body.android-app .android-actions button{
-  width:var(--abtn);height:var(--abtn);padding:0;border-radius:50%;display:grid;place-items:center;
-  border:2px solid #fff9;color:#fff;font-weight:800;font-size:clamp(10px,2.55vh,15px);line-height:1;letter-spacing:.02em;
-  text-shadow:0 2px 4px #0009;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
-  background:radial-gradient(circle at 35% 26%,#ffffff66 0%,#ffffff1a 34%,transparent 56%),radial-gradient(circle at 50% 112%,#00000045 0%,transparent 55%),linear-gradient(180deg,var(--btn-a),var(--btn-b));
-  box-shadow:0 5px 12px #0009,inset 0 0 0 2px #0002,inset 0 -7px 10px #0003;
-  transition:transform .07s ease,filter .07s ease;
+.android-app .android-actions{grid-template-columns:repeat(2,var(--abtn));gap:var(--spacing)}
+.android-app .android-actions button{
+  grid-area:auto;display:grid;place-items:center;width:var(--abtn);height:var(--abtn);
+  border:clamp(1px,.36vh,2px) solid var(--rim);color:#fff8e7;
+  font:400 calc(.285 * var(--abtn))/1 "Bebas Neue",var(--display);letter-spacing:.045em;
+  background:linear-gradient(#ffffff0e,#0002),var(--fill);
+  box-shadow:0 2px 5px #12090452,inset 0 0 7px #0002;text-shadow:0 1px 2px #140c03cc;
+  transition:transform .075s,filter .075s;
 }
-body.android-app .android-actions button:active,body.android-app .android-actions button.pressed{transform:scale(.92);filter:brightness(1.2)}
-body.android-app .android-actions .action-grab{--btn-a:#58dc74;--btn-b:#158a3a}
-body.android-app .android-actions .action-super{--btn-a:#ffd85c;--btn-b:#b16d0a;color:#251305;border-color:#fff3c4;text-shadow:0 1px 0 #fff7}
-body.android-app .android-actions .action-punch{--btn-a:#ffab45;--btn-b:#c9520e}
-body.android-app .android-actions .action-kick{--btn-a:#4ea6ee;--btn-b:#1456a3}
-#app:has(.power-player .full) .android-actions .super-touch{
-  color:#251305;background:radial-gradient(circle at 35% 26%,#fffbe0 0%,#ffe06a 35%,#ff9f1c 100%);
-  box-shadow:0 0 22px #ffb124d9,0 5px 12px #0009,inset 0 0 0 2px #fff8;animation:superPulse 1.05s ease-in-out infinite;
+.android-actions .action-grab{--fill:#337e22ce;--rim:#a4ee72}
+.android-actions .action-super{--fill:#2f2b2bc9;--rim:#d0c4ac}
+.android-actions .action-punch{--fill:#b76012dc;--rim:#ffca6c}
+.android-actions .action-kick{--fill:#165b97d6;--rim:#85c7ff}
+.android-app .android-actions button.pressed{transform:scale(.91);filter:brightness(1.45)}
+.android-app .touch-controls.charged .action-super{
+  --rim:#fff2b3;color:#31130a;text-shadow:0 1px #fff6;
+  background:linear-gradient(#ffed8b,#ff9e17);box-shadow:0 0 13px #ffb124d9;
 }
-@keyframes superPulse{50%{box-shadow:0 0 30px #ffcc4d,0 5px 12px #0009,inset 0 0 0 2px #fff}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

@@ -1,8 +1,6 @@
 import {paint} from './gud-art.js';
 import {seeded,buildSchool,bloodMoon,fractures,mist,flare,sealGlyph} from './campus-art.js';
 
-const tau=Math.PI*2;
-const clamp=x=>Math.max(0,Math.min(1,x));
 
 // A broken column of moonlight and reflected window bars, distorted in
 // world space. The floor never renders the scene a second time.

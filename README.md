@@ -26,13 +26,13 @@ Then open `http://localhost:8080`.
 
 ## What's in Build 0.5
 
-- The six fighters are Chandra Mohan (Kesari King), Sahil (Bodybuilder), Sanjay Biswas (Bapuu Fan), Geet Avinash (Director Babu), S.K.T. and Bihu (Bhubhu).
+- The six fighters are Kesari King, Bodybuilder, Bapuu Fan, Director Babu, S.K.T. and Bhubhu.
 - The picker shows the full roster and 3D previews on landscape screens. Use the player and CPU tabs to choose either fighter.
-- Chandra Mohan uses the supplied 101-joint KinemIQ character. Sahil, Sanjay Biswas, Geet Avinash, S.K.T. and Bihu use their own 65-joint models with individual combat animations. See [the animation pipeline](docs/CHARACTER-PIPELINE.md) for the source files, baking command and fallback behavior.
+- Kesari King uses the supplied 101-joint KinemIQ character. The other five fighters use their own 65-joint models with individual combat animations. See [the animation pipeline](docs/CHARACTER-PIPELINE.md) for the source files, baking command and fallback behavior.
 - Fighters dynamically orient toward their opponent with a slight camera-side bias for a readable three-quarter combat profile; the camera never drives fighter facing. A perspective three-quarter camera reveals playground depth while preserving 2.5D movement.
 - One environment only: the School Playground. The Science Lab and Classroom are removed from the stage registry, selection flow and runtime environment loader.
 - The playground is a deeper Three.js environment with a school façade, recessed windows, central entrance and veranda, boundary wall and fencing, trees, planters, benches, basketball hoops, tiled apron and court markings. It uses actual 3D geometry rather than a flat school photograph.
-- A low-poly crowd stands on the apron outside the playable lane, behind and beside the court. The spectators keep hopping and hold boards; after each round the boards show the winner's nickname.
+- A crowd of 97 spectators cheers from two staggered rows along the back and both sides of the court. Their signs show the winner’s nickname after each round and reset when the next round starts.
 - The character-selection screen identifies the School Playground as the only arena; there is no stage cycling control.
 - Single-player versus CPU with Easy / Normal / Hard difficulty.
 - 2.5D side-view combat, movement, jump, crouch, blocking, punch, kick, grab, and meter-charged super.
@@ -48,11 +48,12 @@ Then open `http://localhost:8080`.
 | CPU difficulty | `1` Easy, `2` Normal, `3` Hard |
 | Start match | `Enter` |
 | Move | `A` / `D` or `←` / `→` |
-| Jump | Tap `W` or `↑`. Hold toward a nearby rival to cross over. |
+| Jump | Tap `W` or `↑`. Hold forward to jump toward your rival and land on the same side. |
 | Crouch | `S` or `↓` |
 | Block | Hold `Shift` |
 | Punch | `J` |
 | Punch chain | `J`, `J`, `J` for jab, cross and uppercut |
+| Kick and mixed chains | `K, K, K`, `J, J, K` or `K, J, K`. Tap ahead to queue up to two follow-ups. |
 | Low jab | `↓` + `J`, then `J` for uppercut |
 | Lunging cross | Toward the rival + `J` |
 | MMA kick | `K` |
@@ -61,14 +62,19 @@ Then open `http://localhost:8080`.
 | Leg sweep | `↓` + `K` |
 | Triple shoulder throw | Tap `I` once up close, even against a block. Each landing takes 4 HP (12 total). |
 | Super | `L` or `Space` when the meter is full |
-| Chandra’s Bolo Zubaan Kesari | Use Super on the ground. The spray follows the rival across the arena for 40 HP or 2 HP through a block. |
-| Legendary Super Sahil | Sahil powers up, sends waves across the ground and tears the school apart above the rival. Six 3 HP hits lead to a 22 HP crush. A guard held at activation limits damage to 2 HP and prevents launch. |
-| Sanjay’s Reanimation Jutsu | Sanjay draws M. Bapu in the air. Four laser hits deal 4 HP each. The 24 HP finisher launches the rival. A guard held at activation reduces the entire move to 2 HP and prevents the launch. |
+| Kesari King’s Bolo Zubaan Kesari | Use Super on the ground. The spray follows the rival across the arena for 40 HP or 2 HP through a block. |
+| Legendary Super Bodybuilder | Bodybuilder powers up, sends waves across the ground and tears the school apart above the rival. Six 3 HP hits lead to a 22 HP crush. A guard held at activation limits damage to 2 HP and prevents launch. |
+| Bapuu Fan’s Reanimation Jutsu | Bapuu Fan draws M. Bapu in the air. Four laser hits deal 4 HP each. The 24 HP finisher launches the rival. A guard held at activation reduces the entire move to 2 HP and prevents the launch. |
 | S.K.T.’s Gud Meteor | The gud lands on the rival anywhere in the arena. The whirlwind juggles them three times before one 40 HP hit. It breaks guard within kicking distance. Farther away, a guard prevents the lift and reduces the hit to 2 HP. |
-| Bihu’s Arduino Ka Jhatka | Six wires trap the rival. Six shocks deal 3 HP each, followed by a 22 HP launch. A guard held at activation limits the hit to 2 HP and stops the launch. |
-| Geet’s Domain Expansion · Malevolent Campus | The school rises from dark water. Ten 2 HP hits lead into a 20 HP cross-slash. A guard held at activation limits the move to 2 HP and prevents launch. |
-| Pause | `Esc` |
+| Bhubhu’s Arduino Ka Jhatka | Six wires trap the rival. Six shocks deal 3 HP each, followed by a 22 HP launch. A guard held at activation limits the hit to 2 HP and stops the launch. |
+| Director Babu’s Domain Expansion · Malevolent Campus | The school rises from dark water. Ten 2 HP hits lead into a 20 HP cross-slash. A guard held at activation limits the move to 2 HP and prevents launch. |
+| Pause or resume | `Esc` or the pause button on the court |
 
+### Recess and match results
+
+Recess freezes the match, including the clock. Open Controls to check a move, then close it to return to Recess. Sound toggles the announcer, attacks and super clips. Graphics starts on Auto, which adapts the render quality during play. Smooth keeps the render scale at 70% and turns off bloom. These choices carry over to rematches until you reload the page.
+
+The first fighter to win two rounds makes the front page of *The Scottish Times*. The report shows the winner’s portrait, the final score and whether the match ended by knockout, time or sudden death. Choose Rematch to keep the fighters and CPU level, or Character Select to change them.
 
 ### Damage and recovery
 
@@ -82,17 +88,21 @@ Then open `http://localhost:8080`.
 | Air kick | 8 | Knockdown and recovery |
 | Sweep | 8 | Low fall and recovery |
 
-A complete jab, cross and uppercut takes 20 HP. Hitting an airborne rival also causes a fall. Fighters cannot attack or take another hit while down or rising. The three-part grab resolves its own landings.
+A complete jab, cross and uppercut takes 20 HP. Hitting an airborne rival also causes a fall. Fighters are protected while flat on the ground. A punch or kick can connect as the torso comes up. Hold Shift during recovery to guard against an incoming strike. The three-part grab resolves its own landings.
 
-Each fighter faces the opponent when casting a super, including immediately after a side swap. Geet brings his index fingertips together as the camera moves to the opponent’s viewpoint for the Domain Expansion line. The Malevolent Shrine line accompanies the campus rising. Kesari King’s full six-second Vimal jingle ends as he releases the spray.
+Only clean hits charge Shakti. Both fighters earn 7 for a jab, 8 for a cross and 11 for an uppercut. A regular kick earns 10, a flying kick earns 12 and each throw landing earns 4. Supers cost 100 and do not recharge the meter.
 
-Every super reaches across the entire arena. Gud Meteor and Bolo Zubaan Kesari each run for about 9.8 seconds, including a 1.6-second name banner. The hit lands 7.3 seconds after activation. Legendary Super Sahil, Reanimation Jutsu, Arduino Ka Jhatka and Malevolent Campus each run for 8.8 seconds plus a brief hit stop. Their banners last 1.3 seconds and their launches start at 7 seconds. Sahil roars at 3.5 seconds and the first brick hits at 5.4 seconds. Geet’s slash barrage begins at 4.8 seconds. Sanjay’s beams start at 5.8 seconds. Bihu’s upload starts at 3 seconds and the short circuit fires at 5.2 seconds.
+All CPU levels can guard while getting up and spend a full meter at the first legal opportunity, even across the court. Easy gives you more time to react between attacks. Normal blocks and counters more often and follows up more hits with combos. Hard closes distance during knockdowns, counters after blocking, intercepts jumps and uses throws against a held guard. The same damage, reach and combo limits apply to both fighters.
+
+Each fighter faces the opponent when casting a super, including immediately after a side swap. Director Babu brings his index fingertips together as the camera moves to the opponent’s viewpoint for the Domain Expansion line. The Malevolent Shrine line accompanies the campus rising. Kesari King’s full six-second Vimal jingle ends as he releases the spray.
+
+Every super reaches across the entire arena. Gud Meteor and Bolo Zubaan Kesari each run for about 9.8 seconds, including a 1.6-second name banner. The hit lands 7.3 seconds after activation. Legendary Super Bodybuilder, Reanimation Jutsu, Arduino Ka Jhatka and Malevolent Campus each run for 8.8 seconds plus a brief hit stop. Their banners last 1.3 seconds and their launches start at 7 seconds. Bodybuilder roars at 3.5 seconds and the first brick hits at 5.4 seconds. Director Babu’s slash barrage begins at 4.8 seconds. Bapuu Fan’s beams start at 5.8 seconds. Bhubhu’s upload starts at 3 seconds and the short circuit fires at 5.2 seconds.
 
 Movement, attacks, pause, help, touch controls and the CPU are locked during every super. The round clock stops as well. A guard held before the super starts still applies unless Gud Meteor catches you up close. New button presses during the animation are discarded.
 
 ### Roster order
 
-01 Chandra Mohan (Kesari King) · 02 Sahil (Bodybuilder) · 04 Sanjay Biswas (Bapuu Fan) · 11 Geet Avinash (Director Babu) · 14 S.K.T. · 21 Bihu (Bhubhu).
+01 Kesari King · 02 Bodybuilder · 04 Bapuu Fan · 11 Director Babu · 14 S.K.T. · 21 Bhubhu.
 
 ## School playground reference
 
@@ -116,4 +126,4 @@ Run `npm run test:e2e -- --workers=1` with Playwright Chromium installed. On Lin
 
 ## Scope
 
-The game supports local single-player CPU matches on one stylised playground. Chandra Mohan, Sahil, Sanjay Biswas, S.K.T., Bihu and Geet Avinash have signature super sequences. Online multiplayer, accounts, story mode and recorded teacher dialogue are outside this build.
+The game supports local single-player CPU matches on one stylised playground. Each fighter has a signature super sequence. Online multiplayer, accounts, story mode and recorded teacher dialogue are outside this build.

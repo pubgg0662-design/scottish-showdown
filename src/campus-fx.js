@@ -1,7 +1,6 @@
 import {paint} from './gud-art.js';
 import {seeded,fractures,impactInk,flare} from './campus-art.js';
 
-const tau=Math.PI*2;
 const unit=x=>Math.max(0,Math.min(1,x));
 
 // One ribbon contains the tapered core, colored blade and translucent

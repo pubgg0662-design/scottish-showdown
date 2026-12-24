@@ -6,9 +6,96 @@ export const durations = {
   walkForward:1.0, walkBackward:1.12, crouching:.22, blocking:.14,
   jumpRise:.72, airKick:.48, knockdown:1.45, getUp:.82, punch:.39, cross:.48, uppercut:.64, kick:.66,
   flyingKick:.84, sweep:.79, swept:1.08, grab:.4, throw:1.02, thrown:1.02, throwLink:.42, thrownLink:.42,
-  idleCombat:8.15, superAttack:1.05, hitReaction:.3, victory:1.4, defeat:1.26,
+  idleCombat:8.15, kneelingGuard:8.15, superAttack:1.05, hitReaction:.3, victory:1.4, defeat:1.26,
   kesari:kesari.duration, gudMeteor:gud.duration, churaToss:gud.duration-gud.lift
 };
+
+// Holding Down is a half-kneel. Build it once per mixer in the rig's +Z
+// fighting lane, before the fighter is scaled, turned or mirrored.
+function kneelingGuard(T,model,idle,kinemiq) {
+  const clip=idle.clone();
+  clip.name='kneelingGuard';
+  const tracks=new Map(clip.tracks.map(t=>[t.name,t]));
+  const rotation=(pitch,yaw=0,roll=0)=>new T.Quaternion().setFromEuler(new T.Euler(pitch,yaw,roll,'YXZ'));
+  const hips=tracks.get('Hips.quaternion');
+  const original=new T.Quaternion().fromArray(hips.values);
+  const pelvis=rotation(-.07,-.42);
+  const fix=(name,q)=>{
+    const track=tracks.get(name+'.quaternion');
+    track.times=new Float32Array([0]);
+    track.values=new Float32Array(q.toArray());
+  };
+  const relative=(parent,q)=>parent.clone().invert().multiply(q);
+  // Different exports have different joint axes. Align the actual bone
+  // segment to vertical before setting its pitch in the plane of the knee.
+  function segment(child,pitch,yaw,roll){
+    const axis=model.getObjectByName(child).position.clone().normalize();
+    return rotation(pitch,yaw,roll).multiply(new T.Quaternion().setFromUnitVectors(axis,new T.Vector3(0,-1,0)));
+  }
+  fix('Hips',pelvis);
+  const hipPosition=tracks.get('Hips.position');
+  hipPosition.times=new Float32Array([0]);
+  hipPosition.values=hipPosition.values.slice(0,3);
+  hipPosition.values[1]-=.39;
+  // The KinemIQ rig needs less hip flexion than the five Rigbake exports
+  // to rest the knee and the ball of the back foot at the same height.
+  for(const side of ['Left','Right']){
+    const front=side==='Left';
+    const thigh=front?segment('LeftLeg',kinemiq?-1.66:-1.745,.12,.08):segment('RightLeg',-.28,.04,-.1);
+    const shin=front?segment('LeftFoot',.31,.12,-.04):segment('RightFoot',kinemiq?1.81:1.86,.05,0);
+    const shoe=front?rotation(.082,-.58):rotation(.61,-.06).multiply(rotation(.14,.49));
+    fix(side+'UpLeg',relative(pelvis,thigh));
+    fix(side+'Leg',relative(thigh,shin));
+    fix(side+'Foot',relative(shin,shoe));
+    fix(side+'ToeBase',relative(shoe,front?rotation(0,-.58):rotation(.08,.43)));
+  }
+  // Keep the idle's breathing and closed fists. Tip the chest toward
+  // the rival and raise the chin to maintain eye contact from below.
+  function turn(name,delta){
+    const {values}=tracks.get(name+'.quaternion');
+    const q=new T.Quaternion();
+    for(let i=0;i<values.length;i+=4)q.fromArray(values,i).premultiply(delta).toArray(values,i);
+  }
+  turn('Spine',relative(pelvis,rotation(.18).multiply(original)));
+  turn('Neck',rotation(-.26,-.04,.19));
+  turn('RightArm',rotation(.18,-.05,.29));
+  turn('RightForeArm',rotation(-.66));
+  turn('LeftArm',rotation(-.04,.09,.16));
+  turn('LeftForeArm',rotation(-.45,.41,-.12));
+  return clip;
+}
+
+function lowJab(T,punch,crouch,kinemiq) {
+  const low = punch.clone();
+  // Transfer the jab's hip turn to the spine before locking the pelvis.
+  // The punching shoulder then travels down the lane on either side.
+  const turn = low.tracks.find(t=>t.name==='Hips.quaternion').createInterpolant();
+  const spine = low.tracks.find(t=>t.name==='Spine.quaternion');
+  const pelvis = crouch.tracks.find(t=>t.name==='Hips.quaternion').values;
+  const inverse = new T.Quaternion().fromArray(pelvis,pelvis.length-4).invert();
+  const rotation = new T.Quaternion(), local = new T.Quaternion();
+  // Chandra's standing right jab turns across the body. Keep his eyes
+  // on the opponent when the rear knee stays planted.
+  if(kinemiq){
+    const neck=low.tracks.find(t=>t.name==='Neck.quaternion');
+    rotation.setFromAxisAngle(new T.Vector3(0,1,0),-.57);
+    for(let i=0;i<neck.values.length;i+=4){
+      local.fromArray(neck.values,i).premultiply(rotation).toArray(neck.values,i);
+    }
+  }
+  for(let i=0;i<spine.times.length;i++){
+    rotation.fromArray(turn.evaluate(spine.times[i])).premultiply(inverse);
+    local.fromArray(spine.values,4*i).premultiply(rotation).toArray(spine.values,4*i);
+  }
+  // Keep the stance through Down + J, including the supporting toes.
+  low.tracks = low.tracks.map(track=>{
+    if (!/Leg|Foot|Toe|Hips/.test(track.name)) return track;
+    const bend = crouch.tracks.find(t=>t.name===track.name);
+    if (!bend) return track;
+    return new track.constructor(track.name,[0],bend.values.slice(-bend.getValueSize()));
+  });
+  return low;
+}
 
 export function combatMixer(THREE, model, library, punches = {}) {
   const mixer = new THREE.AnimationMixer(model);
@@ -46,30 +133,18 @@ export function combatMixer(THREE, model, library, punches = {}) {
     }
     actions[key] = mixer.clipAction(clip);
   }
-  {
-    // Blend the lower-body keys into a real knee bend for the low jab. Keep
-    // the original jab's fingers, shoulders and timing.
-    const low = actions.punch.getClip().clone();
-    const crouch = actions.crouching.getClip();
-    const q = new THREE.Quaternion(), target = new THREE.Quaternion();
-    for (const track of low.tracks) {
-      const bend = crouch.tracks.find(t => t.name === track.name);
-      if (!bend) continue;
-      if (track.name === 'Hips.position') {
-        for (let i=1; i<track.values.length; i+=3) track.values[i] -= .38;
-      } else if (/Leg|Foot|Toe|Hips/.test(track.name)) {
-        target.fromArray(bend.values, bend.values.length-4);
-        for (let i=0; i<track.values.length; i+=4) {
-          q.fromArray(track.values,i).slerp(target,.66).toArray(track.values,i);
-        }
-      }
-    }
-    actions.lowJab = mixer.clipAction(low);
-  }
   actions.airborneHit = actions.hitReaction;
+  // Takeoff and landing still use the short, symmetrical squat.
   actions.jumpAnticipation = actions.landing = actions.crouching;
+  const supportsKneel = !!model.getObjectByName('RightToeBase');
+  if (supportsKneel) {
+    const guard = kneelingGuard(THREE,model,actions.idleCombat.getClip(),!!punches.punch);
+    actions.crouching = mixer.clipAction(guard);
+  }
+  actions.lowJab = mixer.clipAction(lowJab(THREE,actions.punch.getClip(),actions.crouching.getClip(),!!punches.punch));
   actions.airborneMovement = actions.jumpRise;
   const looped = new Set(['idleCombat','walkForward','walkBackward','victory']);
+  if (supportsKneel) looped.add('crouching');
   const active = new Map();
   let elapsed = 0, fade = 0;
   mixer.animations = actions;
@@ -87,8 +162,7 @@ export function combatMixer(THREE, model, library, punches = {}) {
       action.reset().setEffectiveWeight(weight);
       action.clampWhenFinished = !looped.has(name);
       action.setLoop(looped.has(name) ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
-      const duration = durations[action.getClip().name] || durations[name] ||
-        (action === actions.crouching ? durations.crouching : null);
+      const duration = durations[action.getClip().name] || durations[name];
       if (duration) action.setDuration(duration);
       mixer.currentAction = action;
       action.play();

@@ -11,7 +11,7 @@ export const SUPER_SPEED_SCALE=1.0;
 // World space. X follows the locked rival, never the centre of the stage.
 export const BUILDING_COLLAPSE_ORIGIN={y:3.33,z:-9.46,halfWidth:1.76,base:2.15};
 export const sahil={
-  title:'LEGENDARY SUPER SAHIL',bulk:1.28,
+  title:'LEGENDARY SUPER BODYBUILDER',bulk:1.28,
   transform:1.3,roar:3.5,crack:4.08,detach:4.54,fire:5.4,lastBrick:6.8,
   climax:7,fade:7.3,end:8.8,stop:.1,ticks:6,tick:3,finisher:22
 };

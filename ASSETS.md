@@ -2,7 +2,7 @@
 
 ## Round announcer
 
-The five local clips in `assets/audio/announcer/` use an original performance generated with OpenAI Sound for Scottish Showdown. Each call was cut separately, pitched down, levelled and mixed with a short echo. Round 1, Round 2, Final Round and Fight play at the start of their banners. Ghee Khatam plays only on a knockout.
+The local clips in `assets/audio/announcer/` include the supplied Round 1, Round 2 and Fight recordings. Final Round uses the original OpenAI Sound performance. The knockout call is an uncut copy of the supplied `ghee-khatam-by-vayne.mp3`. It plays only when a fighter runs out of health.
 
 ## Supplied roster models and recordings
 

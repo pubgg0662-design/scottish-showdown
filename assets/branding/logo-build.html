@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Anton;src:url('../fonts/anton.woff2') format('woff2')}
+@font-face{font-family:Barlow;src:url('../fonts/barlow-condensed.woff2') format('woff2');font-weight:700}
+html,body{margin:0;background:transparent}
+#logo{display:inline-block;line-height:0}
+</style></head>
+<body><div id="logo"><svg id="logo-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1340 500" width="1340" height="500">
+  <defs>
+    <linearGradient id="goldFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fffef5"/>
+      <stop offset=".22" stop-color="#fff7d2"/>
+      <stop offset=".58" stop-color="#ffe381"/>
+      <stop offset=".98" stop-color="#ff9205"/>
+    </linearGradient>
+    <linearGradient id="blueFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6ffff"/>
+      <stop offset=".1" stop-color="#dcf7ff"/>
+      <stop offset=".43" stop-color="#afeaff"/>
+      <stop offset=".65" stop-color="#3ba8ff"/>
+      <stop offset="1" stop-color="#2461d5"/>
+    </linearGradient>
+    <linearGradient id="ruleFadeL" gradientUnits="userSpaceOnUse" x1="552" y1="0" x2="610" y2="0">
+      <stop offset="0" stop-color="#ffca58" stop-opacity="0"/>
+      <stop offset="1" stop-color="#ffca58" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="ruleFadeR" gradientUnits="userSpaceOnUse" x1="1172" y1="0" x2="1230" y2="0">
+      <stop offset="0" stop-color="#ffca58" stop-opacity="1"/>
+      <stop offset="1" stop-color="#ffca58" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="emblemShadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="14" stdDeviation="10" flood-color="#04030b" flood-opacity=".72"/>
+    </filter>
+    <filter id="wordShadow" x="-10%" y="-25%" width="125%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="5" flood-color="#060410" flood-opacity=".55"/>
+    </filter>
+  </defs>
+
+  <image href="./emblem-mark.png" x="6" y="20" width="458" height="458" filter="url(#emblemShadow)"/>
+
+  <g filter="url(#wordShadow)">
+    <g transform="translate(512 0) rotate(-2 380 220) skewX(-8)">
+      <g id="scottish-word">
+    <text x="0" y="142" font-family="Anton, Impact, sans-serif" font-size="176" letter-spacing="1.5" fill="#130d1c" stroke="#130d1c" stroke-width="22" stroke-linejoin="round" transform="translate(0 17)">SCOTTISH</text>
+    <text x="0" y="142" font-family="Anton, Impact, sans-serif" font-size="176" letter-spacing="1.5" fill="#8c3414" stroke="#241319" stroke-width="18" stroke-linejoin="round" paint-order="stroke" transform="translate(0 9)">SCOTTISH</text>
+    <text x="0" y="142" font-family="Anton, Impact, sans-serif" font-size="176" letter-spacing="1.5" fill="url(#goldFill)" stroke="#fff3c2" stroke-width="3" stroke-linejoin="round" paint-order="stroke">SCOTTISH</text></g>
+      <g id="showdown-word">
+    <text x="-4" y="292" font-family="Anton, Impact, sans-serif" font-size="176" letter-spacing="1.5" fill="#130d1c" stroke="#130d1c" stroke-width="22" stroke-linejoin="round" transform="translate(0 17)">SHOWDOWN</text>
+    <text x="-4" y="292" font-family="Anton, Impact, sans-serif" font-size="176" letter-spacing="1.5" fill="#153f8e" stroke="#0d193a" stroke-width="18" stroke-linejoin="round" paint-order="stroke" transform="translate(0 9)">SHOWDOWN</text>
+    <text x="-4" y="292" font-family="Anton, Impact, sans-serif" font-size="176" letter-spacing="1.5" fill="url(#blueFill)" stroke="#d2f0ff" stroke-width="3" stroke-linejoin="round" paint-order="stroke">SHOWDOWN</text></g>
+    </g>
+  </g>
+
+  <g id="tagline">
+    <line x1="552" y1="414" x2="610" y2="414" stroke="url(#ruleFadeL)" stroke-width="2.5"/>
+    <line x1="1172" y1="414" x2="1230" y2="414" stroke="url(#ruleFadeR)" stroke-width="2.5"/>
+    <text x="897" y="424" text-anchor="middle" font-family="Barlow, Arial, sans-serif" font-weight="700" font-size="28" letter-spacing="7" fill="#ffe39a">★  THE STAFFROOM RIVALRY  ★</text>
+  </g>
+</svg></div></body></html>

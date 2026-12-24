@@ -30,7 +30,7 @@ Earlier inspection of publicly served FightKaro character GLBs found humanoid ri
 
 ## Scottish Showdown implementation boundary
 
-This project uses original code, its own School Playground and its own teacher roster. The current procedural character geometry and keyframed group animation are an interim implementation, not a claim of equivalent rigging or animation quality. The jump-clearance gate prevents a fighter from crossing the opponent's horizontal body volume until the fighter's feet clear the opponent's measured character height.
+This project uses original code, its own School Playground and its own teacher roster. The current procedural character geometry and keyframed group animation are an interim implementation, not a claim of equivalent rigging or animation quality. Fighters keep their spacing during jumps so they land on the side they took off from.
 
 ## Candidate licensed character/animation foundation
 

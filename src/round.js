@@ -29,7 +29,7 @@ export class Round {
     strip.dataset.side=side;
     strip.dataset.fighter=profile.superKey;
     strip.querySelector('img').src=profile.portrait;
-    strip.querySelector('small').textContent=profile.nickname||profile.name;
+    strip.querySelector('small').textContent=profile.name;
     strip.querySelector('b').textContent=profile.bannerTitle??(profile.superName+'!');
     strip.classList.remove('hidden');
     this.paintSuper(0);

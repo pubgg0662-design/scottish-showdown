@@ -11,6 +11,8 @@ import {signature} from './super-timing.js';
 import {kesari, buildKesariSequence} from './kesari.js';
 import {stabilizeTrousers, combatMixer, durations, groundProbes, plantFeet} from './motion.js';
 import {buildAudience} from './audience.js';
+const androidApp=navigator.userAgent.includes('ScottishShowdownAndroid');
+document.body.classList.toggle('android-app',androidApp);
 let THREE, GLTFLoader = null, SkeletonUtils = null;
 try {
   THREE = await import('three');
@@ -40,7 +42,8 @@ const characterAssetCache = new Map();
 // Post-processing modules are optional; the game falls back to a plain renderer if
 // they cannot be loaded (offline/CI environments).
 let EffectComposer = null, RenderPass = null, UnrealBloomPass = null, OutputPass = null;
-try {
+// Mobile uses the direct renderer to avoid full-screen blur buffers.
+if(!androidApp)try {
   const [composerModule, renderPassModule, bloomModule, outputModule] = await Promise.all([
     import('three/addons/postprocessing/EffectComposer.js'),
     import('three/addons/postprocessing/RenderPass.js'),
@@ -64,12 +67,12 @@ const CHANDRA_UPPERCUT_ANIMATION_URL = './assets/3d/characters/chandra-uppercut-
 // The School Playground is an original Three.js environment informed by the school
 // Game Court gallery; no school photograph is used as the fighting backdrop.
 const roster = [
-  {id:1,name:'Chandra Mohan',nickname:'KESARI KING',role:'Math Teacher',superName:'BOLO ZUBAAN KESARI',superKey:'kesari',superDuration:signature.duration,portrait:'./assets/3d/portraits/chandra-mohan.webp',skin:'#a86f53',hair:'#24201e',shirt:'#aeb9cb',pants:'#202e45',build:.94,hairStyle:'short',moustache:true,glasses:true,accessory:'lanyard'},
-  {id:2,name:'Sahil',nickname:'BODYBUILDER',role:'Science Teacher',superName:sahil.title,superKey:'sahil',superDuration:sahil.end,bannerDuration:sahil.transform,portrait:'./assets/3d/portraits/sahil.webp',skin:'#9a684e',hair:'#17191a',shirt:'#e9e8e2',pants:'#3e4e3a',build:1.24,hairStyle:'short',beard:true,sleeveless:true},
-  {id:4,name:'Sanjay Biswas',nickname:'BAPUU FAN',role:'SST Teacher',superName:bapu.title,superKey:'bapu',superDuration:bapu.end,bannerDuration:bapu.banner,portrait:'./assets/3d/portraits/sanjay-biswas.webp',skin:'#a56f50',hair:'#272320',shirt:'#f1eee8',pants:'#253143',build:1.02,hairStyle:'short',moustache:true,glasses:true},
-  {id:11,name:'Geet Avinash',nickname:'DIRECTOR BABU',role:'Director',superName:campus.title,bannerTitle:campus.title,superKey:'campus',superDuration:campus.end,bannerDuration:campus.barrier,portrait:'./assets/3d/portraits/geet-avinash.webp',skin:'#986c51',hair:'#211d1b',shirt:'#c5d3da',pants:'#252b34',build:1.13,hairStyle:'short',beard:true,glasses:true,coat:true},
+  {id:1,name:'KESARI KING',role:'Math Teacher',superName:'BOLO ZUBAAN KESARI',superKey:'kesari',superDuration:signature.duration,portrait:'./assets/3d/portraits/chandra-mohan.webp',skin:'#a86f53',hair:'#24201e',shirt:'#aeb9cb',pants:'#202e45',build:.94,hairStyle:'short',moustache:true,glasses:true,accessory:'lanyard'},
+  {id:2,name:'BODYBUILDER',role:'Science Teacher',superName:sahil.title,superKey:'sahil',superDuration:sahil.end,bannerDuration:sahil.transform,portrait:'./assets/3d/portraits/sahil.webp',skin:'#9a684e',hair:'#17191a',shirt:'#e9e8e2',pants:'#3e4e3a',build:1.24,hairStyle:'short',beard:true,sleeveless:true},
+  {id:4,name:'BAPUU FAN',role:'SST Teacher',superName:bapu.title,superKey:'bapu',superDuration:bapu.end,bannerDuration:bapu.banner,portrait:'./assets/3d/portraits/sanjay-biswas.webp',skin:'#a56f50',hair:'#272320',shirt:'#f1eee8',pants:'#253143',build:1.02,hairStyle:'short',moustache:true,glasses:true},
+  {id:11,name:'DIRECTOR BABU',role:'Director',superName:campus.title,bannerTitle:campus.title,superKey:'campus',superDuration:campus.end,bannerDuration:campus.barrier,portrait:'./assets/3d/portraits/geet-avinash.webp',skin:'#986c51',hair:'#211d1b',shirt:'#c5d3da',pants:'#252b34',build:1.13,hairStyle:'short',beard:true,glasses:true,coat:true},
   {id:14,name:'S.K.T.',role:'Sanskrit Teacher',superName:'GUD METEOR',superKey:'gud-meteor',superDuration:signature.duration,portrait:'./assets/3d/portraits/skt.webp',skin:'#a27359',hair:'#28211e',shirt:'#71899a',pants:'#303745',build:.98,hairStyle:'short',moustache:true,accessory:'lanyard'},
-  {id:21,name:'Bihu',nickname:'BHUBHU',role:'Robotics',superName:jhatka.title,superKey:'jhatka',superDuration:jhatka.end,bannerDuration:jhatka.snare,portrait:'./assets/3d/portraits/bihu.webp',skin:'#a7775c',hair:'#151719',shirt:'#344c65',pants:'#202832',build:.97,hairStyle:'short',accessory:'lanyard'}
+  {id:21,name:'BHUBHU',role:'Robotics',superName:jhatka.title,superKey:'jhatka',superDuration:jhatka.end,bannerDuration:jhatka.snare,portrait:'./assets/3d/portraits/bihu.webp',skin:'#a7775c',hair:'#151719',shirt:'#344c65',pants:'#202832',build:.97,hairStyle:'short',accessory:'lanyard'}
 ];
 
 // Rigbake exports have individual limb lengths. Load the matching baked
@@ -89,9 +92,9 @@ const stages = [
   {id:'playground',name:'PLAYGROUND',subtitle:'SCOTTISH PUBLIC SCHOOL',detail:'Open-air school court',thumb:'stage-thumb--playground'}
 ];
 const difficulties = {
-  easy:{label:'EASY',think:.95,range:1.35,attackChance:.36,blockChance:.08,damageScale:.78},
-  normal:{label:'NORMAL',think:.62,range:1.5,attackChance:.58,blockChance:.18,damageScale:1},
-  hard:{label:'HARD',think:.36,range:1.65,attackChance:.77,blockChance:.32,damageScale:1.12}
+  easy:  {opener:.40, think:.35, attackChance:.68, blockChance:.40, comboChance:.56, counterChance:.48},
+  normal:{opener:.23, think:.20, attackChance:.88, blockChance:.64, comboChance:.83, counterChance:.67},
+  hard:  {opener:.10, think:.11, attackChance:1,   blockChance:.84, comboChance:1}
 };
 
 const $ = (id) => document.getElementById(id);
@@ -109,6 +112,7 @@ let difficultyKey = 'easy';
 let gameState = 'start';
 let paused = false;
 let roundPlayer = 0, roundCpu = 0, roundNumber = 1;
+const verdictTime=1.55;
 let playerFighter = null, cpuFighter = null;
 let keys = new Set();
 // Physical keys/buttons held right now, even while control is locked. They
@@ -117,17 +121,18 @@ let keys = new Set();
 const heldKeys = new Set();
 const movementKeys = new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift']);
 // Android app virtual joystick state. Inactive in the desktop/browser build.
-const joystick={active:false,pointerId:null,x:0,y:0,keys:new Set()};
-let lastTime = 0, gameTime = 0, aiTimer = 0, roundTimer = 0, matchOver = false;
+const joystick={pointerId:null,x:0,y:0,cx:0,cy:0,radius:0};
+let lastTime = 0, gameTime = 0, roundTimer = 0, matchOver = false;
 let matchStarting = false;
 const round=new Round(playAnnouncement);
 const callFiles=Object.fromEntries(['round-1','round-2','final-round','fight','ghee-khatam']
-  .map(name=>[name,'./assets/audio/announcer/'+name+'.mp3']));
+  .map(name=>[name,'./assets/audio/announcer/'+name+'.mp3'+combatRevision]));
 const activeCalls=new Set();
 let announcer=null;
 let toastTimer = null, roundTransitionTimer = null;
 let roundTransitionPending = false;
 let audioCtx = null;
+let soundEnabled=true, smoothGraphics=false;
 const effects = [];
 let activeSuperSequence = null;
 let bapuFigure = null;
@@ -152,7 +157,10 @@ const rendererInfo=gl.getExtension('WEBGL_debug_renderer_info');
 const softwareGraphics=rendererInfo && /SwiftShader|llvmpipe|software/i.test(gl.getParameter(rendererInfo.UNMASKED_RENDERER_WEBGL));
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 function displayScale(){
-  return softwareGraphics?Math.min(1,860/window.innerWidth):Math.min(window.devicePixelRatio||1,1.65);
+  if(softwareGraphics)return Math.min(1,860/window.innerWidth);
+  // Cap only the 3D buffer on phones. The HUD and text stay at native resolution.
+  const cap=androidApp?Math.min(1.5,Math.sqrt(960000/(innerWidth*innerHeight))):1.65;
+  return Math.min(window.devicePixelRatio||1,cap);
 }
 renderer.setPixelRatio(displayScale());
 renderer.setSize(window.innerWidth, window.innerHeight, false);
@@ -205,7 +213,7 @@ scene.add(new THREE.HemisphereLight(0xfff7e9,0xb4c5df,1.25));
 const keyLight = new THREE.DirectionalLight(0xffe2be,2.45);
 keyLight.position.set(-8,14,8);
 keyLight.castShadow=true;
-keyLight.shadow.mapSize.set(1024,1024);
+keyLight.shadow.mapSize.setScalar(androidApp?768:1024);
 keyLight.shadow.camera.left=-13;keyLight.shadow.camera.right=13;
 keyLight.shadow.camera.top=12;keyLight.shadow.camera.bottom=-9;
 keyLight.shadow.camera.near=.5;keyLight.shadow.camera.far=38;
@@ -215,11 +223,11 @@ const fillLight = new THREE.DirectionalLight(0xffdda4,2.35);fillLight.position.s
 const rimLight = new THREE.PointLight(0xffbf7a,.7,28);rimLight.position.set(0,5.5,-4);scene.add(rimLight);
 // Cinematic post-processing: subtle bloom on emissive lights plus a clean final pass.
 // Created only when the optional modules loaded; otherwise the base renderer is used.
-let composer = null, bloomPass = null;
+let composer = null;
 if (!softwareGraphics && EffectComposer && RenderPass && UnrealBloomPass && OutputPass) {
   composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.17, 0.36, 0.9);
+  const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.17, 0.36, 0.9);
   composer.addPass(bloomPass);
   composer.addPass(new OutputPass());
   composer.setSize(window.innerWidth, window.innerHeight);
@@ -488,15 +496,6 @@ function addSchoolCourt(){
   addAmbientMotes();
   audience=buildAudience(THREE,stageGroup);
 }
-function clearStageEnvironment(){
-  while(stageGroup.children.length){const child=stageGroup.children[0];stageGroup.remove(child);}
-}
-let stageEnvironmentBuilt=false;
-function buildStageEnvironment(){
-  if(stageEnvironmentBuilt)return;
-  clearStageEnvironment();addSchoolCourt();stageGroup.position.y=-.1;stageEnvironmentBuilt=true;
-}
-
 // Fighter-model helpers (procedural 3D character parts; no image textures).
 function material(color, roughness = .8, metalness = .05) {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -569,7 +568,7 @@ function addFaceCurve(parent,points,radius,mat){
   const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,20,radius,7,false),mat);
   mesh.castShadow=true;parent.add(mesh);return mesh;
 }
-function addFacialHair(head,p,hairMat,skin){
+function addFacialHair(head,p,hairMat){
   if(p.beard){
     const beardShape=new THREE.Shape();
     beardShape.moveTo(-.218,.025);beardShape.quadraticCurveTo(-.205,-.10,-.135,-.205);
@@ -603,10 +602,10 @@ function addSculptedFace(head,p,skin,hairMat){
   // Eye sockets, sclera, irises and pupils are modelled as layered spheres.
   const spacing=p.eyeSpacing||.094;
   for(const sign of [-1,1]){
-    const eye=ball(head,.055,white,sign*spacing,.035,.219,1.0,.67,.48);
+    ball(head,.055,white,sign*spacing,.035,.219,1.0,.67,.48);
     ball(head,.027,iris,sign*spacing,.032,.253,.92,.92,.55);
     ball(head,.013,pupil,sign*spacing,.031,.268,1,1,.55);
-    const brow=addFaceCurve(head,[[sign*spacing-.058,.102,.226],[sign*spacing,.12,.238],[sign*spacing+.056,.105,.226]],.012,featureDark);
+    addFaceCurve(head,[[sign*spacing-.058,.102,.226],[sign*spacing,.12,.238],[sign*spacing+.056,.105,.226]],.012,featureDark);
   }
   // Nose bridge, tip and nostrils project from the face in 3D.
   ball(head,.044,skin,0,-.015,.237,.82,1.6,1.0);
@@ -615,21 +614,9 @@ function addSculptedFace(head,p,skin,hairMat){
   // A subtle mouth line and lower lip remain visible unless covered by a beard.
   addFaceCurve(head,[[-.067,-.158,.225],[-.033,-.166,.235],[0,-.169,.237],[.033,-.166,.235],[.067,-.158,.225]],.008,featureDark);
   addFaceCurve(head,[[-.045,-.185,.222],[0,-.19,.228],[.045,-.185,.222]],.009,lip);
-  addFacialHair(head,p,hairMat,skin);
+  addFacialHair(head,p,hairMat);
 }
-function addShirtDetails(body,p,shirtMat,accentMat){
-  // Subtle collar, button placket, seams and folds make the torso read as clothing rather than a capsule.
-  const collarMat=material('#e7e7e1',.86);
-  const collarL=box(body,.16,.14,.065,collarMat,-.105,1.91,.31);collarL.rotation.z=.20;
-  const collarR=box(body,.16,.14,.065,collarMat,.105,1.91,.31);collarR.rotation.z=-.20;
-  box(body,.035,.48,.018,accentMat,0,1.62,.373);
-  for(let i=0;i<4;i++)ball(body,.018,material('#d9d4c4'),0,1.80-i*.12,.393,.8,.8,.8);
-  const seam=material('#ffffff',.9);
-  for(const side of [-1,1]){
-    const fold=box(body,.018,.42,.012,seam,side*.25,1.54,.354);fold.rotation.z=side*.05;
-  }
-}
-function setupFighterMixer(body,armL,armR,legL,legR,head){
+function setupFighterMixer(body){
   const mixer=new THREE.AnimationMixer(body);
   const animations={};
   const clipNames=[
@@ -727,7 +714,7 @@ function buildFighter(p,side){
   const body=new THREE.Group();root.add(body);
   body.name='HipsAndTorso';
   const skin=material(p.skin||'#a9785b',.9),shirt=material(p.shirt||'#55728b',.82),pants=material(p.pants||'#263545',.9),hair=material(p.hair||'#241f1d',.92);
-  const dark=material('#202832'),accent=material('#d5b779',.48,.16);
+  const accent=material('#d5b779',.48,.16);
   // Legs use tapered, rounded geometry and separate shoes instead of block-like toy limbs.
   const legL=limb(body,pants,'leg'),legR=limb(body,pants,'leg');
   legL.name='LeftUpperLeg';legR.name='RightUpperLeg';
@@ -736,7 +723,7 @@ function buildFighter(p,side){
   for(const leg of [legL,legR]){
     const cuff= new THREE.Mesh(new THREE.CylinderGeometry(.137,.145,.105,16),pants);cuff.position.set(0,-.665,0);leg.add(cuff);
     const shoe=ball(leg,.155,shoesMat,0,-.73,.115,1.0,.48,1.48);shoe.castShadow=true;
-    const sole=ball(leg,.145,material('#171b20'),0,-.79,.125,1.0,.19,1.48);
+    ball(leg,.145,material('#171b20'),0,-.79,.125,1.0,.19,1.48);
   }
   // Natural waist and a tailored torso built from a lathed silhouette.
   const hips=new THREE.Mesh(new THREE.CapsuleGeometry(.235,.18,6,16),pants);hips.position.set(0,1.05,0);hips.castShadow=true;body.add(hips);
@@ -744,10 +731,10 @@ function buildFighter(p,side){
   const torsoGeo=new THREE.LatheGeometry(torsoProfile,32);torsoGeo.computeVertexNormals();
   const torso=new THREE.Mesh(torsoGeo,shirt);torso.position.set(0,1.10,0);torso.scale.set((p.build||1)*(p.female?.95:1),1,.78);torso.castShadow=true;torso.receiveShadow=true;body.add(torso);
   // Soft shoulder forms blend into upper arms and retain the selected body silhouette.
-  const shoulderL=ball(body,.185,shirt,-.355,1.82,0,1.0,.94,.92),shoulderR=ball(body,.185,shirt,.355,1.82,0,1.0,.94,.92);
+  for(const x of [-.355,.355])ball(body,.185,shirt,x,1.82,0,1.0,.94,.92);
   if(p.coat){
     const coatMat=material(p.coatColor||'#333c45',.82);
-    const jacket=box(body,.69*(p.build||1),.72,.11,coatMat,0,1.57,.17);
+    box(body,.69*(p.build||1),.72,.11,coatMat,0,1.57,.17);
     const lapelL=box(body,.105,.45,.04,accent,-.12,1.69,.235);lapelL.rotation.z=.20;
     const lapelR=box(body,.105,.45,.04,accent,.12,1.69,.235);lapelR.rotation.z=-.20;
     for(let i=0;i<3;i++)ball(body,.018,material('#d7d4c7'),0,1.75-i*.13,.24);
@@ -784,7 +771,7 @@ function buildFighter(p,side){
   armL.rotation.set(-.48,0,-.10);armR.rotation.set(-.40,0,.10);
   // A small sleeve cuff and forearm seam give the arms a tailored finish.
   for(const a of [armL,armR]){
-    const wrist=ball(a,.108,skin,0,-.48,.035,.94,.9,.94);
+    ball(a,.108,skin,0,-.48,.035,.94,.9,.94);
     const seam= new THREE.Mesh(new THREE.TorusGeometry(.112,.012,6,18),accent);seam.position.set(0,-.42,.02);seam.rotation.x=Math.PI/2;a.add(seam);
   }
   cylinder(body,.095,.115,.19,skin,0,2.00,0);
@@ -819,13 +806,13 @@ function buildFighter(p,side){
   box(body,.49*(p.build||1),.055,.30,material('#25292d'),0,1.08,.01);
   // Facing is assigned from the opponent's world position after both fighters exist.
   const shadow=new THREE.Mesh(new THREE.CircleGeometry(.55,28),new THREE.MeshBasicMaterial({color:0x02070c,transparent:true,opacity:.34,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.026;shadow.scale.set(1.2,.65,1);root.add(shadow);
-  const mixer=setupFighterMixer(body,armL,armR,legL,legR,head);
+  const mixer=setupFighterMixer(body);
   root.userData={
     profile:p,side,body,armL,armR,legL,legR,head,shadow,mixer,animations:mixer.animations,
     action:'idle',actionTime:0,actionElapsed:0,cooldown:0,health:100,meter:0,
     blocking:false,crouching:false,vy:0,hitFlash:0,aiThink:0,move:0,alive:true,
     jumpState:'grounded',jumpAnticipationTimer:0,landingTimer:0,
-    jumpOriginSide:0,jumpHasClearedOpponent:false,characterHeight:2.8
+    characterHeight:2.8
   };
   scene.add(root);
   const fighterBounds=new THREE.Box3().setFromObject(root);
@@ -920,7 +907,7 @@ function buildRiggedFighter(profile, side, asset, library, extras) {
     action:'idle', actionTime:0, actionElapsed:0, cooldown:0, health:100, meter:0,
     vy:0, hitFlash:0, aiThink:0, move:0, blocking:false, crouching:false,
     jumpState:'grounded',  jumpAnticipationTimer:0, landingTimer:0,
-    jumpOriginSide:0, jumpHasClearedOpponent:false, characterHeight:height * scale,
+    characterHeight:height * scale,
     rigged:true, externalAssets:true, modelUrl:extras ? CHANDRA_KINEMIQ_RIG_URL : profile.modelUrl,
     coreBoneCount:bones.length,
     fingerBoneCount:bones.filter(b => /Hand.+[0-9]$/.test(b.name)).length,
@@ -1006,7 +993,7 @@ function disposeFighter(f){
 }
 
 const previews = {player:null,cpu:null};
-let previewVersion=0, picker='player';
+let previewVersion=0;
 function releasePreviews(){
   previewVersion++;
   for(const key of Object.keys(previews)){
@@ -1065,7 +1052,6 @@ function showScreen(name){
   el.select.classList.toggle('active',name==='select');
   el.hud.classList.toggle('hidden',name!=='fight');
   el.touch.classList.toggle('hidden',name!=='fight'||!isTouchDevice());
-  $('footer-note')?.classList.toggle('hidden',name==='fight');
   if(name!=='fight'){
     stopAnnouncement();
     clearTimeout(toastTimer);
@@ -1079,35 +1065,52 @@ function showScreen(name){
   }
   renderRequested=true;
 }
-function isTouchDevice(){return ('ontouchstart' in window)||navigator.maxTouchPoints>0}
-function updateStageBackdrop(){el.backdrop.className='';el.backdrop.style.background='linear-gradient(180deg,#2b6788 0%,#8fb9bf 48%,#f0d2a2 78%,#7f9388 100%)';$('stage-label').textContent='PLAYGROUND';buildStageEnvironment();}
+function isTouchDevice(){return androidApp||('ontouchstart' in window)||navigator.maxTouchPoints>0}
+function updateStageBackdrop(){el.backdrop.className='';el.backdrop.style.background='linear-gradient(180deg,#2b6788 0%,#8fb9bf 48%,#f0d2a2 78%,#7f9388 100%)';$('stage-label').textContent='PLAYGROUND';addSchoolCourt();stageGroup.position.y=-.1;}
 function setPicker(side){
-  picker=side;
   el.playerGrid.hidden=side!=='player';
   el.cpuGrid.hidden=side!=='cpu';
   document.querySelectorAll('[data-picker]').forEach(btn=>btn.setAttribute('aria-pressed',btn.dataset.picker===side));
 }
+function chooseFighter(side,profile){
+  if(matchStarting)return;
+  if(side==='player'){
+    // All six remain playable. Taking the current CPU fighter swaps sides.
+    if(profile===selectedCpu)selectedCpu=selectedPlayer;
+    selectedPlayer=profile;
+  }else{
+    if(profile===selectedPlayer)return;
+    selectedCpu=profile;
+  }
+  renderRoster();
+}
+function cycleFighter(side,step){
+  setPicker(side);
+  const current=roster.indexOf(side==='player'?selectedPlayer:selectedCpu);
+  const rival=side==='player'?selectedCpu:selectedPlayer;
+  let next=(current+step+roster.length)%roster.length;
+  if(roster[next]===rival)next=(next+step+roster.length)%roster.length;
+  chooseFighter(side,roster[next]);
+}
 function rosterCard(p,side){
   const card=document.createElement('button');
   card.className='roster-card';
-  card.title=p.name+(p.nickname?' “'+p.nickname+'”':'')+' · '+p.role;
-  card.innerHTML=`<img src="${p.portrait}" alt=""><b>${escapeHtml(p.name)}</b>${p.nickname?`<span class="roster-nick">${escapeHtml(p.nickname)}</span>`:''}`;
-  card.addEventListener('click',()=>{
-    if(matchStarting)return;
-    if(side==='player')selectedPlayer=p;else selectedCpu=p;
-    renderRoster();
-  });
+  card.title=p.name+' · '+p.role;
+  card.innerHTML=`<img src="${p.portrait}" alt=""><b>${escapeHtml(p.name)}</b>`;
+  card.addEventListener('click',()=>chooseFighter(side,p));
   return card;
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function previewHTML(p,label){
-  return `<small>${label} · ${escapeHtml(p.role)}</small><b>${escapeHtml(p.name)}</b>${p.nickname?`<em class="profile-nick">${escapeHtml(p.nickname)}</em>`:''}<span>${escapeHtml(p.superName)}</span>`;
+  return `<small>${label} · ${escapeHtml(p.role)}</small><b>${escapeHtml(p.name)}</b><span>${escapeHtml(p.superName)}</span>`;
 }
 function renderRoster(){
   for(const [side,grid] of [['player',el.playerGrid],['cpu',el.cpuGrid]]){
     if(!grid.children.length)roster.forEach(p=>grid.appendChild(rosterCard(p,side)));
     roster.forEach((p,i)=>{
       const card=grid.children[i];
+      card.disabled=side==='cpu'&&selectedPlayer===p;
+      card.setAttribute('aria-label',card.disabled?p.name+' · Taken by 1P':p.name);
       card.classList.toggle('picked-player',selectedPlayer===p);
       card.classList.toggle('picked-cpu',selectedCpu===p);
       card.setAttribute('aria-pressed',p===(side==='player'?selectedPlayer:selectedCpu));
@@ -1121,13 +1124,6 @@ function renderOptions(){
   document.querySelectorAll('[data-difficulty]').forEach(b=>b.classList.toggle('selected',b.dataset.difficulty===difficultyKey));
 }
 function showToast(text,duration=950){el.toast.textContent=text;el.toast.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.toast.classList.add('hidden'),duration)}
-function flashScreen(color='rgba(255,220,140,0.35)',duration=180){
-  const div=document.createElement('div');
-  div.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:9999;background:'+color+';opacity:0;transition:opacity 60ms ease-out';
-  document.body.appendChild(div);
-  requestAnimationFrame(()=>{div.style.opacity='1';});
-  setTimeout(()=>{div.style.transition='opacity 120ms ease-in';div.style.opacity='0';setTimeout(()=>div.remove(),140);},duration);
-}
 async function preloadBapu(){
   if(bapuFigure)return;
   const [asset,{clips}]=await Promise.all([
@@ -1150,6 +1146,7 @@ async function startMatch(){
     if (!player || !cpu) {
       throw new Error('Choose both a player and a CPU rival before starting the match.');
     }
+    if(player.id===cpu.id)throw new Error('Choose a different fighter for the CPU.');
     selectedPlayer = player;
     selectedCpu = cpu;
     if (!Array.isArray(stages) || stages.length === 0) {
@@ -1167,8 +1164,11 @@ async function startMatch(){
     if (cpuFighter) { disposeFighter(cpuFighter); cpuFighter = null; }
     clearTimeout(roundTransitionTimer); roundTransitionTimer = null; roundTransitionPending = false;
     grapple=null;hitStop=0;shake=0;
-    roundPlayer = 0; roundCpu = 0; roundNumber = 1; matchOver = false; paused = false; roundTimer = 0; aiTimer = 0;
+    roundPlayer = 0; roundCpu = 0; roundNumber = 1; matchOver = false; paused = false; roundTimer = 0;
     keys.clear();
+    resetTouchInput();
+    $('pause-button').disabled=false;
+    el.hud.inert=el.touch.inert=false;
     audience?.clearWinner();
     el.result.classList.add('hidden');
     el.pause.classList.add('hidden');
@@ -1181,7 +1181,6 @@ async function startMatch(){
     el.banner.classList.add('hidden');
     el.toast.classList.add('hidden');
 
-    updateStageBackdrop();
 
     // Load licensed skinned characters and retarget real combat clips before entering the arena.
     el.select.inert=true;
@@ -1228,11 +1227,9 @@ async function startMatch(){
     $('cpu-face').src=selectedCpu.portrait;
     $('player-name').textContent = selectedPlayer.name.toUpperCase();
     $('cpu-name').textContent = selectedCpu.name.toUpperCase();
-    $('player-score').textContent = '0';
-    $('cpu-score').textContent = '0';
     round.reset(1);
     updateHUD();
-    cpuFighter.userData.aiThink=.62;
+    cpuFighter.userData.aiThink=difficulties[difficultyKey].opener;
     showScreen('fight');
     updateCamera(0,true);
   } catch (err) {
@@ -1257,19 +1254,38 @@ async function startMatch(){
     el.fightButton.textContent = 'Fight!';
   }
 }
+// A render frame may contain several physics steps. Only write changed HUD
+// values so an idle frame never rebuilds text or invalidates the control layout.
+const hudState={};
 function updateHUD(){
   if(!playerFighter||!cpuFighter)return;
   const p=playerFighter.userData,c=cpuFighter.userData;
-  $('player-health').style.width=`${Math.max(0,p.health)}%`;$('cpu-health').style.width=`${Math.max(0,c.health)}%`;
-  $('player-meter').style.width=`${p.meter}%`;$('cpu-meter').style.width=`${c.meter}%`;
-  $('player-meter').parentElement.classList.toggle('full',p.meter>=100);
-  $('cpu-meter').parentElement.classList.toggle('full',c.meter>=100);
-  $('player-score').textContent=String(roundPlayer);$('cpu-score').textContent=String(roundCpu);
-  $('round-label').textContent=round.title;
-  $('player-health').classList.toggle('danger',p.health<=25);
-  $('cpu-health').classList.toggle('danger',c.health<=25);
-  $('stage-label').textContent=grapple?.landings?`THROW ${grapple.landings} / ${THROW_COUNT}`:selectedStage.name;
-  for(let i=1;i<=2;i++){$(`p-round-${i}`).classList.toggle('won',roundPlayer>=i);$(`c-round-${i}`).classList.toggle('won',roundCpu>=i)}
+  const stage=grapple?.landings?'THROW '+grapple.landings+' / '+THROW_COUNT:selectedStage.name;
+  if(hudState.ph===p.health&&hudState.ch===c.health&&hudState.pm===p.meter&&hudState.cm===c.meter&&
+     hudState.player===roundPlayer&&hudState.cpu===roundCpu&&hudState.title===round.title&&hudState.stage===stage)return;
+  const bars=(side,u)=>{
+    const health=$(side+'-health'),meter=$(side+'-meter');
+    health.style.width=Math.max(0,u.health)+'%';
+    health.classList.toggle('danger',u.health<=25);
+    meter.style.width=u.meter+'%';
+    meter.parentElement.classList.toggle('full',u.meter>=100);
+  };
+  if(hudState.ph!==p.health||hudState.pm!==p.meter){
+    bars('player',p);
+    el.touch.classList.toggle('charged',p.meter>=100);
+  }
+  if(hudState.ch!==c.health||hudState.cm!==c.meter)bars('cpu',c);
+  if(hudState.player!==roundPlayer||hudState.cpu!==roundCpu){
+    $('player-score').textContent=roundPlayer;
+    $('cpu-score').textContent=roundCpu;
+    for(let i=1;i<=2;i++){
+      $('p-round-'+i).classList.toggle('won',roundPlayer>=i);
+      $('c-round-'+i).classList.toggle('won',roundCpu>=i);
+    }
+  }
+  if(hudState.title!==round.title)$('round-label').textContent=round.title;
+  if(hudState.stage!==stage)$('stage-label').textContent=stage;
+  Object.assign(hudState,{ph:p.health,ch:c.health,pm:p.meter,cm:c.meter,player:roundPlayer,cpu:roundCpu,title:round.title,stage});
 }
 function ensureAudio(){
   try{audioCtx ||= new (window.AudioContext||window.webkitAudioContext)();}catch{}
@@ -1280,92 +1296,76 @@ function stopAnnouncement(){
 }
 function playAnnouncement(name){
   stopAnnouncement();
-  playSuperClip(audioCtx,announcer?.clips[name],activeCalls,.85);
+  if(soundEnabled)playSuperClip(audioCtx,announcer?.clips[name],activeCalls,.85);
 }
 function playTone(freq=260,duration=.08,type='triangle'){
+  if(!soundEnabled)return;
   ensureAudio();
   if(!audioCtx)return;
   try{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(.07,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+duration);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+duration)}catch{}
 }
-const COMBO_INPUT_WINDOW = .48;
+// Resolve each tap against the last accepted move, even when several arrive
+// before the next frame. Launchers and sweeps end the string.
+const chainStarters=new Set(['punch','lowJab','cross','forwardPunch','kick']);
+const MAX_CHAIN=3;
+function requestStrike(f,action){
+  const u=f.userData;
+  if(u.action==='idle')return setAction(f,action);
+  if(inputLocked()||grapple||u.jumpState!=='grounded'||
+     !chainStarters.has(u.queue?.at(-1)??u.action)||
+     u.chainLength+u.queue.length>=MAX_CHAIN||
+     !u.mixer.animationController.actions[attackClip(u,action)])return false;
+  u.queue.push(action);
+  return true;
+}
 
 function handlePlayerPunchInput(f){
-  if(!f?.userData)return false;
   const u=f.userData;
   if(!u.mixer.animationController.actions.uppercut||u.jumpState!=='grounded')return setAction(f,'punch');
-
-  // Buffer timestamps use clamped simulation time so the combo window stays
-  // consistent with actionTime and cooldown on slow frames.
-  const now=gameTime;
-  const recent=(u.punchInputBuffer||[]).filter(item=>now-item.time<=COMBO_INPUT_WINDOW);
-  const last=recent[recent.length-1]?.token||null;
+  const recent=u.action==='idle'&&gameTime<u.punchUntil;
+  const previous=u.queue?.at(-1)??(recent?u.lastResolvedPunch:u.action);
   const low=keys.has('s')||keys.has('arrowdown')||u.crouching;
-  const opponent=f===playerFighter?cpuFighter:playerFighter;
-  const towardSign=opponent?Math.sign(opponent.position.x-f.position.x):0;
-  const toward=(towardSign>0&&(keys.has('d')||keys.has('arrowright')))
-    ||(towardSign<0&&(keys.has('a')||keys.has('arrowleft')));
-
-  let resolved='punch';
-  let allowFollowup=false;
-  let nextBuffer=[];
-
-  // Down + J is the low jab. The next J completes ↓J,J into an uppercut,
-  // even if Down is released between the two punches.
-  if(last==='DJ'){
-    resolved='uppercut';
-    allowFollowup=true;
-  }else if(low){
-    resolved='lowJab';
-    nextBuffer=[{token:'DJ',time:now}];
-  }else if(toward){
-    resolved='forwardPunch';
-  }else if(last==='cross'){
-    resolved='uppercut';
-    allowFollowup=true;
-  }else if(last==='J'){
-    resolved='cross';
-    allowFollowup=true;
-    nextBuffer=[{token:'cross',time:now}];
-  }else{
-    resolved='punch';
-    nextBuffer=[{token:'J',time:now}];
-  }
-
-  const accepted=setAction(f,resolved,allowFollowup);
-  if(!accepted){
-    // Rejected inputs must not corrupt the existing combo buffer.
-    return false;
-  }
-  u.punchInputBuffer=nextBuffer;
-  u.lastResolvedPunch=resolved;
-  return true;
+  const toward=rivalOf(f).position.x>f.position.x
+    ? keys.has('d')||keys.has('arrowright') : keys.has('a')||keys.has('arrowleft');
+  let action='punch';
+  if(previous==='lowJab'||previous==='cross')action='uppercut';
+  else if(previous==='punch'||previous==='forwardPunch')action='cross';
+  else if(low)action='lowJab';
+  else if(toward)action='forwardPunch';
+  return requestStrike(f,action);
 }
 
 function handlePlayerAttackInput(f,action){
   if(action==='punch')return handlePlayerPunchInput(f);
-  if(action==='kick' && f?.userData.rigged){
+  if(action!=='kick')return setAction(f,action);
+  if(f.userData.rigged){
     const dir=Math.sign(cpuFighter.position.x-f.position.x);
     const toward=dir>0 ? keys.has('d')||keys.has('arrowright') : keys.has('a')||keys.has('arrowleft');
-    if(f.userData.jumpState==='airborne'||f.userData.jumpState==='anticipation')action='airKick';
+    if(f.userData.jumpState==='anticipation'&&f.userData.action==='idle'){
+      // A quick Jump + Kick should extend the leg after the feet leave the floor.
+      f.userData.kickOnTakeoff=true;
+      return true;
+    }
+    if(f.userData.jumpState==='airborne')action='airKick';
     else if(keys.has('s')||keys.has('arrowdown'))action='sweep';
     else if(toward)action='flyingKick';
   }
-  return setAction(f,action);
+  return requestStrike(f,action);
 }
 
 // Contact is a fraction of the trimmed clip, measured at full extension.
 // A move can miss if the opponent moves out of reach during its wind-up.
 const strikes = {
-  punch:       {damage:5, reach:1.21, meter:13, contact:8/19, height:1.51},
-  lowJab:      {damage:4, reach:1.21, meter:11, contact:8/19, height:1.06, clip:'punch'},
-  cross:       {damage:5, reach:1.28, meter:15, contact:8/28, height:1.5},
-  uppercut:    {damage:10,reach:1.35, meter:18, contact:9/31, height:1.72},
-  forwardPunch:{damage:8, reach:1.3, meter:18, contact:8/28, height:1.49, clip:'cross', travel:.46},
-  kick:        {damage:8, reach:1.64, meter:16, contact:18/39,height:1.17},
-  flyingKick:  {damage:10,reach:1.35, meter:18, contact:11/40,height:1.62, travel:1.88, activeUntil:17/40},
-  airKick:     {damage:8, reach:1.37, meter:15, contact:.26,height:.83, activeUntil:.59},
-  sweep:       {damage:8, reach:1.64, meter:15, contact:21/37,height:.74},
-  grab:        {damage:4, reach:1.22, meter:6,  contact:.37,  height:1.26},
+  punch:       {damage:5, reach:1.21, meter:7, contact:8/19, height:1.51},
+  lowJab:      {damage:4, reach:1.21, meter:6, contact:8/19, height:1.06, clip:'punch'},
+  cross:       {damage:5, reach:1.28, meter:8, contact:8/28, height:1.5},
+  uppercut:    {damage:10,reach:1.35, meter:11, contact:9/31, height:1.72},
+  forwardPunch:{damage:8, reach:1.3, meter:10, contact:8/28, height:1.49, clip:'cross', travel:.46},
+  kick:        {damage:8, reach:1.64, meter:10, contact:18/39,height:1.17},
+  flyingKick:  {damage:10,reach:1.35, meter:12, contact:11/40,height:1.62, travel:1.88, activeUntil:17/40},
+  airKick:     {damage:8, reach:1.37, meter:9, contact:.26,height:.74, activeUntil:.59},
+  sweep:       {damage:8, reach:1.64, meter:9, contact:21/37,height:.74},
+  grab:        {damage:4, reach:1.22, meter:4,  contact:.37,  height:1.26},
   super:       {damage:24, meter:0,  contact:.42,  height:1.25, clip:'superAttack'}
 };
 
@@ -1386,6 +1386,9 @@ function beginPose(f,action,length){
 }
 
 const down=u=>['knockdown','swept','getUp','recover'].includes(u.action);
+// The get-up clip reaches its seated pose just before the first third.
+const rising=u=>(u.action==='getUp' && u.actionTime<=durations.getUp*.64) ||
+  (u.action==='recover' && u.actionTime<=.18);
 const inputLocked=()=>gameState!=='fight'||paused||matchOver||roundTimer>0||round.intro>0||!!activeSuperSequence;
 function attackClip(u,action){
   if(action==='super'){
@@ -1408,22 +1411,27 @@ function setAction(f,action,followup=false){
   const clip=attackClip(u,action);
   if(!u.mixer.animationController.actions[clip])return false;
   if(action==='super'&&u.meter<100){showToast('SHAKTI METER NOT FULL');return false}
-  // Keep the first strike visible when keys are mashed in the same frame.
-  if(followup&&strikes[u.action]&&u.actionElapsed<u.contactTime+.055){
-    u.queue??=[];
-    if(u.queue.length>=2)return false;
-    u.queue.push(action);
-    return true;
-  }
-  if(!followup){u.queue=[];u.punchInputBuffer=[];}
+  if(!followup)u.queue=[];
+  u.chainLength=followup?u.chainLength+1:1;
   const length=durations[clip]??u.mixer.animationController.actions[clip].getClip().duration;
   beginPose(f,action,length);
   u.cooldown=length;
   u.facing=Math.sign(target.position.x-f.position.x)||1;
   u.contactTime=length*data.contact;
+  u.contactEnd=data.activeUntil?length*data.activeUntil:Math.min(length-.04,u.contactTime+.15);
+  u.punchUntil=0;
+  if(['punch','lowJab','cross','uppercut','forwardPunch'].includes(action)){
+    u.lastResolvedPunch=action;
+    u.punchUntil=gameTime+length+.1;
+  }
+  // Take a short step into a follow-up so the first hit's recoil doesn't
+  // strand the rest of a string. Retreating beyond that step still evades it.
+  const gap=Math.abs(f.position.x-target.position.x);
+  const step=followup ? .62 : .20;
+  const canStep=u.jumpState==='grounded' && (chainStarters.has(action)||action==='uppercut'||action==='sweep');
+  u.travel=data.travel||(canStep?THREE.MathUtils.clamp(gap-data.reach+.12,0,step):0);
   u.travelled=0;
-  u.stepBack=action==='kick'||action==='sweep'
-    ? Math.max(0,1.42-Math.abs(f.position.x-target.position.x)) : 0;
+  u.stepBack=action==='kick'||action==='sweep'?Math.max(0,1.42-gap):0;
   if(action==='super'){
     u.meter=0;
     startCharacterSuper(f,target);
@@ -1441,7 +1449,7 @@ function beginThrow(owner,target){
   for(const f of [owner,target]){
     const u=f.userData;
     u.queue=[];
-    u.punchInputBuffer=[];
+    u.punchUntil=0;
     u.body.scale.x=1;
     u.push=0;
   }
@@ -1514,11 +1522,12 @@ function dealDamage(f,target,data,height,amount=data.damage,finisher=false){
   const heavy=launch||sweep||damage>=12||(data===strikes.grab&&grapple?.landings===THROW_COUNT);
   if(!blocked){
     u.meter=Math.min(100,u.meter+data.meter);
+    if(f===cpuFighter && u.meter===100)u.queue=[];
     v.hitFlash=.14;
     // A trapped fighter already has a fall authored to the meteor's path.
     if(!grapple&&v.action!=='churaToss'){
       if(!activeSuperSequence)round.hit(u.side,!!strikes[v.action]&&!v.actionDone);
-      v.queue=[];v.punchInputBuffer=[];
+      v.queue=[];v.punchUntil=0;
       v.jumpState='grounded';v.vy=0;v.airSpeed=0;
       if(launch){
         beginPose(target,'knockdown',durations.knockdown);
@@ -1576,27 +1585,31 @@ function advanceAttack(f){
     return;
   }
   const target=rivalOf(f), v=target.userData;
-  if(data.travel){
+  if(u.travel){
     const fraction=Math.min(1,u.actionElapsed/(u.action==='flyingKick'?.54:u.contactTime));
-    const distance=data.travel*fraction;
+    const distance=u.travel*fraction;
     const room=(target.position.x-f.position.x)*u.facing-(u.action==='flyingKick'?1.15:1.01);
     f.position.x=clampLane(f.position.x+u.facing*Math.max(0,Math.min(distance-u.travelled,room)));
     u.travelled=distance;
   }
   if(u.actionDone){
-    if(u.queue?.length && u.actionElapsed>=u.contactTime+.055)setAction(f,u.queue.shift(),true);
+    // A roundhouse needs more retraction time than a jab before the next hit.
+    const link=u.action==='kick' ? .55 : u.contactTime+.075;
+    if(u.queue?.length && u.actionElapsed>=link)setAction(f,u.queue.shift(),true);
     return;
   }
   if(u.actionElapsed<u.contactTime)return;
   const dx=(target.position.x-f.position.x)*u.facing;
   const dy=target.position.y-f.position.y;
-  // A flying kick can close the last few centimetres while the leg stays
-  // extended. Keep checking until retraction, then consume the strike once.
-  if((dx>data.reach||dy<data.height-2.09) && data.activeUntil && u.actionElapsed<durations[u.action]*data.activeUntil)return;
+  // Recheck throughout extension. A rising fighter can be struck once the
+  // torso is up, but a prone opponent can neither be hit nor grabbed.
+  const vulnerable=!down(v)||(rising(v)&&u.action!=='grab');
+  const inReach=dx>=0 && dx<=data.reach && dy<=data.height-.18 && dy>=data.height-2.09;
+  if(!vulnerable||!inReach||v.health<=0||(v.crouching&&data.height>1.44)){
+    if(u.actionElapsed>=u.contactEnd)u.actionDone=true;
+    return;
+  }
   u.actionDone=true;
-  if(dx<0||dx>data.reach||dy>data.height-.18||dy<data.height-2.09||
-     down(v)||v.health<=0)return;
-  if(v.crouching&&data.height>1.44)return;
   if(u.action==='grab'){
     if(v.jumpState!=='grounded')return;
     if(u.rigged&&v.rigged)return beginThrow(f,target);
@@ -1605,7 +1618,7 @@ function advanceAttack(f){
 }
 
 function impactSound(heavy,blocked){
-  if(!audioCtx)return;
+  if(!soundEnabled||!audioCtx)return;
   const ctx=audioCtx, now=ctx.currentTime;
   const osc=ctx.createOscillator(), gain=ctx.createGain();
   osc.frequency.setValueAtTime(heavy?149:215,now);
@@ -1700,11 +1713,12 @@ function startCharacterSuper(owner,target){
   const v=target.userData;
   // Keep a guard that was already up. Cancel movement, buffered follow-ups
   // and any rival strike that hasn't connected before the cinematic starts.
+  resetTouchInput();
   keys.clear();
   round.clearCombo();
   for(const actor of [owner,target]){
     const u=actor.userData;
-    u.queue=[];u.punchInputBuffer=[];u.move=0;u.walkSpeed=0;u.push=0;u.airSpeed=0;
+    u.queue=[];u.punchUntil=0;u.move=0;u.walkSpeed=0;u.push=0;u.airSpeed=0;
   }
   if(strikes[v.action]){beginPose(target,'idle',0);v.cooldown=0;}
   if(key==='sahil'){
@@ -1758,11 +1772,12 @@ function prepareSignature(s,dt){
 }
 function updateSuperSequence(dt){
   const s=activeSuperSequence;
+  const audio=soundEnabled?audioCtx:null;
   const cues=multiHitSupers[s.key];
   if(cues){
     const v=s.target.userData;
     const crossed=at=>s.previousElapsed<at&&s.elapsed>=at;
-    s.update(camera,audioCtx);
+    s.update(camera,audio);
     if(s.shake!=null)shake=s.shake;
     if(s.contact!=null&&crossed(s.contact)&&!v.blocking){
       beginPose(s.target,'hit',cues.fire-s.contact+.08);
@@ -1788,9 +1803,9 @@ function updateSuperSequence(dt){
   }else if(s.key==='kesari'){
     s.update(s.previous,height=>{
       dealDamage(s.owner,s.target,strikes.super,height,kesari.damage);
-    },audioCtx);
+    },audio);
   }else if(s.key==='gud-meteor'){
-    s.update(s.previous,audioCtx);
+    s.update(s.previous,audio);
     stageGroup.visible=!s.coverStage;
     if(s.previous<gud.contact&&s.time>=gud.contact){
       dealDamage(s.owner,s.target,strikes.super,s.contactY-s.target.position.y,gud.damage);
@@ -1816,7 +1831,8 @@ function updateSuperSequence(dt){
 }
 const JUMP_ANTICIPATION=.095;
 const LANDING_RECOVERY=.135;
-const FIGHTER_GROUND_SEPARATION=.96;
+const JUMP_HEIGHT=1.34;
+const FIGHTER_SEPARATION=.96;
 
 function beginFighterJump(f,direction){
   const u=f.userData;
@@ -1824,8 +1840,7 @@ function beginFighterJump(f,direction){
   u.jumpState='anticipation';
   u.jumpAnticipationTimer=JUMP_ANTICIPATION;
   u.jumpDirection=direction;
-  u.jumpOriginSide=Math.sign(f.position.x-rivalOf(f).position.x);
-  u.jumpHasClearedOpponent=false;
+  u.kickOnTakeoff=false;
   u.vy=0;
   u.move=0;
   u.walkSpeed=0;
@@ -1849,23 +1864,22 @@ function updateFighterVertical(f,dt){
   if(u.jumpState==='anticipation'){
     u.jumpAnticipationTimer-=dt;
     if(u.jumpAnticipationTimer<=0){
-      const dx=rivalOf(f).position.x-f.position.x;
-      const crossing=u.jumpDirection*dx>0&&Math.abs(dx)<2.85;
-      u.flightTime=crossing?.85:.72;
-      u.peak=crossing?2.32:1.34;
-      // Ease into full air speed from a lower takeoff value so forward jumps
-      // do not snap horizontally on the first airborne frame.
-      u.airSpeed=u.jumpDirection*(crossing?2.6:2.0);
+      // Distance to the rival never changes the jump arc or takeoff speed.
+      u.airSpeed=u.jumpDirection*2;
       u.flightElapsed=0;
       u.jumpState='airborne';
+      if(u.kickOnTakeoff){
+        u.kickOnTakeoff=false;
+        setAction(f,'airKick');
+      }
       dt=-u.jumpAnticipationTimer;
     }
   }
   if(u.jumpState==='airborne'){
     u.flightElapsed+=dt;
-    const t=Math.min(1,u.flightElapsed/u.flightTime);
-    u.vy=4*u.peak*(1-2*t)/u.flightTime;
-    f.position.y=4*u.peak*t*(1-t);
+    const t=Math.min(1,u.flightElapsed/durations.jumpRise);
+    u.vy=4*JUMP_HEIGHT*(1-2*t)/durations.jumpRise;
+    f.position.y=4*JUMP_HEIGHT*t*(1-t);
     // Smooth air control: ease toward the requested direction and decay when released.
     const desiredAir=u.move?u.move*4.35:0;
     u.airSpeed=THREE.MathUtils.damp(u.airSpeed,desiredAir,u.move?8:4,dt);
@@ -1900,7 +1914,7 @@ function moveFighter(f,dt){
   const toward=dx*u.move>0;
   const pace=toward?durations.walkForward:durations.walkBackward;
   const speed=WALK_STRIDE/pace*(cpu&&difficultyKey!=='hard'?.92:1);
-  const limit=toward&&Math.abs(dx)<=FIGHTER_GROUND_SEPARATION+.002;
+  const limit=toward&&Math.abs(dx)<=FIGHTER_SEPARATION+.002;
   // Do not creep into the rival while grounded; settle to idle at the guard.
   if(limit){u.walkSpeed=0;return;}
   const desired=u.move*speed;
@@ -1918,7 +1932,12 @@ function playerInput(dt){
   // intro, super or pause) is picked up here without a new key press.
   for(const k of movementKeys)if(heldKeys.has(k))keys.add(k);
   const f=playerFighter,u=f.userData;
-  if(u.action!=='idle'){u.move=0;return;}
+  // K during a jump extends the leg without cancelling directional input.
+  if(u.action!=='idle' && u.action!=='airKick'){
+    if(rising(u))u.blocking=keys.has('shift')||joystickWantsBlock();
+    u.move=0;
+    return;
+  }
   const left=keys.has('a')||keys.has('arrowleft');
   const right=keys.has('d')||keys.has('arrowright');
   const down=keys.has('s')||keys.has('arrowdown');
@@ -1943,47 +1962,97 @@ function playerInput(dt){
   u.move=canMove?move:0;
   moveFighter(f,dt);
 }
+// Commit to the same three-move strings as the player. A hit interrupts
+// queued moves for either fighter. A full meter takes priority over a link.
+function cpuAttack(f,first,cfg){
+  if(!setAction(f,first)||!chainStarters.has(first)||Math.random()>=cfg.comboChance)return;
+  if(first==='lowJab'){
+    requestStrike(f,'kick');
+    return;
+  }
+  if(first==='kick'){
+    requestStrike(f,'punch');
+    requestStrike(f,'kick');
+    return;
+  }
+  requestStrike(f,'cross');
+  requestStrike(f,Math.random()<.8?'uppercut':'kick');
+}
+
 function cpuAI(dt){
-  if(!cpuFighter||!playerFighter)return;
   const f=cpuFighter,u=f.userData,p=playerFighter.userData;
-  const d=playerFighter.position.x-f.position.x;
-  if(u.action!=='idle'){u.move=0;return;}
+  const dx=playerFighter.position.x-f.position.x;
+  const dist=Math.abs(dx),toward=Math.sign(dx);
+  const cfg=difficulties[difficultyKey],hard=difficultyKey==='hard';
+  const incoming=strikes[p.action]&&!p.actionDone;
+  if(u.action!=='idle'){
+    u.move=0;
+    // Check for a wake-up guard at each level's usual reaction speed.
+    if(down(u) && u.actionTime<.65){
+      u.aiThink-=dt;
+      if(u.aiThink<=0){
+        if(rising(u))u.blocking=!!incoming && p.action!=='grab' && (u.blocking||Math.random()<cfg.blockChance);
+        u.aiThink=cfg.think;
+      }
+    }
+    return;
+  }
+
+  // A charged CPU casts at the first legal opportunity at any distance.
+  // Wait out a knockdown, landing or cooldown without spending the meter.
+  if(u.meter>=100){
+    u.move=0;
+    if(!down(p) && u.jumpState==='grounded' && u.cooldown<=0)setAction(f,'super');
+    return;
+  }
   if(down(p)){
-    u.move=0;u.blocking=false;
+    u.move=difficultyKey!=='easy' && dist>1.15 ? toward : 0;
+    u.blocking=false;
     moveFighter(f,dt);
     return;
   }
   u.aiThink-=dt;
-
-  if(u.aiThink<=0&&u.cooldown<=.05&&u.jumpState==='grounded'){
-    const cfg=difficulties[difficultyKey];
-    u.aiThink=cfg.think*(.68+Math.random()*.7);
+  if(u.aiThink<=0 && u.cooldown<=0 && u.jumpState==='grounded'){
+    // Hard always punishes this opening. The other levels can hesitate.
+    const counter=u.blocking && p.actionDone && strikes[p.action] &&
+      (hard || Math.random()<cfg.counterChance);
+    u.aiThink=cfg.think*(.75+Math.random()*.5);
     u.move=0;
     u.blocking=false;
     u.crouching=false;
-    const dist=Math.abs(d);
-    const toward=Math.sign(d);
-    if(dist>1.5){
-      if(u.rigged && dist<2.51 && Math.random()<cfg.attackChance*.45)setAction(f,'flyingKick');
-      else u.move=toward;
-    }else if(Math.random()<cfg.blockChance&&p.action!=='idle'&&p.actionTime>0){
+    const reach=u.rigged?2.44:1.6;
+    const threat=incoming && dist<=strikes[p.action].reach+(p.travel||0)+.22;
+    if(threat && p.action!=='grab' && Math.random()<cfg.blockChance){
+      // Cover the extension, then look for a counter in the recovery.
       u.blocking=true;
-    }else if(dist>1.15&&dist<3.2&&Math.random()<.12){
+      u.aiThink=Math.max(.05,p.contactTime-p.actionElapsed+.02);
+    }else if(dist>reach){
+      u.move=toward;
+    }else if(hard && p.blocking && u.rigged){
+      if(dist<=strikes.grab.reach)setAction(f,'grab');
+      else u.move=toward;
+    }else if(hard && u.rigged && p.jumpState==='airborne' && dist<1.5){
+      setAction(f,'uppercut');
+    }else if(counter && dist<1.7 && u.rigged){
+      cpuAttack(f,dist<=1.22?'punch':'forwardPunch',cfg);
+    }else if(dist>1.7){
+      if(u.rigged && Math.random()<cfg.attackChance*.78)setAction(f,'flyingKick');
+      else u.move=toward;
+    }else if(!hard && dist>1.15 && Math.random()<.10){
       beginFighterJump(f,toward);
     }else if(Math.random()<cfg.attackChance){
-      const r=Math.random();
-      let action=r<.48?'punch':r<.82?'kick':r<.94?'grab':'super';
-      if(action==='super'&&u.meter<100)action='kick';
-      if(dist>1.21&&action!=='super')action='kick';
-      if(action==='kick'&&u.rigged&&Math.random()<.22)action='sweep';
-      if(action==='punch'&&u.mixer.animationController.actions.uppercut&&Math.random()<.18)action='uppercut';
-      setAction(f,action);
-    }else if(dist>1.4){
-      u.move=toward;
-    }
+      let action;
+      if(!u.rigged)action=dist<=1.2?'punch':'kick';
+      else if(p.crouching)action=dist<=1.24?'lowJab':'sweep';
+      else if(dist>1.25)action=Math.random()<.7?'forwardPunch':'kick';
+      else{
+        const roll=Math.random();
+        action=roll<.64?'punch':roll<.83?'kick':roll<.93 && dist<=strikes.grab.reach?'grab':'sweep';
+      }
+      cpuAttack(f,action,cfg);
+    }else if(dist>1.25)u.move=toward;
   }
-
-  if(u.jumpState==='anticipation'||(u.jumpState==='grounded'&&Math.abs(d)<1.1))u.move=0;
+  if(u.jumpState==='anticipation'||(u.jumpState==='grounded'&&dist<1.1))u.move=0;
   moveFighter(f,dt);
 }
 function animateModel(f,time,dt){
@@ -2004,7 +2073,9 @@ function animateModel(f,time,dt){
   u.actionElapsed+=dt;
   u.actionTime=Math.max(0,u.actionTime-dt);
   if(!u.actionTime && !u.stayDown && !grapple && !roundTransitionPending && u.action!=='idle' && u.action!=='churaToss'){
-    if(u.action==='swept'||u.action==='knockdown'){
+    // A tap in the last frame of recovery still gets its turn.
+    if(u.queue?.length)setAction(f,u.queue.shift(),true);
+    else if(u.action==='swept'||u.action==='knockdown'){
       if(u.rigged)beginPose(f,'getUp',durations.getUp);
       else beginPose(f,'recover',.43);
     }
@@ -2017,9 +2088,21 @@ function animateModel(f,time,dt){
   }
   updateFighterVertical(f,dt);
   u.body.position.y=u.rigged?0:Math.max(0,Math.sin(time*3.3)*.018);
-  // Keep a full roundhouse from going through a nearby rival. Shift the
-  // weight onto the rear foot on wind-up and settle back during recovery.
-  if(u.stepBack && (u.action==='kick'||u.action==='sweep')){
+  u.body.rotation.x=0;
+  if(u.action==='airKick'){
+    // The baked leg stays extended to .245s and retracts at .39s. Pitch
+    // around the hips near the apex, then unwind into the landing pose.
+    const extension=THREE.MathUtils.smoothstep(u.actionElapsed,0,u.contactTime)
+      *(1-THREE.MathUtils.smoothstep(u.actionElapsed,.245,.39));
+    const pitch=.34*extension*THREE.MathUtils.smoothstep(f.position.y,.84,JUMP_HEIGHT);
+    if(!u.actionDone){
+      const gap=Math.max(FIGHTER_SEPARATION,Math.abs(rivalOf(f).position.x-f.position.x));
+      u.stepBack=Math.max(0,1.24-gap);
+    }
+    u.body.rotation.x=pitch;
+    u.body.position.z=-1.1*Math.sin(pitch)-extension*u.stepBack;
+  }else if(u.stepBack && (u.action==='kick'||u.action==='sweep')){
+    // Shift the weight onto the rear foot for a close-range roundhouse.
     const phase=u.actionElapsed/u.contactTime;
     u.body.position.z=-u.stepBack*Math.sin(Math.min(2,phase)*Math.PI/2)**2;
   }else{
@@ -2046,7 +2129,7 @@ function animateModel(f,time,dt){
   else if(u.jumpState==='landing'){name='landing';blend=.09;}
   else if(u.jumpState==='airborne'){name='jumpRise';blend=.085;}
   else if(u.blocking){name='blocking';blend=.08;}
-  else if(u.crouching)name='crouching';
+  else if(u.crouching){name='crouching';blend=.22;}
   else if(u.walkSpeed){
     name=u.walkSpeed*forwardSign>0?'walkForward':'walkBackward';
     blend=.19;
@@ -2061,8 +2144,8 @@ function animateModel(f,time,dt){
   }
   if(name==='jumpRise'&&u.rigged){
     const jump=u.mixer.currentAction;
-    jump.time=Math.max(0,u.flightElapsed-dt)*jump.getClip().duration/u.flightTime;
-    jump.setEffectiveTimeScale(jump.getClip().duration/u.flightTime);
+    jump.time=Math.max(0,u.flightElapsed-dt)*jump.getClip().duration/durations.jumpRise;
+    jump.setEffectiveTimeScale(jump.getClip().duration/durations.jumpRise);
   }
   if(name==='walkForward'||name==='walkBackward'){
     const step=u.mixer.currentAction;
@@ -2079,24 +2162,6 @@ function animateModel(f,time,dt){
   u.shadow.material.opacity=Math.max(.1,.56-f.position.y*.17);
   u.shadow.scale.set(.95,1.88,1);
 }
-function enforceJumpClearance(jumper,opponent){
-  if(!jumper||!opponent)return;
-  const u=jumper.userData,other=opponent.userData;
-  if(u.jumpState!=='airborne'||!u.jumpOriginSide)return;
-
-  const head=opponent.position.y+(other.characterHeight||1.95);
-  const distance=(jumper.position.x-opponent.position.x)*u.jumpOriginSide;
-  if(jumper.position.y>=head+.11){
-    u.jumpHasClearedOpponent=distance<0;
-    return;
-  }
-  // Gradually narrow the horizontal guard near the apex. On descent, keep
-  // the side that the airborne fighter actually reached.
-  const gap=FIGHTER_GROUND_SEPARATION*(1-.8*THREE.MathUtils.smoothstep(jumper.position.y,head*.5,head+.11));
-  const side=u.jumpHasClearedOpponent?-1:1;
-  if(side*distance<gap)jumper.position.x=opponent.position.x+u.jumpOriginSide*side*gap;
-}
-
 function scheduleRoundTransition(){
   clearTimeout(roundTransitionTimer);
   roundTransitionTimer=window.setTimeout(()=>{
@@ -2111,6 +2176,7 @@ function scheduleRoundTransition(){
 function endRound(winner,timeout=false){
   if(roundTimer>0||matchOver)return;
   roundTimer=2.72;
+  resetTouchInput();
   keys.clear();
   grapple=null;
   if(winner==='player')roundPlayer++;else roundCpu++;
@@ -2118,7 +2184,7 @@ function endRound(winner,timeout=false){
   const winningFighter=winner==='player'?playerFighter:cpuFighter;
   const losingFighter=winner==='player'?cpuFighter:playerFighter;
   for(const f of [winningFighter,losingFighter]){
-    Object.assign(f.userData,{move:0,walkSpeed:0,blocking:false,crouching:false,cooldown:0,push:0,airSpeed:0});
+    Object.assign(f.userData,{queue:[],punchUntil:0,move:0,walkSpeed:0,blocking:false,crouching:false,cooldown:0,push:0,airSpeed:0});
   }
   beginPose(winningFighter,'victory',durations.victory);
   if(['knockdown','swept'].includes(losingFighter.userData.action))losingFighter.userData.stayDown=true;
@@ -2129,7 +2195,11 @@ function endRound(winner,timeout=false){
   round.finish(winningFighter.userData.profile.name,timeout);
   audience?.setWinner(winningFighter.userData.profile);
   if(timeout)playTone(winner==='player'?520:130,.3,'sawtooth');
-  if(roundPlayer>=2||roundCpu>=2)matchOver=true;
+  if(roundPlayer>=2||roundCpu>=2){
+    matchOver=true;
+    roundTimer+=verdictTime;
+    $('pause-button').disabled=true;
+  }
 
   // Resolve every round using both the animation-frame countdown and a
   // wall-clock fallback. Rendering pressure must not strand the match in
@@ -2154,7 +2224,7 @@ function advanceRound(){
   updateFighterFacing(cpuFighter,playerFighter,0,true);
   for(const f of [playerFighter,cpuFighter]){
     const u=f.userData;
-    Object.assign(u,{stayDown:false,walkSpeed:0,queue:[],punchInputBuffer:[],push:0,hitFlash:0,aiThink:.45,cooldown:0});
+    Object.assign(u,{stayDown:false,walkSpeed:0,queue:[],punchUntil:0,push:0,hitFlash:0,aiThink:difficulties[difficultyKey].opener,cooldown:0});
     u.action='idle';
     u.actionTime=0;
     u.actionElapsed=0;
@@ -2162,8 +2232,6 @@ function advanceRound(){
     u.jumpState='grounded';
     u.jumpAnticipationTimer=0;
     u.landingTimer=0;
-    u.jumpOriginSide=0;
-    u.jumpHasClearedOpponent=false;
     u.blocking=false;
     u.crouching=false;
     u.move=0;
@@ -2181,12 +2249,31 @@ function finishMatch(){
   if(roundTransitionTimer!==null){clearTimeout(roundTransitionTimer);roundTransitionTimer=null;}
   roundTransitionPending=false;
   roundTimer=0;
-  showScreen('fight');el.touch.classList.add('hidden');
-  $('result-kicker').textContent='MATCH COMPLETE';const won=roundPlayer>roundCpu;
-  $('result-title').textContent=won?'YOU WIN!':'CPU WINS!';$('result-subtitle').textContent=won?'The arena belongs to you.':'The rival takes this round. Call for a rematch.';
-  $('result-player-score').textContent=roundPlayer;$('result-cpu-score').textContent=roundCpu;
-  $('result-player-name').textContent=selectedPlayer.name.toUpperCase();$('result-cpu-name').textContent=selectedCpu.name.toUpperCase();
+  el.hud.classList.add('hidden');
+  el.touch.classList.add('hidden');
+  el.banner.classList.add('hidden');
+  const won=roundPlayer>roundCpu;
+  const champion=won?selectedPlayer:selectedCpu;
+  const sweep=roundPlayer+roundCpu===2;
+  const seconds=Math.ceil(round.seconds);
+  const knockout=Math.min(playerFighter.userData.health,cpuFighter.userData.health)<=0;
+  el.result.dataset.outcome=won?'win':'loss';
+  $('result-date').textContent=new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  $('result-title').textContent=won?'YOU WIN!':'YOU LOSE';
+  $('result-portrait').src=champion.portrait;
+  $('result-headline').textContent=champion.name+(sweep?' SWEEPS THE COURT!':' WINS THE DECIDER!');
+  $('result-kicker').textContent=round.tiebreak?'Sudden death':knockout?'Knockout':'Time up';
+  $('result-subtitle').textContent=round.tiebreak?'The first hit in overtime settled the match.':
+    knockout?`The final blow landed with ${seconds} second${seconds===1?'':'s'} left on the clock.`:
+    'A lead on health at the bell decided the match.';
+  $('result-player-score').textContent=roundPlayer;
+  $('result-cpu-score').textContent=roundCpu;
+  $('result-player-name').textContent=selectedPlayer.name;
+  $('result-cpu-name').textContent=selectedCpu.name;
+  $('result-cpu-label').textContent='CPU · '+difficultyKey;
   el.result.classList.remove('hidden');
+  $('rematch-button').focus({preventScroll:true});
+  renderRequested=true;
 }
 function updateGame(dt,time){
   if(gameState!=='fight'||paused||!playerFighter||!cpuFighter)return;
@@ -2195,6 +2282,10 @@ function updateGame(dt,time){
     // Continue skeletal one-shots during the short round-result hold.
     animateModel(playerFighter,time,dt);
     animateModel(cpuFighter,time,dt);
+    if(matchOver && roundTimer>verdictTime && roundTimer-dt<=verdictTime){
+      const won=roundPlayer>roundCpu;
+      round.announce(won?'YOU WIN!':'YOU LOSE',won?'win':'loss',verdictTime-.05);
+    }
     roundTimer=Math.max(0,roundTimer-dt);
     if(roundTimer<=0){
       if(matchOver)finishMatch();
@@ -2225,21 +2316,17 @@ function updateGame(dt,time){
     }
   }
   if(grapple)return;
-  // Airborne fighters may only pass through the opponent after their feet clear
-  // the opponent's measured head height. Below that height, horizontal movement
-  // is held at a safe capsule-like separation instead of visually cutting through.
-  enforceJumpClearance(playerFighter,cpuFighter);
-  enforceJumpClearance(cpuFighter,playerFighter);
-
+  // Keep the takeoff side through landing. A jumping fighter stops at the
+  // rival's guard without pushing a stationary opponent across the court.
   const dx=cpuFighter.position.x-playerFighter.position.x;
-  const playerGrounded=playerFighter.userData.jumpState==='grounded'||playerFighter.userData.jumpState==='landing';
-  const cpuGrounded=cpuFighter.userData.jumpState==='grounded'||cpuFighter.userData.jumpState==='landing';
-  if(playerGrounded&&cpuGrounded&&Math.abs(dx)<FIGHTER_GROUND_SEPARATION){
-    const push=(dx===0?1:Math.sign(dx))*((FIGHTER_GROUND_SEPARATION-Math.abs(dx))*.5);
-    playerFighter.position.x-=push;
-    cpuFighter.position.x+=push;
+  if(Math.abs(dx)<FIGHTER_SEPARATION){
+    const playerJumping=playerFighter.userData.jumpState!=='grounded';
+    const cpuJumping=cpuFighter.userData.jumpState!=='grounded';
+    const push=(Math.sign(dx)||1)*(FIGHTER_SEPARATION-Math.abs(dx));
+    const share=playerJumping===cpuJumping ? .5 : Number(playerJumping);
+    playerFighter.position.x-=push*share;
+    cpuFighter.position.x+=push*(1-share);
   }
-
   playerFighter.position.x=THREE.MathUtils.clamp(playerFighter.position.x,-5.75,5.75);
   cpuFighter.position.x=THREE.MathUtils.clamp(cpuFighter.position.x,-5.75,5.75);
   updateFighterFacing(playerFighter,cpuFighter,dt);
@@ -2311,13 +2398,20 @@ function updateCamera(dt,snap=false){
   shake*=Math.exp(-15*dt);
 }
 let renderRequested=true,shadowFrame=0,renderQuality=1,slowRenderFrames=0;
-let bloomEnabled=(!navigator.webdriver||new URLSearchParams(location.search).has('bloom'))&&!!composer,fastRenderFrames=0;
+const defaultBloom=(!navigator.webdriver||new URLSearchParams(location.search).has('bloom'))&&!!composer;
+let bloomEnabled=defaultBloom,fastRenderFrames=0;
+function applyRenderQuality(){
+  renderer.setPixelRatio(displayScale()*renderQuality);
+  composer?.setPixelRatio(renderer.getPixelRatio());
+  renderRequested=true;
+}
 function frame(t){
   requestAnimationFrame(frame);
   const time=t/1000, rawDt=(t-lastTime)/1000;
   const dt=Math.min(.08,rawDt||.016);
   lastTime=t;
-  if(gameState==='fight'&&!paused){
+  const live=gameState==='fight'&&!paused&&el.result.classList.contains('hidden');
+  if(live){
     const freeze=Math.min(hitStop,dt);
     hitStop-=freeze;
     // Substep dropped frames so limbs cannot skip over a contact pose.
@@ -2335,15 +2429,13 @@ function frame(t){
   }
   // Render continuously only during live combat. Menu and loading screens keep
   // the last scene frame, so their CPU/GPU time goes to asset loading instead.
-  const live=gameState==='fight'&&!paused&&el.result.classList.contains('hidden');
-  if(live){
+  if(live&&!smoothGraphics){
     // Drop bloom and reduce render scale when frames stay slow.
-    if(rawDt>.048){slowRenderFrames++;fastRenderFrames=0;}else{slowRenderFrames=Math.max(0,slowRenderFrames-1);fastRenderFrames++;}
+    if(rawDt>(androidApp ? .036 : .048)){slowRenderFrames++;fastRenderFrames=0;}else{slowRenderFrames=Math.max(0,slowRenderFrames-1);fastRenderFrames++;}
     if(slowRenderFrames>=8&&bloomEnabled)bloomEnabled=false;
     if(slowRenderFrames>=8&&renderQuality>.7){
       renderQuality=Math.max(.7,renderQuality-.15);slowRenderFrames=0;
-      renderer.setPixelRatio(displayScale()*renderQuality);
-      if(composer)composer.setSize(window.innerWidth,window.innerHeight);
+      applyRenderQuality();
     }
     // Disable the expensive bloom pass on slow (software) renderers, and bring
     // it back once the machine sustains a smooth frame rate for a while.
@@ -2369,26 +2461,38 @@ function frame(t){
 requestAnimationFrame(frame);
 
 function setPause(value){
-  if(activeSuperSequence)return;
-  if(value)stopAnnouncement();
+  if(activeSuperSequence||matchOver||gameState!=='fight')return;
+  if(value){
+    resetTouchInput();
+    stopAnnouncement();
+    $('pause-round').textContent=round.title;
+    $('pause-mode').textContent=difficultyKey;
+  }
   if(value&&roundTransitionTimer!==null){clearTimeout(roundTransitionTimer);roundTransitionTimer=null;}
   paused=value;
   el.pause.classList.toggle('hidden',!value);
+  el.hud.inert=value;
+  el.touch.inert=value;
+  if(value)$('resume-button').focus({preventScroll:true});
   keys.clear();
   if(!value&&roundTransitionPending&&roundTransitionTimer===null)scheduleRoundTransition();
 }
 let resumeAfterHelp=false;
 function openHelp(){
-  if(activeSuperSequence)return;
+  if(activeSuperSequence||gameState==='fight'&&matchOver)return;
   if(!el.help.classList.contains('hidden'))return;
   resumeAfterHelp=gameState==='fight'&&!paused&&!matchOver;
   if(resumeAfterHelp)setPause(true);
+  el.pause.inert=true;
   el.help.classList.remove('hidden');
-  $('close-help').focus();
+  el.help.querySelector('.help-card').scrollTop=0;
+  $('close-help').focus({preventScroll:true});
 }
 function closeHelp(){
   el.help.classList.add('hidden');
+  el.pause.inert=false;
   if(resumeAfterHelp)setPause(false);
+  else if(paused)$('pause-help').focus({preventScroll:true});
   resumeAfterHelp=false;
 }
 document.querySelectorAll('[data-picker]').forEach(b=>b.addEventListener('click',()=>setPicker(b.dataset.picker)));
@@ -2398,6 +2502,21 @@ $('back-start').addEventListener('click',()=>showScreen('start'));
 $('fight-button').addEventListener('click',()=>{ startMatch(); });
 document.querySelectorAll('[data-difficulty]').forEach(b=>b.addEventListener('click',()=>{difficultyKey=b.dataset.difficulty;renderOptions()}));
 $('pause-button').addEventListener('click',()=>setPause(true));$('resume-button').addEventListener('click',()=>setPause(false));
+$('pause-help').addEventListener('click',openHelp);
+$('sound-button').addEventListener('click',({currentTarget:button})=>{
+  soundEnabled=!soundEnabled;
+  button.setAttribute('aria-pressed',String(soundEnabled));
+  button.querySelector('b').textContent=soundEnabled?'On':'Off';
+  if(soundEnabled&&audioCtx?.state==='suspended')audioCtx.resume().catch(()=>{});
+});
+$('graphics-button').addEventListener('click',({currentTarget:button})=>{
+  smoothGraphics=!smoothGraphics;
+  button.querySelector('b').textContent=smoothGraphics?'Smooth':'Auto';
+  renderQuality=smoothGraphics ? .7 : 1;
+  bloomEnabled=!smoothGraphics&&defaultBloom;
+  fastRenderFrames=slowRenderFrames=0;
+  applyRenderQuality();
+});
 $('quit-button').addEventListener('click',()=>{setPause(false);disposeSuperSequence();audience?.clearWinner();el.result.classList.add('hidden');showScreen('select');renderOptions()});
 $('rematch-button').addEventListener('click',()=>{el.result.classList.add('hidden');startMatch()});
 $('result-select-button').addEventListener('click',()=>{disposeSuperSequence();audience?.clearWinner();el.result.classList.add('hidden');showScreen('select');renderOptions()});
@@ -2415,6 +2534,7 @@ function holdKey(key){
 const keyAliases={' ':'space'};
 window.addEventListener('keydown',e=>{
   const k=keyAliases[e.key]||e.key.toLowerCase();
+  if(k==='space'&&e.target.closest?.('.overlay button'))return;
   if(['arrowleft','arrowright','arrowup','arrowdown',' '].includes(e.key.toLowerCase()))e.preventDefault();
   // Remember holds from menus, loading and round intros so a direction held
   // before FIGHT moves at once. New presses during a super or pause stay ignored.
@@ -2430,10 +2550,10 @@ window.addEventListener('keydown',e=>{
   if(k==='?'||k==='/'){openHelp();return}
   if(gameState==='select'){
     if(k==='arrowleft'||k==='arrowright'){
-      setPicker('player');const current=roster.findIndex(p=>p.id===selectedPlayer.id);selectedPlayer=roster[(current+(k==='arrowright'?1:-1)+roster.length)%roster.length];renderRoster();return;
+      cycleFighter('player',k==='arrowright'?1:-1);return;
     }
     if(k==='arrowup'||k==='arrowdown'){
-      setPicker('cpu');const current=roster.findIndex(p=>p.id===selectedCpu.id);selectedCpu=roster[(current+(k==='arrowdown'?1:-1)+roster.length)%roster.length];renderRoster();return;
+      cycleFighter('cpu',k==='arrowdown'?1:-1);return;
     }
     if(['1','2','3'].includes(k)){difficultyKey=({1:'easy',2:'normal',3:'hard'})[k];renderOptions();return;}
     if(k==='enter'){ startMatch(); return; }
@@ -2446,91 +2566,131 @@ window.addEventListener('keydown',e=>{
   if(!e.repeat)holdKey(k);
 });
 window.addEventListener('keyup',e=>{const k=keyAliases[e.key]||e.key.toLowerCase();heldKeys.delete(k);keys.delete(k)});
-window.addEventListener('blur',()=>{resetJoystick();heldKeys.clear();keys.clear()});
+function clearInput(){resetTouchInput();heldKeys.clear();keys.clear();}
+window.addEventListener('blur',clearInput);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput();});
 // Mobile controls: momentary directional keys and action buttons.
 document.querySelectorAll('.touch-movement [data-key]').forEach(btn=>{
   const key=btn.dataset.key.toLowerCase();const down=e=>{e.preventDefault();if(movementKeys.has(key)&&!activeSuperSequence&&!(gameState==='fight'&&paused))heldKeys.add(key);holdKey(key)};const up=e=>{e.preventDefault();heldKeys.delete(key);keys.delete(key)};
   btn.addEventListener('pointerdown',down);btn.addEventListener('pointerup',up);btn.addEventListener('pointercancel',up);btn.addEventListener('pointerleave',up);
 });
-// Android app: virtual joystick (left) and four action buttons (right).
-// The native app adds this user-agent token; the browser layout stays unchanged.
-if(/ScottishShowdownAndroid/.test(navigator.userAgent))document.body.classList.add('android-app');
-const joystickPad=document.querySelector('.android-joystick');
-const joystickKnob=joystickPad?.querySelector('.joystick-knob');
-const JOY_THRESHOLD=.34;
+// The stick owns just one pointer. A second thumb can strike or queue
+// a follow-up without releasing or stealing the direction.
+const joystickPad=$('touch-joystick');
+const joystickKnob=joystickPad.querySelector('.joystick-knob');
+const actionPointers=new Map();
 function joystickWantsBlock(){
-  if(!joystick.active||!playerFighter||!cpuFighter)return false;
-  // Pushing up jumps; pushing back (away from the rival) guards when not attacking.
-  if(joystick.y<=-JOY_THRESHOLD)return false;
-  const rival=Math.sign(cpuFighter.position.x-playerFighter.position.x)||1;
-  return joystick.x*rival<=-.45;
+  if(joystick.x===0||joystick.y<0)return false;
+  const away=joystick.x*(cpuFighter.position.x-playerFighter.position.x)<0;
+  const rival=cpuFighter.userData;
+  // Backpedal on open ground, guard through an attack, or hold down-back.
+  return away && (joystick.y>0 || !!strikes[rival.action] || rival.meter>=100);
 }
-function joystickDirectionKeys(){
-  const out=new Set();
-  if(joystick.x<=-JOY_THRESHOLD)out.add('a');
-  if(joystick.x>=JOY_THRESHOLD)out.add('d');
-  if(joystick.y<=-JOY_THRESHOLD)out.add('w');
-  if(joystick.y>=JOY_THRESHOLD)out.add('s');
-  return out;
-}
-function syncJoystickKeys(){
-  const next=joystick.active?joystickDirectionKeys():new Set();
-  const canRemember=!activeSuperSequence&&!(gameState==='fight'&&paused);
-  for(const k of joystick.keys){
-    if(!next.has(k)){keys.delete(k);heldKeys.delete(k);}
+
+function setStickAxes(x,y){
+  if(joystick.x===x&&joystick.y===y)return;
+  const oldX=joystick.x,oldY=joystick.y;
+  joystick.x=x;
+  joystick.y=y;
+  // Use the same move resolver as the keyboard, including diagonal takeoffs.
+  if(oldX!==x){
+    if(oldX)keys.delete(oldX<0?'a':'d');
+    if(x)holdKey(x<0?'a':'d');
   }
-  for(const k of next){
-    if(joystick.keys.has(k))continue;
-    if(canRemember)heldKeys.add(k);
-    if(!inputLocked())holdKey(k);
+  if(oldY!==y){
+    if(oldY)keys.delete(oldY<0?'w':'s');
+    if(y)holdKey(y<0?'w':'s');
   }
-  joystick.keys=next;
 }
-function updateJoystickFromPointer(e){
-  const rect=joystickPad.getBoundingClientRect(),radius=rect.width/2;
-  let dx=(e.clientX-(rect.left+radius))/radius,dy=(e.clientY-(rect.top+rect.height/2))/radius;
-  const length=Math.hypot(dx,dy);
-  if(length>1){dx/=length;dy/=length;}
-  if(Math.hypot(dx,dy)<.16){dx=0;dy=0;}
-  joystick.x=dx;joystick.y=dy;
-  const travel=radius*.52;
-  if(joystickKnob)joystickKnob.style.transform='translate(calc(-50% + '+(dx*travel).toFixed(2)+'px), calc(-50% + '+(dy*travel).toFixed(2)+'px))';
-  syncJoystickKeys();
+function moveStick(e){
+  const {cx,cy,radius}=joystick;
+  let x=(e.clientX-cx)/radius,y=(e.clientY-cy)/radius;
+  const length=Math.hypot(x,y);
+  if(length>1){x/=length;y/=length;}
+  const travel=radius*.55;
+  joystickKnob.style.transform='translate(-50%,-50%) translate3d('+x*travel+'px,'+y*travel+'px,0)';
+  // Eight sectors with a radial dead zone. Slight vertical drift while
+  // walking must not trigger a jump or crouch.
+  if(length<.23){setStickAxes(0,0);return;}
+  const dx=Math.abs(x),dy=Math.abs(y);
+  setStickAxes(dx>dy*.43?Math.sign(x):0,dy>dx*.48?Math.sign(y):0);
 }
-function resetJoystick(pointerId){
-  if(pointerId!==undefined&&pointerId!==joystick.pointerId)return;
-  const activePointer=joystick.pointerId;
-  joystick.active=false;joystick.pointerId=null;joystick.x=0;joystick.y=0;
-  if(joystickKnob)joystickKnob.style.transform='translate(-50%,-50%)';
-  joystickPad?.classList.remove('active');
-  if(joystickPad&&activePointer!==null&&joystickPad.hasPointerCapture?.(activePointer)){
-    try{joystickPad.releasePointerCapture(activePointer)}catch{}
-  }
-  syncJoystickKeys();
+function resetJoystick(){
+  const id=joystick.pointerId;
+  if(id===null)return;
+  joystick.pointerId=null;
+  setStickAxes(0,0);
+  joystickKnob.style.transform='';
+  joystickPad.classList.remove('active');
+  if(joystickPad.hasPointerCapture(id))joystickPad.releasePointerCapture(id);
 }
-if(joystickPad){
+function resetTouchInput(){
+  resetJoystick();
+  for(const button of actionPointers.values())button.classList.remove('pressed');
+  actionPointers.clear();
+}
+if(androidApp){
   joystickPad.addEventListener('pointerdown',e=>{
-    if(e.pointerType==='mouse'&&e.button!==0)return;
+    if(e.button!==0||joystick.pointerId!==null||inputLocked())return;
     e.preventDefault();
-    if(joystick.pointerId!==null)return;
-    joystick.active=true;joystick.pointerId=e.pointerId;
+    // Read geometry once per drag, never during the pointermove hot path.
+    const rect=joystickPad.getBoundingClientRect();
+    joystick.cx=rect.left+rect.width/2;
+    joystick.cy=rect.top+rect.height/2;
+    joystick.radius=rect.width/2;
+    joystick.pointerId=e.pointerId;
     joystickPad.classList.add('active');
-    try{joystickPad.setPointerCapture(e.pointerId)}catch{}
-    updateJoystickFromPointer(e);
+    try{joystickPad.setPointerCapture(e.pointerId);}catch{}
+    moveStick(e);
   });
   joystickPad.addEventListener('pointermove',e=>{
-    if(!joystick.active||e.pointerId!==joystick.pointerId)return;
-    e.preventDefault();
-    updateJoystickFromPointer(e);
+    if(e.pointerId===joystick.pointerId)moveStick(e);
   });
-  const end=e=>resetJoystick(e.pointerId);
-  joystickPad.addEventListener('pointerup',end);
-  joystickPad.addEventListener('pointercancel',end);
-  joystickPad.addEventListener('lostpointercapture',end);
 }
-document.querySelectorAll('.touch-actions [data-action],.android-actions [data-action]').forEach(btn=>btn.addEventListener('pointerdown',e=>{e.preventDefault();if(inputLocked())return;const a=btn.dataset.action;handlePlayerAttackInput(playerFighter,a)}));
-el.touch?.addEventListener('contextmenu',e=>e.preventDefault());
-window.addEventListener('resize',()=>{camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight,false);renderer.setPixelRatio(displayScale()*renderQuality);if(composer)composer.setSize(window.innerWidth,window.innerHeight);positionPreviews();if(bloomPass)bloomPass.resolution.set(window.innerWidth,window.innerHeight);renderRequested=true});
+
+function endTouch(e){
+  if(e.pointerId===joystick.pointerId)resetJoystick();
+  const button=actionPointers.get(e.pointerId);
+  if(button){
+    actionPointers.delete(e.pointerId);
+    button.classList.remove('pressed');
+  }
+}
+for(const type of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(type,endTouch);
+for(const button of el.touch.querySelectorAll('[data-action]')){
+  const activate=()=>{if(!inputLocked())handlePlayerAttackInput(playerFighter,button.dataset.action);};
+  button.addEventListener('pointerdown',e=>{
+    if(e.button!==0||inputLocked())return;
+    e.preventDefault();
+    button.classList.add('pressed');
+    actionPointers.set(e.pointerId,button);
+    activate();
+  });
+  // Keyboard and accessibility activations have no pointerdown.
+  button.addEventListener('click',e=>{if(e.detail===0)activate();});
+}
+el.touch.addEventListener('contextmenu',e=>e.preventDefault());
+window.addEventListener('resize',()=>{
+  resetTouchInput();
+  camera.aspect=window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth,window.innerHeight,false);
+  applyRenderQuality();
+  composer?.setSize(window.innerWidth,window.innerHeight);
+  positionPreviews();
+});
+
+// Title, character select and Recess all open the same device-specific guide.
+if(isTouchDevice()){
+  const panel=el.help.querySelector('.help-card');
+  panel.classList.add('phone-help');
+  $('keyboard-guide').replaceWith($('touch-guide').content);
+  if(!androidApp){
+    $('move-heading').textContent='Direction pad';
+    $('move-tip').textContent='Hold the left or right arrow';
+    $('guard-tip').textContent='Hold Block before the hit';
+  }
+}
 
 // Build the single school playground once; it remains loaded for the whole session.
 updateStageBackdrop();renderRoster();renderOptions();showScreen('start');
@@ -2579,8 +2739,8 @@ window.__SCOTTISH_SHOWDOWN__ = {
   get jump(){
     const p=playerFighter?.userData,c=cpuFighter?.userData;
     return {
-      player:p?{state:p.jumpState,height:playerFighter.position.y,characterHeight:p.characterHeight,clearedOpponent:p.jumpHasClearedOpponent}:null,
-      cpu:c?{state:c.jumpState,height:cpuFighter.position.y,characterHeight:c.characterHeight,clearedOpponent:c.jumpHasClearedOpponent}:null
+      player:p?{state:p.jumpState,height:playerFighter.position.y,characterHeight:p.characterHeight}:null,
+      cpu:c?{state:c.jumpState,height:cpuFighter.position.y,characterHeight:c.characterHeight}:null
     };
   },
   // Read-only crowd state for visual and behaviour checks.

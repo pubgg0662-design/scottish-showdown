@@ -34,6 +34,7 @@ test('a normal refresh loads matching combat files and Kesari returns control', 
   expect(revision).toBeTruthy();
   expect(revision).not.toBe(before.get('/src/main.js'));
   expect(after.get('/src/kesari.js')).toBe(revision);
+  expect(after.get('/src/audience.js')).toBe(revision);
   expect(after.get('/assets/3d/animations/chandra-combat.glb')).toBe(revision);
   expect([...new Set(after.values())]).toEqual([revision]);
 
@@ -140,9 +141,15 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     await expect(page.locator('#select-screen')).toHaveClass(/active/);
     await expect(page.locator('#start-screen')).not.toHaveClass(/active/);
 
-    // Roster is populated.
-    await expect(page.locator('#player-grid .roster-card')).toHaveCount(6);
-    await expect(page.locator('#cpu-grid .roster-card')).toHaveCount(6);
+    const names = ['KESARI KING', 'BODYBUILDER', 'BAPUU FAN', 'DIRECTOR BABU', 'S.K.T.', 'BHUBHU'];
+    for (const side of ['player', 'cpu']) {
+      const cards = page.locator('#' + side + '-grid .roster-card');
+      await expect(cards).toHaveText(names);
+      const titles = await cards.evaluateAll(nodes => nodes.map(card => card.title.split(' · ')[0]));
+      expect(titles).toEqual(names);
+    }
+    await expect(page.locator('#player-preview b')).toHaveText('KESARI KING');
+    await expect(page.locator('#cpu-preview b')).toHaveText('BODYBUILDER');
 
     // Click Fight.
     await page.locator('#fight-button').click();
@@ -154,9 +161,9 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     await expect(page.locator('#select-screen')).not.toHaveClass(/active/);
     await expect(page.locator('#start-screen')).not.toHaveClass(/active/);
 
-    // HUD is populated with real names.
-    await expect(page.locator('#player-name')).toHaveText('CHANDRA MOHAN');
-    await expect(page.locator('#cpu-name')).toHaveText('SAHIL');
+    // The HUD uses the same names as the roster.
+    await expect(page.locator('#player-name')).toHaveText('KESARI KING');
+    await expect(page.locator('#cpu-name')).toHaveText('BODYBUILDER');
     await expect(page.locator('#stage-label')).toHaveText('PLAYGROUND');
     await expect(page.locator('#round-label')).toHaveText('ROUND 1');
 
@@ -189,8 +196,8 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     expect(state.cpuX).toBeGreaterThan(0);
     expect(state.playerHealth).toBe(100);
     expect(state.cpuHealth).toBe(100);
-    expect(state.playerName).toBe('Chandra Mohan');
-    expect(state.cpuName).toBe('Sahil');
+    expect(state.playerName).toBe('KESARI KING');
+    expect(state.cpuName).toBe('BODYBUILDER');
 
     // The default matchup is also the smoke test for both remote GLB loads,
     // independent skeleton cloning, and the real fighting-animation retarget.
@@ -405,6 +412,14 @@ test.describe('Scottish Showdown - Fight button regression', () => {
       matchOver: true,
       resultVisible: true
     });
+    await expect(page.locator('#result-player-name')).toHaveText('KESARI KING');
+    await expect(page.locator('#result-cpu-name')).toHaveText('BODYBUILDER');
+    await expect(page.locator('#result-title')).toHaveText('YOU WIN!');
+    await expect(page.locator('#result-headline')).toHaveText('KESARI KING SWEEPS THE COURT!');
+    await expect(page.locator('#result-portrait')).toHaveAttribute('src',/chandra-mohan\.webp$/);
+    await expect(page.locator('#result-kicker')).toHaveText('Knockout');
+    await expect(page.locator('#result-player-score')).toHaveText('2');
+    await expect(page.locator('#result-cpu-score')).toHaveText('0');
 
     // Rematch.
     await page.locator('#rematch-button').click();
@@ -530,7 +545,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
       player.userData.cooldown=0;
       player.userData.action='idle';
       player.userData.actionTime=0;
-      player.userData.punchInputBuffer=[];
+      player.userData.punchUntil=0;
 
       const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(()=>resolve()));
       const state=()=>{
@@ -558,7 +573,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
         player.userData.cooldown=0;
         player.userData.action='idle';
         player.userData.actionTime=0;
-        player.userData.punchInputBuffer=[];
+        player.userData.punchUntil=0;
       };
 
       // J -> Jab, J -> Cross, J -> Uppercut while the previous punch is active.
@@ -628,7 +643,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     await page.locator('#start-button').click();
 
     // Chandra Mohan's dedicated super.
-    await page.locator('#player-grid .roster-card').filter({ hasText: 'Chandra Mohan' }).click();
+    await page.locator('#player-grid .roster-card').filter({ hasText: 'KESARI KING' }).click();
     await page.locator('#fight-button').click();
     await expect(page.locator('#fight-hud')).toBeVisible({ timeout: 60000 });
     await page.waitForFunction(()=>window.__SCOTTISH_SHOWDOWN__.match.ready);
@@ -805,7 +820,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     });
   });
 
-  test('player clears the opponent vertically, crosses, lands behind them, and keeps facing', async ({ page }) => {
+  test('forward jump at point-blank range lands an air kick and keeps the takeoff side', async ({ page }) => {
     await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
     // The start screen is present in static HTML; wait for async Three.js imports,
     // game listeners, roster initialization and the explicit ready signal.
@@ -837,37 +852,26 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     });
     expect(approach).toBeLessThan(1.1);
 
-    // Jump and continue forward. The crossing gate must hold the fighter out
-    // until the feet clear the CPU's measured full height.
-    await page.keyboard.down('w');
+    // Press Kick while rising with forward held, just as in a live fight.
     await page.keyboard.down('d');
+    await page.keyboard.press('w');
+    await page.waitForFunction(() => window.__SCOTTISH_SHOWDOWN__.jump.player.height > .6);
+    await page.keyboard.press('k');
     await page.waitForFunction(() => {
-      const g = window.__SCOTTISH_SHOWDOWN__;
-      const p = g.fighters.player;
-      const c = g.fighters.cpu;
-      return p.userData.jumpState === 'airborne' &&
-        p.position.y > c.userData.characterHeight + .12 &&
-        p.position.x > c.position.x;
-    }, null, { timeout: 60000 });
+      const { player, cpu } = window.__SCOTTISH_SHOWDOWN__.fighters;
+      return cpu.userData.health < 100 && player.userData.jumpState === 'grounded';
+    }, null, { timeout: 8000 });
     await page.keyboard.up('d');
-    await page.keyboard.up('w');
 
-    await page.waitForFunction(() => {
-      const g = window.__SCOTTISH_SHOWDOWN__;
-      const p = g.fighters.player;
-      const c = g.fighters.cpu;
-      return p.userData.jumpState === 'grounded' &&
-        p.position.y === 0 &&
-        p.position.x > c.position.x + .5;
-    }, null, { timeout: 60000 });
-
-    await expect.poll(() => page.evaluate(() => {
-      const g = window.__SCOTTISH_SHOWDOWN__;
-      return g.fighters.player.rotation.y < 0 && g.fighters.cpu.rotation.y > 0;
-    }), { timeout: 10000 }).toBe(true);
-
-    await page.keyboard.press('j');
-    await expect.poll(() => page.evaluate(() => window.__SCOTTISH_SHOWDOWN__.animation.player), { timeout: 5000 })
-      .toBe('punch');
+    const result = await page.evaluate(() => {
+      const { player, cpu } = window.__SCOTTISH_SHOWDOWN__.fighters;
+      return {
+        hp: cpu.userData.health,
+        grounded: player.position.y === 0,
+        sameSide: player.position.x < cpu.position.x,
+        facing: player.rotation.y > 0 && cpu.rotation.y < 0
+      };
+    });
+    expect(result).toEqual({ hp: 92, grounded: true, sameSide: true, facing: true });
   });
 });

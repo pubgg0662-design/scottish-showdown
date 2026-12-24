@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
   <meta name="theme-color" content="#07101b" />
   <meta name="description" content="Scottish Showdown — a school-themed 2.5D browser fighting game." />
   <title>Scottish Showdown</title>
   <link rel="icon" href="data:," />
   <!-- Bump this revision when publishing a new set of game files. -->
   <link rel="preload" href="./assets/fonts/bebas-neue.woff2" as="font" type="font/woff2" crossorigin />
-  <link id="game-styles" rel="stylesheet" href="./styles.css?v=20261224-5" />
+  <link id="game-styles" rel="stylesheet" href="./styles.css?v=20261224-12" />
 </head>
 <body>
   <main id="app">
@@ -84,16 +84,111 @@
     </div>
     <div id="toast" class="toast hidden"></div>
 
-    <section id="pause-overlay" class="overlay hidden">
-      <div class="glass-panel overlay-card"><div class="eyebrow">TIME OUT</div><h2>PAUSED</h2><p>Resume the round or choose new fighters.</p><button id="resume-button" class="primary-button">RESUME FIGHT</button><button id="quit-button" class="text-button">QUIT TO SELECT</button></div>
+    <section id="pause-overlay" class="overlay match-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title" aria-describedby="pause-detail">
+      <div class="recess">
+        <h2 id="pause-title">
+          <span>RECESS!</span>
+          <svg class="school-bell" aria-hidden="true" viewBox="0 0 100 100">
+            <defs>
+              <linearGradient id="brass">
+                <stop stop-color="#ff8b19"/><stop offset=".28" stop-color="#fff5ac"/>
+                <stop offset=".56" stop-color="#ffcf39"/><stop offset="1" stop-color="#d95a0d"/>
+              </linearGradient>
+            </defs>
+            <g fill="url(#brass)" stroke="#512106" stroke-width="3.5" stroke-linejoin="round">
+              <circle cx="50" cy="17" r="9"/><circle cx="50" cy="17" r="3" fill="#773509" stroke="none"/>
+              <path d="M14 71C36 51 17 21 50 21S64 51 86 71Z"/>
+              <path d="M27 55Q49 49 73 55M31 46Q49 41 69 46" fill="none" stroke-width="2"/>
+              <ellipse cx="50" cy="72" rx="38" ry="10"/>
+              <ellipse cx="50" cy="74" rx="31" ry="5" fill="#72260b" stroke="none"/>
+              <circle cx="50" cy="79" r="9"/>
+              <path d="M36 35Q38 29 44 28M49 76l-2 2" fill="none" stroke="#fff6bb" stroke-linecap="round"/>
+            </g>
+            <path d="M8 38L17 42M16 24L23 32M92 38L83 42M84 24L77 32" stroke="#ffda60" stroke-width="5" stroke-linecap="round"/>
+          </svg>
+        </h2>
+        <p id="pause-detail"><span id="pause-round"></span> <b>PAUSED</b> <span id="pause-mode"></span></p>
+        <div class="recess-menu">
+          <button id="resume-button" class="match-action">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 3v18l16-9z"/></svg>Resume
+          </button>
+          <button id="sound-button" aria-pressed="true" aria-label="Sound">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M11 4L5 9H2V15H5L11 20Z"/><path class="sound-on" d="M15 8Q19 12 15 16M18 5Q25 12 18 19"/><path class="sound-off" d="M15 9L21 15M21 9L15 15"/></svg>
+            Sound <b>On</b>
+          </button>
+          <button id="graphics-button">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17V21M7 21H17"/></svg>
+            Graphics <b>Auto</b>
+          </button>
+          <button id="pause-help">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 6H17Q20 6 21 11L22 17Q22 22 16 16H8Q2 22 2 17L3 11Q4 6 7 6Z"/><path d="M6 11H10M8 9V13M15 12H15.1M18 10H18.1"/></svg>
+            Controls
+          </button>
+          <button id="quit-button">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 5L3 12L10 19M3 12H21"/></svg>Quit to select
+          </button>
+        </div>
+      </div>
     </section>
-    <section id="result-overlay" class="overlay hidden">
-      <div class="glass-panel overlay-card result-card"><div class="eyebrow" id="result-kicker">MATCH COMPLETE</div><h2 id="result-title">YOU WIN!</h2><p id="result-subtitle">The arena belongs to you.</p><div class="result-score"><div><b id="result-player-score">2</b><small id="result-player-name">PLAYER</small></div><span>—</span><div><b id="result-cpu-score">0</b><small id="result-cpu-name">CPU</small></div></div><button id="rematch-button" class="primary-button">REMATCH ↻</button><button id="result-select-button" class="text-button">CHARACTER SELECT</button></div>
+    <section id="result-overlay" class="overlay match-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="result-title" aria-describedby="result-headline result-score">
+      <div class="match-report">
+        <article class="newspaper">
+          <header>
+            <div class="masthead">The Scottish Times</div>
+            <div class="dateline"><span>Katihar</span><time id="result-date"></time><span>Sports Edition</span></div>
+          </header>
+          <h3 id="result-headline"></h3>
+          <div class="press-photo"><img id="result-portrait" alt=""></div>
+          <div class="result-copy">
+            <div id="result-score">
+              <div><small>1P</small><span id="result-player-name"></span></div>
+              <div class="scoreline"><b id="result-player-score"></b>–<b id="result-cpu-score"></b></div>
+              <div><small id="result-cpu-label"></small><span id="result-cpu-name"></span></div>
+            </div>
+            <div class="result-story">
+              <div><h4 id="result-kicker"></h4><p id="result-subtitle"></p></div>
+              <h2 id="result-title"></h2>
+            </div>
+          </div>
+        </article>
+        <div class="result-actions">
+          <button id="rematch-button" class="match-action">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4V10H9M4 9A9 9 0 1 1 4 16"/></svg>Rematch
+          </button>
+          <button id="result-select-button">Character select</button>
+        </div>
+      </div>
     </section>
-    <section id="help-overlay" class="overlay hidden">
+    <template id="touch-guide">
+      <div class="phone-controls">
+        <section>
+          <h3 id="move-heading">Left joystick</h3>
+          <dl>
+            <dt>Move</dt><dd id="move-tip">Drag left or right</dd>
+            <dt>Jump</dt><dd>Up or diagonally up</dd>
+            <dt>Crouch</dt><dd>Hold down</dd>
+            <dt>Guard</dt><dd id="guard-tip">Hold down and away from your rival</dd>
+            <dt>Pause</dt><dd>Tap the &#8545; button</dd>
+          </dl>
+        </section>
+        <section>
+          <h3>Attack buttons</h3>
+          <dl>
+            <dt class="punch-tip">Punch</dt><dd>Tap three times for an uppercut</dd>
+            <dt class="kick-tip">Kick</dt><dd>Tap in the air for a jump kick</dd>
+            <dt class="kick-tip">Flying kick</dt><dd>Hold toward your rival and tap Kick</dd>
+            <dt class="grab-tip">Grab</dt><dd>Tap once up close for three throws</dd>
+            <dt>Super</dt><dd>Land hits to fill Shakti, then tap Super</dd>
+          </dl>
+        </section>
+      </div>
+      <p class="touch-tip">Hold down and tap Kick to sweep. Win two rounds to take the match.</p>
+    </template>
+    <section id="help-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
       <div class="glass-panel help-card">
         <button id="close-help" class="close-button" aria-label="Close">×</button>
-        <h2>How to play</h2>
+        <h2 id="help-title">How to play</h2>
+        <div id="keyboard-guide">
         <p>Win two rounds on the playground. Land hits to charge Shakti.</p>
         <div class="control-grid">
           <div><b>Move</b><span>A / D or ← / →</span></div>
@@ -107,18 +202,18 @@
           <div><b>Super</b><span>L / Space at full Shakti</span></div>
           <div><b>Pause</b><span>Esc</span></div>
         </div>
-        <h3>Punch combos</h3>
-        <p>Tap J, J, J for a jab, cross and uppercut. Hold down for a low jab, then tap J again for an uppercut. Press toward your rival with J for a lunging cross. A clean uppercut, sweep or flying kick knocks your rival down. Jump and tap K for an air kick.</p>
-        <p>Win two rounds. After 60 seconds, higher health wins. A tie goes to the next hit. Block before a super locks the controls. S.K.T.’s Gud Meteor breaks guard up close. Sanjay’s M. Bapu fires four laser pulses before the launch.</p>
-        <p class="mobile-note">On touchscreens, hold a direction and tap Kick for specials.</p>
+        <h3>Combos and counters</h3>
+        <p>Tap J, J, J for a jab, cross and uppercut. Try J, J, K or K, K, K. Hold down and tap J twice for a low jab and uppercut. Press toward your rival with J to lunge. Jump and tap K for an air kick. Time a kick as your rival gets up.</p>
+        <p>After 60 seconds, higher health wins. A tie goes to the next hit. The CPU uses a full Shakti meter immediately when able. Guard before the super starts. S.K.T.’s Gud Meteor breaks guard up close. Bapuu Fan’s M. Bapu fires four laser pulses before the launch.</p>
+        </div>
+        <p class="credits">Fallback model and adapted animations by Vinish.dev · CC BY 4.0</p>
       </div>
     </section>
 
     <section id="touch-controls" class="touch-controls hidden" aria-label="Touch game controls">
       <div class="touch-movement"><button data-key="ArrowLeft">◀</button><button data-key="ArrowRight">▶</button><button data-key="ArrowUp">↑</button><button data-key="ArrowDown">↓</button><button data-key="Shift">Block</button></div>
-      <div class="touch-actions"><button data-action="punch">PUNCH</button><button data-action="kick">KICK</button><button data-action="grab">GRAB</button><button data-action="super" class="super-touch">SUPER</button></div>
       <div id="touch-joystick" class="android-joystick" aria-label="Movement joystick"><div class="joystick-knob"></div></div>
-      <div class="android-actions" aria-label="Attack buttons">
+      <div class="touch-actions android-actions" aria-label="Attack buttons">
         <button type="button" data-action="grab" class="action-grab">GRAB</button>
         <button type="button" data-action="super" class="super-touch action-super">SUPER</button>
         <button type="button" data-action="punch" class="action-punch">PUNCH</button>
@@ -144,7 +239,7 @@
     const revision = new URL(document.getElementById('game-styles').href).search;
     const localDev = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
     const version = localDev ? revision + '&dev=' + Date.now() : revision;
-    for (const name of ['main', 'motion', 'round', 'super-timing', 'kesari', 'gud-meteor', 'gud-art', 'meteor-sound',
+    for (const name of ['main', 'motion', 'round', 'audience', 'super-timing', 'kesari', 'gud-meteor', 'gud-art', 'meteor-sound',
                         'bapu', 'bapu-sketch', 'bapu-fx', 'jhatka', 'jhatka-art', 'jhatka-fx',
                         'super-kit', 'campus', 'campus-art', 'campus-world', 'campus-fx',
                         'sahil', 'sahil-fx', 'sahil-collapse']) {

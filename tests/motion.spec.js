@@ -13,7 +13,7 @@ test('both rigs play the imported moves at contact, through recovery and KO',asy
   await page.locator('#start-button').tap();
   await page.locator('[data-picker=cpu]').tap();
   await page.locator('#cpu-grid .roster-card').nth(2).tap();
-  await expect(page.locator('#cpu-preview')).toContainText('Sanjay Biswas');
+  await expect(page.locator('#cpu-preview')).toContainText('BAPUU FAN');
   await page.locator('#fight-button').tap();
   await expect(page.locator('#fight-hud')).toBeVisible({timeout:60000});
   await page.waitForFunction(()=>window.__SCOTTISH_SHOWDOWN__.match.ready);
@@ -131,7 +131,7 @@ test('both rigs play the imported moves at contact, through recovery and KO',asy
   expect(results.paused).toBe(true);
   expect(results.landings).toEqual([[70,true],[66,false],[62,true]]);
   expect(results.recovered).toEqual([{player:'idleCombat',cpu:'idleCombat'},62]);
-  expect(results.meter).toBe(18);
+  expect(results.meter).toBe(12);
   expect(results.atRelease).toBe(62);
   expect(results.guarded).toEqual([0,60]);
   expect(results.reverse).toBe('flyingKick');
@@ -170,5 +170,5 @@ test('a roster fighter steps into a grab and an early KO ends the chain',async({
   expect(result.startup).toBeLessThan(result.walking[1]);
   expect(result.walking[0]).toBe('walkForward');
   expect(result.walking[1]).toBeCloseTo(1.54,1);
-  expect(result).toMatchObject({health:0,meter:12,down:true,winner:'victory',rounds:1});
+  expect(result).toMatchObject({health:0,meter:8,down:true,winner:'victory',rounds:1});
 });

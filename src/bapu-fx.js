@@ -1,7 +1,6 @@
 import {paint,star,circle,burst} from './gud-art.js';
 import {soundEnvelope} from './meteor-sound.js';
 
-const tau=Math.PI*2;
 function lightning(c,w,h){
   c.lineJoin='round';
   function branch(x,y,dx,dy,width,fork){

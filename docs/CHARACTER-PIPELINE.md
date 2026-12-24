@@ -43,9 +43,9 @@ The other five fighters use separate cross and uppercut poses from `scripts/comb
 
 ## Jumps and knockdowns
 
-`scripts/combat-poses.mjs` builds the tuck, air kick, launched fall and get-up clips. The jump starts on a press and samples the pose from flight progress. A neutral jump has a 0.72-second flight. Moving toward a nearby opponent at takeoff selects the higher 0.85-second arc. Only a jumper above the other actor’s head can cross the lane.
+`scripts/combat-poses.mjs` builds the tuck, air kick, launched fall and get-up clips. The jump starts on a press and samples the pose from flight progress. All jumps use the same 0.72-second flight and 1.34-unit peak. Forward jumps stop in front of the opponent. An air kick keeps directional control and angles down near the peak.
 
-An uppercut, a flying or airborne kick, or a hit against an airborne opponent starts a 1.45-second knockdown. Each rig blends into the last pose of its sweep fall, then uses the same 0.82-second get-up. Guard, range and invulnerability are checked before applying damage. A match-ending strike keeps the loser on the ground.
+An uppercut, a flying or airborne kick, or a hit against an airborne opponent starts a 1.45-second knockdown. Each rig blends into the last pose of its sweep fall, then uses the same 0.82-second get-up. Normal strikes can connect once the torso rises about 0.30 seconds into the get-up. A held guard can block them. Grabs and supers wait for the full recovery. A match-ending strike keeps the loser on the ground.
 
 `src/round.js` owns the announcements, hit counter and 60-second clock. Gameplay waits for the opening cues to finish. A tied timeout enters sudden death.
 
@@ -53,7 +53,7 @@ An uppercut, a flying or airborne kick, or a hit against an airborne opponent st
 
 `src/motion.js` controls playback duration and blends from the current action weights. Skinning a limited set of extreme vertices near each bone keeps shoes and falling bodies above the court. The original model files remain unchanged.
 
-`src/main.js` owns jump physics, facing, attack timing, damage and the arena boundaries. It checks range and guard at contact, then briefly freezes the pose on impact. For the flying kick, the contact window stays open until the leg starts to retract. One grab starts three paired throws. Each landing at source frame 87 takes 4 HP and builds 6 Shakti. The two transition clips turn the hips opposite the new facing direction to keep the final pose in place, then blend through a crouch into the next grip. An early knockout ends the sequence immediately. Sweep and throw victims recover through a crouch. Knockouts stay down through the round transition.
+`src/main.js` owns jump physics, facing, attack timing, damage and the arena boundaries. It checks range and guard at contact, then briefly freezes the pose on impact. For the flying kick, the contact window stays open until the leg starts to retract. One grab starts three paired throws. Each landing at source frame 87 takes 4 HP and builds 4 Shakti. The two transition clips turn the hips opposite the new facing direction to keep the final pose in place, then blend through a crouch into the next grip. An early knockout ends the sequence immediately. Sweep and throw victims recover through a crouch. Knockouts stay down through the round transition.
 
 ## Signature supers
 

@@ -27,6 +27,362 @@ async function loadFight(page){
   await page.waitForFunction(()=>window.testFight);
 }
 
+test('spectators fill the rear and both sidelines outside the fighting lane',async({page})=>{
+  await loadFight(page);
+  const crowd=await page.evaluate(()=>window.__SCOTTISH_SHOWDOWN__.audience);
+  expect(crowd.outsideLane).toBe(true);
+  const rear=crowd.spots.filter(({z})=>z<=-4.8);
+  expect(rear.length).toBeGreaterThanOrEqual(40);
+  for(const side of [-1,1]){
+    const sideline=crowd.spots.filter(({x,z})=>side*x>=8.05 && z>-4.8);
+    expect(sideline.length).toBeGreaterThanOrEqual(16);
+    expect(sideline.some(({z})=>z>2)).toBe(true);
+    expect(sideline.some(({z})=>z<-2)).toBe(true);
+  }
+});
+
+test('held crouch plants the rear knee and keeps the guard through a low jab',async({page})=>{
+  test.setTimeout(90000);
+  await loadFight(page);
+  await page.evaluate(()=>testFight.startMatch());
+  const result=await page.evaluate(()=>{
+    const {step,setAction}=testFight;
+    const game=window.__SCOTTISH_SHOWDOWN__;
+    const {player:p,cpu:c}=game.fighters;
+    const key=(type,key)=>window.dispatchEvent(new KeyboardEvent(type,{key}));
+    const touch=type=>document.querySelector('[data-key=ArrowDown]').dispatchEvent(new PointerEvent(type));
+    const pose=f=>{
+      const {model,mixer}=f.userData;
+      const point=name=>model.getObjectByName(name).getWorldPosition(f.position.clone()).sub(f.position);
+      const sign=Math.sign((f===p?c:p).position.x-f.position.x);
+      return {
+        rear:point('RightLeg').y,front:point('LeftLeg').y,
+        stance:sign*(point('LeftFoot').x-point('RightFoot').x),
+        guard:Math.min(point('LeftHand').y,point('RightHand').y),
+        height:point('Head').y,clip:mixer.animationController.currentName
+      };
+    };
+    c.userData.aiThink=1000;
+    step(2.2);
+    p.position.x=-.55;c.position.x=.55;
+    key('keydown','s');
+    step(.35);
+    const held=pose(p);
+    setAction(c,'punch');
+    step(.6);
+    key('keydown','j');key('keyup','j');
+    step(.18);
+    const jab=pose(p);
+    step(.65);
+    key('keyup','s');step(.35);
+    const up=pose(p);
+    p.position.x=1;c.position.x=-1;
+    step(.55);
+    touch('pointerdown');
+    c.userData.crouching=true;
+    step(.5);
+    const reversed=[pose(p),pose(c)];
+    touch('pointerup');step(.3);
+    key('keydown','w');key('keyup','w');step(.03);
+    const jump=game.animation.player;
+    step(.29);
+    return {held,jab,up,reversed,jump,rise:p.position.y,hp:[p.userData.health,c.userData.health]};
+  });
+  for(const pose of [result.held,...result.reversed]){
+    expect(pose.clip).toBe('crouching');
+    expect(pose.rear).toBeGreaterThan(0);
+    expect(pose.rear).toBeLessThan(.13);
+    expect(pose.front).toBeGreaterThan(.45);
+    expect(pose.stance).toBeGreaterThan(.58);
+    expect(pose.guard).toBeGreaterThan(pose.height-.35);
+  }
+  expect(result.jab.clip).toBe('punch');
+  expect(result.jab.rear).toBeCloseTo(result.held.rear,2);
+  expect(result.hp).toEqual([100,96]);
+  expect(result.up.height).toBeGreaterThan(result.held.height+.3);
+  expect(result.jump).toBe('jumpAnticipation');
+  expect(result.rise).toBeGreaterThan(.5);
+});
+
+test('forward jumps use the open-court arc and air kicks connect from either side',async({page})=>{
+  test.setTimeout(90000);
+  await loadFight(page);
+  await page.evaluate(()=>testFight.startMatch());
+  const results=await page.evaluate(()=>{
+    const {step}=testFight;
+    const {player:p,cpu:c}=window.__SCOTTISH_SHOWDOWN__.fighters;
+    c.userData.aiThink=1000;
+    step(2.2);
+    const touch=(selector,down)=>document.querySelector(selector).dispatchEvent(
+      new PointerEvent(down?'pointerdown':'pointerup'));
+    function jump(distance,side,kickFrame){
+      p.position.x=-side*distance/2;c.position.x=side*distance/2;
+      step(.5);
+      const toward=side===1?'[data-key=ArrowRight]':'[data-key=ArrowLeft]';
+      const hp=c.userData.health;
+      touch(toward,true);
+      touch('[data-key=ArrowUp]',true);touch('[data-key=ArrowUp]',false);
+      let peak=0,minimumGap=Infinity,landing=-1,footHeight=null;
+      for(let i=0;i<75;i++){
+        if(i===kickFrame)touch('[data-action=kick]',true);
+        step(1/60);
+        peak=Math.max(peak,p.position.y);
+        minimumGap=Math.min(minimumGap,side*(c.position.x-p.position.x));
+        if(c.userData.health<hp && footHeight===null){
+          footHeight=p.userData.model.getObjectByName('LeftFoot').getWorldPosition(p.position.clone()).y;
+        }
+        if(landing<0 && p.userData.jumpState==='landing')landing=i;
+      }
+      touch(toward,false);
+      step(2.5);
+      return {peak,minimumGap,landing,footHeight,damage:hp-c.userData.health};
+    }
+    return [jump(4.9,1),jump(.96,1),jump(4.9,1,15),jump(2.8,1,15),jump(1.1,-1,19),jump(2,1,0)];
+  });
+  const [open,close,miss,forward,reversed,quick]=results;
+  expect(open.peak).toBeCloseTo(1.34,2);
+  expect(open.landing).toBe(48);
+  expect(close.landing).toBe(open.landing);
+  for(const result of results){
+    expect(result.peak).toBeCloseTo(open.peak,2);
+    expect(result.minimumGap).toBeGreaterThan(.95);
+  }
+  expect(miss.damage).toBe(0);
+  for(const hit of [forward,reversed,quick]){
+    expect(hit.damage).toBe(8);
+    expect(hit.footHeight).toBeGreaterThan(1.4);
+    expect(hit.footHeight).toBeLessThan(1.95);
+  }
+});
+
+test('rapid kicks and mixed strings survive recoil and hit a rising fighter once',async({page})=>{
+  test.setTimeout(90000);
+  await loadFight(page);
+  await page.evaluate(()=>testFight.startMatch());
+  const result=await page.evaluate(()=>{
+    const {step}=testFight;
+    const {player:p,cpu:c}=window.__SCOTTISH_SHOWDOWN__.fighters;
+    const a=p.userData,b=c.userData;
+    b.aiThink=1e5;
+    step(2.2);
+    const key=(key,down)=>dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{key}));
+    const tap=k=>{key(k,true);key(k,false);};
+    const touch=action=>document.querySelector('[data-action='+action+']').dispatchEvent(new PointerEvent('pointerdown'));
+    function string(gap,actions){
+      p.position.x=-gap/2;c.position.x=gap/2;
+      const hp=b.health,meter=a.meter;
+      for(const action of actions)touch(action);
+      const damage=[];
+      let last=hp;
+      for(let i=0;i<160;i++){
+        step(1/60);
+        if(b.health!==last){damage.push(last-b.health);last=b.health;}
+      }
+      return [damage,a.meter-meter,a.action,a.queue.length];
+    }
+    const kicks=string(1.63,['kick','kick','kick','kick']);
+    const mixed=string(1.63,['kick','punch','kick']);
+    const finish=string(1.2,['punch','punch','kick']);
+    p.position.x=-.55;c.position.x=.55;
+    key('s',true);tap('k');key('s',false);
+    step(.98);
+    const prone=[b.health,b.action];
+    tap('k');
+    step(.55);
+    const floor=b.health;
+    for(let i=0;i<90&&b.action!=='getUp';i++)step(1/60);
+    const wake=b.action;
+    tap('k');
+    step(.52);
+    const contact=[b.health,b.action,a.meter];
+    step(.8);
+    a.meter=0;
+    b.blocking=true;
+    const blocked=string(1.15,['punch','kick','kick']);
+    b.blocking=false;
+    const miss=string(5,['punch','punch','kick']);
+    return {kicks,mixed,finish,prone,floor,wake,contact,blocked,miss};
+  });
+  expect(result.kicks).toEqual([[8,8,8],30,'idle',0]);
+  expect(result.mixed).toEqual([[8,5,8],27,'idle',0]);
+  expect(result.finish).toEqual([[5,5,8],25,'idle',0]);
+  expect(result.prone).toEqual([29,'swept']);
+  expect(result.floor).toBe(29);
+  expect(result.wake).toBe('getUp');
+  expect(result.contact).toEqual([21,'hit',100]);
+  expect(result.blocked).toEqual([[],0,'idle',0]);
+  expect(result.miss).toEqual([[],0,'idle',0]);
+});
+
+test('Easy and Normal can guard and chain a punish, with more time to react on Easy',async({page})=>{
+  test.setTimeout(120000);
+  await loadFight(page);
+  await page.locator('#start-button').click();
+  for(const mode of ['easy','normal']){
+    await page.locator('[data-difficulty='+mode+']').click();
+    await page.evaluate(()=>testFight.startMatch());
+    const result=await page.evaluate(()=>{
+      const {step,round,setAction}=testFight;
+      const {player:p,cpu:c}=window.__SCOTTISH_SHOWDOWN__.fighters;
+      const b=c.userData;
+      const opener=b.aiThink;
+      round.intro=0;
+      p.position.x=-.56;c.position.x=.56;
+      const random=Math.random;
+      try{
+        Math.random=()=>.32;
+        b.aiThink=0;
+        setAction(p,'kick');
+        step(1/60);
+        const guard=b.blocking;
+        for(let i=0;i<60&&b.action==='idle';i++)step(1/60);
+        return {opener,guard,hp:b.health,action:b.action,links:b.queue.length};
+      }finally{Math.random=random;}
+    });
+    expect(result).toEqual({opener:mode==='easy'?.4:.23,guard:true,hp:100,action:'punch',links:2});
+    await page.keyboard.press('Escape');
+    await page.locator('#quit-button').click();
+  }
+});
+
+test('Recess freezes play, preserves settings and returns from controls without resuming',async({page})=>{
+  test.setTimeout(90000);
+  await loadFight(page);
+  await page.evaluate(()=>testFight.startMatch());
+  await page.evaluate(()=>testFight.step(2.25));
+  const clock=()=>page.evaluate(()=>window.__SCOTTISH_SHOWDOWN__.match.clock);
+  const time=await clock();
+  await page.locator('#pause-button').click();
+  await expect(page.locator('#resume-button')).toBeFocused();
+  await page.locator('#sound-button').click();
+  await expect(page.locator('#sound-button')).toHaveAttribute('aria-pressed','false');
+  const width=()=>page.locator('#game-canvas').evaluate(canvas=>canvas.width);
+  const original=await width();
+  await page.locator('#graphics-button').click();
+  expect(await width()).toBeLessThan(original);
+  await page.locator('#pause-help').click();
+  await expect(page.locator('#help-overlay')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#pause-help')).toBeFocused();
+  await page.keyboard.press('j');
+  await page.evaluate(()=>testFight.step(.5));
+  expect(await clock()).toBe(time);
+  await page.locator('#resume-button').click();
+  await page.evaluate(()=>testFight.step(.25));
+  expect(await clock()).toBeLessThan(time);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#sound-button')).toContainText('Off');
+  await expect(page.locator('#graphics-button')).toContainText('Smooth');
+  await page.locator('#graphics-button').click();
+  expect(await width()).toBe(original);
+  await page.locator('#sound-button').click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#pause-overlay')).toBeHidden();
+  await expect(page.locator('#fight-hud')).not.toHaveAttribute('inert','');
+});
+
+test('a final-round loss shows the verdict and prints the actual winner and score',async({page})=>{
+  test.setTimeout(90000);
+  await loadFight(page);
+  await page.locator('#start-button').click();
+  await page.locator('[data-difficulty=normal]').click();
+  await page.evaluate(()=>testFight.startMatch());
+  await page.evaluate(()=>{
+    const {step,round}=testFight;
+    const {player,cpu}=window.__SCOTTISH_SHOWDOWN__.fighters;
+    for(const loser of [cpu,player]){
+      step(2.15);
+      loser.userData.health=0;
+      step(2.8);
+    }
+    step(2.15);
+    player.userData.health=40;
+    round.seconds=.01;
+    step(3.2);
+  });
+  await expect(page.locator('#combat-banner')).toHaveText('YOU LOSE');
+  await page.keyboard.press('Escape');
+  await page.evaluate(()=>testFight.step(1.25));
+  await expect(page.locator('#result-title')).toHaveText('YOU LOSE');
+  await expect(page.locator('#result-headline')).toHaveText('BODYBUILDER WINS THE DECIDER!');
+  await expect(page.locator('#result-portrait')).toHaveAttribute('src',/sahil\.webp$/);
+  await expect(page.locator('#result-player-score')).toHaveText('1');
+  await expect(page.locator('#result-cpu-score')).toHaveText('2');
+  await expect(page.locator('#result-kicker')).toHaveText('Time up');
+  await expect(page.locator('#result-cpu-label')).toHaveText('CPU · normal');
+  await expect(page.locator('#fight-hud')).toBeHidden();
+  for(const [width,height] of [[1280,568],[390,844],[768,1024],[640,360]]){
+    await page.setViewportSize({width,height});
+    for(const selector of ['.newspaper','#result-title','#rematch-button','#result-select-button']){
+      await expect(page.locator(selector)).toBeInViewport({ratio:.99});
+    }
+  }
+  await page.locator('#result-select-button').click();
+  await expect(page.locator('#select-screen')).toBeVisible();
+});
+
+test('Hard chains hits, punishes a held guard and spends full Shakti as soon as legal',async({page})=>{
+  test.setTimeout(90000);
+  await loadFight(page);
+  await page.locator('#start-button').click();
+  await page.locator('[data-difficulty=hard]').click();
+  await page.evaluate(()=>testFight.startMatch());
+  const result=await page.evaluate(()=>{
+    const {step}=testFight;
+    const game=window.__SCOTTISH_SHOWDOWN__;
+    const {player:p,cpu:c}=game.fighters;
+    const a=p.userData,b=c.userData;
+    Math.random=()=>.34;
+    const ready=condition=>{
+      for(let i=0;i<720;i++){
+        if(condition())return;
+        step(1/60);
+      }
+      throw Error('Stalled at '+JSON.stringify([game.animation,game.match]));
+    };
+    const place=()=>{p.position.x=-.55;c.position.x=.55;};
+    place();
+    const actions=[],hp=[];
+    for(let i=0;i<220 && a.action!=='knockdown';i++){
+      step(1/60);
+      if(b.action!=='idle'&&actions.at(-1)!==b.action)actions.push(b.action);
+      if(hp.at(-1)!==a.health)hp.push(a.health);
+    }
+    const combo=[actions,hp,b.meter];
+    b.meter=100;b.aiThink=1000;
+    step(.95);
+    const waiting=[b.meter,game.superSequence];
+    p.position.x=-5.75;c.position.x=5.75;
+    ready(()=>a.action==='idle');
+    step(1/60);
+    const cast=[game.superSequence?.key,b.meter,game.match.ready];
+    ready(()=>!game.superSequence);
+    ready(()=>a.action==='idle');
+    place();
+    dispatchEvent(new KeyboardEvent('keydown',{key:'Shift'}));
+    b.aiThink=0;
+    step(.24);
+    const after=[a.health,b.meter],guard=[b.action,a.action];
+    dispatchEvent(new KeyboardEvent('keyup',{key:'Shift'}));
+    b.aiThink=1000;
+    ready(()=>a.action==='idle'&&b.action==='idle');
+    // If the jab fills the meter, cancel the queued cross and uppercut.
+    place();
+    b.meter=93;b.aiThink=0;
+    ready(()=>b.meter===100);
+    const full=[b.action,b.queue.length];
+    ready(()=>!!game.superSequence);
+    return {combo,waiting,cast,after,guard,full,next:[a.health,b.meter,b.action]};
+  });
+  expect(result.combo).toEqual([['punch','cross','uppercut'],[100,95,90,80],26]);
+  expect(result.waiting).toEqual([100,null]);
+  expect(result.cast).toEqual(['sahil',0,false]);
+  expect(result.after).toEqual([40,0]);
+  expect(result.guard).toEqual(['throw','thrown']);
+  expect(result.full).toEqual(['punch',0]);
+  expect(result.next).toEqual([23,0,'super']);
+});
+
 test('round cues, combos, jump contacts, rival supers and sudden death',async({page})=>{
   test.setTimeout(120000);
   const errors=[];
@@ -84,7 +440,7 @@ test('round cues, combos, jump contacts, rival supers and sudden death',async({p
     p.position.x=-5.75;c.position.x=5.75;
     const beforeDistant=a.health;
     b.meter=100;
-    setAction(c,'super');
+    // Easy also uses a full meter, even with a long think delay.
     step(9.10);
     r.distant=[beforeDistant-a.health,b.meter,g.match.ready];
     a.health=100; // Start the jump and timeout scenario with a fresh life bar.
@@ -99,10 +455,14 @@ test('round cues, combos, jump contacts, rival supers and sudden death',async({p
     r.land=[p.position.y,a.jumpState,b.action];
     round.seconds=.02;
     step(.28);r.cues.push(banner());
-    step(2.6);r.cues.push(banner());
+    r.signs=[g.audience.signs];
+    step(1.3);r.winner=banner();
+    step(1.3);r.cues.push(banner());
+    r.signs.push(g.audience.signs);
     step(2.25);
     a.health=0;
     step(.2);r.cues.push(banner());
+    r.signs.push(g.audience.signs);
     step(2.65);r.cues.push(banner());
     b.aiThink=1e4;
     step(2.15);
@@ -127,6 +487,8 @@ test('round cues, combos, jump contacts, rival supers and sudden death',async({p
   expect(result.airHit).toEqual(['knockdown',72]);
   expect(result.land).toEqual([0,'grounded','idle']);
   expect(result.cues).toEqual(['ROUND 1','FIGHT!','TIME UP!','ROUND 2','GHEE KHATAM!','FINAL ROUND']);
+  expect(result.winner).toBe('KESARI KING WINS!');
+  expect(result.signs).toEqual([['KESARI KING'],['SS','GO!','FIGHT!'],['BODYBUILDER']]);
   // The first round times out and sudden death ends on points. Only round 2 is a KO.
   expect(await page.evaluate(()=>window.calls)).toEqual([
     ['round-1','ROUND 1'],['fight','FIGHT!'],
@@ -233,7 +595,7 @@ test('Sanjay traces the rig, fires two eye beams and releases the round after th
   });
   await loadFight(page);
   await page.locator('#start-button').click();
-  await page.locator('#player-grid .roster-card').filter({hasText:'Sanjay Biswas'}).click();
+  await page.locator('#player-grid .roster-card').filter({hasText:'BAPUU FAN'}).click();
   await expect(page.locator('#player-preview')).toContainText('REANIMATION JUTSU');
   await page.evaluate(()=>testFight.startMatch());
   const result=await page.evaluate(()=>{
@@ -346,7 +708,7 @@ test('Bihu snares across the court, shocks six times and restores the match on e
   page.on('pageerror',e=>errors.push(String(e)));
   await loadFight(page);
   await page.locator('#start-button').click();
-  await page.locator('#player-grid .roster-card').filter({hasText:'Bihu'}).click();
+  await page.locator('#player-grid .roster-card').filter({hasText:'BHUBHU'}).click();
   await expect(page.locator('#player-preview')).toContainText('ARDUINO KA JHATKA');
   await page.evaluate(()=>testFight.startMatch());
   const results=await page.evaluate(async()=>{
@@ -444,7 +806,7 @@ test('CPU Bihu targets a jumper at custom speed and releases reduced-motion effe
   await loadFight(page);
   await page.locator('#start-button').click();
   await page.locator('[data-picker=cpu]').click();
-  await page.locator('#cpu-grid .roster-card').filter({hasText:'Bihu'}).click();
+  await page.locator('#cpu-grid .roster-card').filter({hasText:'BHUBHU'}).click();
   await page.evaluate(()=>testFight.startMatch());
   const result=await page.evaluate(()=>{
     const {step,scene,setAction}=testFight;
@@ -485,7 +847,7 @@ test('Geet seals the campus, lands ten pulses and shatters it before KO or recov
   page.on('pageerror',err=>errors.push(String(err)));
   await loadFight(page);
   await page.locator('#start-button').click();
-  await page.locator('#player-grid .roster-card').filter({hasText:'Geet Avinash'}).click();
+  await page.locator('#player-grid .roster-card').filter({hasText:'DIRECTOR BABU'}).click();
   await expect(page.locator('#player-preview')).toContainText('DOMAIN EXPANSION: MALEVOLENT CAMPUS');
   await page.evaluate(()=>testFight.startMatch());
   const result=await page.evaluate(async()=>{
@@ -592,8 +954,8 @@ test('Sahil breaks the school over the rival and restores it after a hit, guard,
   });
   await loadFight(page);
   await page.locator('#start-button').click();
-  await page.locator('#player-grid .roster-card').filter({hasText:'Sahil'}).click();
-  await expect(page.locator('#player-preview')).toContainText('LEGENDARY SUPER SAHIL');
+  await page.locator('#player-grid .roster-card').filter({hasText:'BODYBUILDER'}).click();
+  await expect(page.locator('#player-preview')).toContainText('LEGENDARY SUPER BODYBUILDER');
   await page.locator('[data-picker=cpu]').click();
   await page.locator('#cpu-grid .roster-card').filter({hasText:'S.K.T.'}).click();
   await page.evaluate(()=>testFight.startMatch());
@@ -626,7 +988,7 @@ test('Sahil breaks the school over the rival and restores it after a hit, guard,
         const {elapsed,phase}=g.superSequence;
         if(phase!==phases.at(-1))phases.push(phase);
         if(frames===45){
-          if(banner.classList.contains('hidden')||banner.querySelector('b').textContent!=='LEGENDARY SUPER SAHIL!'||
+          if(banner.classList.contains('hidden')||banner.querySelector('b').textContent!=='LEGENDARY SUPER BODYBUILDER!'||
              g.animation.player!=='sahilCast')throw Error('Wrong cut-in');
           for(const key of ['l','j','w','Shift','Escape','d'])window.dispatchEvent(new KeyboardEvent('keydown',{key}));
         }
@@ -710,9 +1072,9 @@ test('CPU Sahil still lands the slab with a missing recording, reduced motion an
 });
 
 for(const pair of [
-  [['Geet Avinash',65],['Chandra Mohan',101]],
-  [['Sahil',65],['Sanjay Biswas',65]],
-  [['Bihu',65],['S.K.T.',65]]
+  [['DIRECTOR BABU',65],['KESARI KING',101]],
+  [['BODYBUILDER',65],['BAPUU FAN',65]],
+  [['BHUBHU',65],['S.K.T.',65]]
 ]){
   test(pair.map(([name])=>name).join(' and ')+' face the opponent through supers on either side',async({page})=>{
     test.setTimeout(120000);
@@ -795,14 +1157,14 @@ for(const pair of [
       expect(cast.worst,JSON.stringify(result.casts)).toBeGreaterThan(.72);
       if(cast.key==='campus')expect(cast.apex).toBeLessThan(.014);
     }
-    if(pair[0][0]==='Geet Avinash'){
+    if(pair[0][0]==='DIRECTOR BABU'){
       expect(result.voice.filter(n=>Math.abs(n-5.36)<.06)).toHaveLength(2);
       expect(result.voice.filter(n=>Math.abs(n-6.06)<.06)).toHaveLength(2);
     }
     if(pair[1][0]==='S.K.T.'){
       expect(result.voice.filter(n=>Math.abs(n-6)<.01)).toHaveLength(2);
     }
-    if(pair[0][0]==='Bihu'){
+    if(pair[0][0]==='BHUBHU'){
       expect(result.voice.filter(n=>Math.abs(n-7.628)<.01)).toHaveLength(2);
     }
   });

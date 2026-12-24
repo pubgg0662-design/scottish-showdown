@@ -42,14 +42,13 @@ public class MainActivity extends Activity {
       lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
       getWindow().setAttributes(lp);
     }
-    hideSystemUi();
-
+    // Immersive mode is configured after setContentView(), because DecorView
+    // is not available before the content view is set.
     webView = new WebView(this);
     webView.setBackgroundColor(BACKGROUND);
     WebSettings settings = webView.getSettings();
     settings.setJavaScriptEnabled(true);
     settings.setDomStorageEnabled(true);
-    settings.setDatabaseEnabled(true);
     settings.setMediaPlaybackRequiresUserGesture(false);
     settings.setAllowFileAccess(false);
     settings.setAllowContentAccess(false);
@@ -57,7 +56,9 @@ public class MainActivity extends Activity {
     settings.setBuiltInZoomControls(false);
     settings.setDisplayZoomControls(false);
     settings.setUseWideViewPort(true);
-    settings.setLoadWithOverviewMode(true);
+    // The game scales type and controls together with the viewport. Applying
+    // Android font zoom to text alone pushes the match actions off the court.
+    settings.setTextZoom(100);
     settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
     settings.setCacheMode(WebSettings.LOAD_DEFAULT);
     // Identifies the native shell for the Android-only joystick layout.
@@ -76,6 +77,7 @@ public class MainActivity extends Activity {
     root.addView(webView, new FrameLayout.LayoutParams(
       FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
     setContentView(root);
+    hideSystemUi();
 
     if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
       webView.loadUrl(START_URL);
