@@ -1063,7 +1063,7 @@ function showScreen(name){
   el.select.classList.toggle('active',name==='select');
   el.hud.classList.toggle('hidden',name!=='fight');
   el.touch.classList.toggle('hidden',name!=='fight'||!isTouchDevice());
-  $('footer-note').classList.toggle('hidden',name==='fight');
+  $('footer-note')?.classList.toggle('hidden',name==='fight');
   if(name!=='fight'){
     stopAnnouncement();
     clearTimeout(toastTimer);
