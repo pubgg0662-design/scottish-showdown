@@ -6,6 +6,9 @@
 - Replaced the orthographic flat side camera with a perspective three-quarter arena camera and tuned lighting, fog, tone mapping and shadows.
 - Added smooth opponent-relative fighter orientation; both fighters face one another with a near-profile stance and a small camera-side component.
 - Reduced render pixel-ratio cap for the target integrated-GPU laptop and reused stage materials/geometries for lower draw/memory overhead.
+- Added a low-poly crowd on the apron outside the playable lane. The spectators hop and hold boards that show the round winner's nickname; they never enter the court.
+- Replaced the round 1, round 2 and fight announcer clips with the supplied recordings. The ghee khatam audio is unchanged.
+- Held movement keys now register through the round intro and other locked states, and fighter turning and walk-limit easing are smoother.
 - Static checks passed; actual in-browser appearance and performance still require validation on the exhibition laptop.
 
 ## Build 0.4

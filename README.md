@@ -32,6 +32,7 @@ Then open `http://localhost:8080`.
 - Fighters dynamically orient toward their opponent with a slight camera-side bias for a readable three-quarter combat profile; the camera never drives fighter facing. A perspective three-quarter camera reveals playground depth while preserving 2.5D movement.
 - One environment only: the School Playground. The Science Lab and Classroom are removed from the stage registry, selection flow and runtime environment loader.
 - The playground is a deeper Three.js environment with a school façade, recessed windows, central entrance and veranda, boundary wall and fencing, trees, planters, benches, basketball hoops, tiled apron and court markings. It uses actual 3D geometry rather than a flat school photograph.
+- A low-poly crowd stands on the apron outside the playable lane, behind and beside the court. The spectators keep hopping and hold boards; after each round the boards show the winner's nickname.
 - The character-selection screen identifies the School Playground as the only arena; there is no stage cycling control.
 - Single-player versus CPU with Easy / Normal / Hard difficulty.
 - 2.5D side-view combat, movement, jump, crouch, blocking, punch, kick, grab, and meter-charged super.

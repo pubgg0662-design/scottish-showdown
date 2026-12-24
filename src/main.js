@@ -10,6 +10,7 @@ import {Round} from './round.js';
 import {signature} from './super-timing.js';
 import {kesari, buildKesariSequence} from './kesari.js';
 import {stabilizeTrousers, combatMixer, durations, groundProbes, plantFeet} from './motion.js';
+import {buildAudience} from './audience.js';
 let THREE, GLTFLoader = null, SkeletonUtils = null;
 try {
   THREE = await import('three');
@@ -110,6 +111,11 @@ let paused = false;
 let roundPlayer = 0, roundCpu = 0, roundNumber = 1;
 let playerFighter = null, cpuFighter = null;
 let keys = new Set();
+// Physical keys/buttons held right now, even while control is locked. They
+// are merged into `keys` once gameplay input opens, so holding a direction
+// through the round intro moves as soon as the FIGHT cue ends.
+const heldKeys = new Set();
+const movementKeys = new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift']);
 let lastTime = 0, gameTime = 0, aiTimer = 0, roundTimer = 0, matchOver = false;
 let matchStarting = false;
 const round=new Round(playAnnouncement);
@@ -342,7 +348,7 @@ function addBunting(){
   inst.instanceMatrix.needsUpdate=true;if(inst.instanceColor)inst.instanceColor.needsUpdate=true;
   stageGroup.add(inst);
 }
-let stageAmbient=null;
+let stageAmbient=null, audience=null;
 function addAmbientMotes(){
   const count=70;const positions=new Float32Array(count*3);
   let seed=1337;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
@@ -478,6 +484,7 @@ function addSchoolCourt(){
   addBunting();
   stageGroup.userData.facade=facade.concat(stageGroup.children.slice(flagsStart));
   addAmbientMotes();
+  audience=buildAudience(THREE,stageGroup);
 }
 function clearStageEnvironment(){
   while(stageGroup.children.length){const child=stageGroup.children[0];stageGroup.remove(child);}
@@ -708,7 +715,8 @@ function updateFighterFacing(fighter,opponent,dt=0,snap=false){
   const targetYaw=Math.sign(dx)*(Math.PI/2-.06);
   if(snap){fighter.rotation.y=targetYaw;return;}
   const delta=Math.atan2(Math.sin(targetYaw-fighter.rotation.y),Math.cos(targetYaw-fighter.rotation.y));
-  fighter.rotation.y+=delta*Math.min(1,dt*10);
+  // Frame-rate independent easing keeps turns smooth on slow and fast displays.
+  fighter.rotation.y+=delta*(1-Math.exp(-11*dt));
 }
 
 function buildFighter(p,side){
@@ -1159,6 +1167,7 @@ async function startMatch(){
     grapple=null;hitStop=0;shake=0;
     roundPlayer = 0; roundCpu = 0; roundNumber = 1; matchOver = false; paused = false; roundTimer = 0; aiTimer = 0;
     keys.clear();
+    audience?.clearWinner();
     el.result.classList.add('hidden');
     el.pause.classList.add('hidden');
     // Clear leftover impact particles / timers from an interrupted match.
@@ -1842,7 +1851,9 @@ function updateFighterVertical(f,dt){
       const crossing=u.jumpDirection*dx>0&&Math.abs(dx)<2.85;
       u.flightTime=crossing?.85:.72;
       u.peak=crossing?2.32:1.34;
-      u.airSpeed=u.jumpDirection*(crossing?4.35:3.15);
+      // Ease into full air speed from a lower takeoff value so forward jumps
+      // do not snap horizontally on the first airborne frame.
+      u.airSpeed=u.jumpDirection*(crossing?2.6:2.0);
       u.flightElapsed=0;
       u.jumpState='airborne';
       dt=-u.jumpAnticipationTimer;
@@ -1888,17 +1899,22 @@ function moveFighter(f,dt){
   const pace=toward?durations.walkForward:durations.walkBackward;
   const speed=WALK_STRIDE/pace*(cpu&&difficultyKey!=='hard'?.92:1);
   const limit=toward&&Math.abs(dx)<=FIGHTER_GROUND_SEPARATION+.002;
-  const desired=limit?0:u.move*speed;
-  // Smoother acceleration/deceleration: lower lambda ramps speed in and out
-  // over more frames, removing the abrupt start/stop feel while staying snappy.
+  // Do not creep into the rival while grounded; settle to idle at the guard.
+  if(limit){u.walkSpeed=0;return;}
+  const desired=u.move*speed;
+  // Smoother acceleration/deceleration: the damped speed ramps in and out
+  // over several frames so starts, stops and direction changes do not snap.
   u.walkSpeed=THREE.MathUtils.damp(u.walkSpeed||0,desired,desired?10:18,dt);
   if(Math.abs(u.walkSpeed)<.035)u.walkSpeed=0;
   const before=f.position.x;
   f.position.x=clampLane(before+u.walkSpeed*dt);
-  if(before===f.position.x||limit)u.walkSpeed=0;
+  if(before===f.position.x)u.walkSpeed=0;
 }
 function playerInput(dt){
   if(!playerFighter)return;
+  // A direction held before control opened (select screen, loading, round
+  // intro, super or pause) is picked up here without a new key press.
+  for(const k of movementKeys)if(heldKeys.has(k))keys.add(k);
   const f=playerFighter,u=f.userData;
   if(u.action!=='idle'){u.move=0;return;}
   const left=keys.has('a')||keys.has('arrowleft');
@@ -2109,6 +2125,7 @@ function endRound(winner,timeout=false){
   }
   updateHUD();
   round.finish(winningFighter.userData.profile.name,timeout);
+  audience?.setWinner(winningFighter.userData.profile);
   if(timeout)playTone(winner==='player'?520:130,.3,'sawtooth');
   if(roundPlayer>=2||roundCpu>=2)matchOver=true;
 
@@ -2151,6 +2168,7 @@ function advanceRound(){
     u.mixer.animationController.play('idleCombat',0);
   }
   disposeSuperSequence();
+  audience?.clearWinner();
   updateCamera(0,true);
   updateHUD();
 }
@@ -2311,6 +2329,7 @@ function frame(t){
     }
     updateCamera(dt);
     updateStageAmbient(time);
+    audience?.update(time,reducedMotion.matches);
   }
   // Render continuously only during live combat. Menu and loading screens keep
   // the last scene frame, so their CPU/GPU time goes to asset loading instead.
@@ -2377,9 +2396,9 @@ $('back-start').addEventListener('click',()=>showScreen('start'));
 $('fight-button').addEventListener('click',()=>{ startMatch(); });
 document.querySelectorAll('[data-difficulty]').forEach(b=>b.addEventListener('click',()=>{difficultyKey=b.dataset.difficulty;renderOptions()}));
 $('pause-button').addEventListener('click',()=>setPause(true));$('resume-button').addEventListener('click',()=>setPause(false));
-$('quit-button').addEventListener('click',()=>{setPause(false);disposeSuperSequence();el.result.classList.add('hidden');showScreen('select');renderOptions()});
+$('quit-button').addEventListener('click',()=>{setPause(false);disposeSuperSequence();audience?.clearWinner();el.result.classList.add('hidden');showScreen('select');renderOptions()});
 $('rematch-button').addEventListener('click',()=>{el.result.classList.add('hidden');startMatch()});
-$('result-select-button').addEventListener('click',()=>{disposeSuperSequence();el.result.classList.add('hidden');showScreen('select');renderOptions()});
+$('result-select-button').addEventListener('click',()=>{disposeSuperSequence();audience?.clearWinner();el.result.classList.add('hidden');showScreen('select');renderOptions()});
 
 // Start jumps on the press edge so a short tap between two frames is
 // still a jump. Direction can change during the preparation crouch.
@@ -2395,6 +2414,9 @@ const keyAliases={' ':'space'};
 window.addEventListener('keydown',e=>{
   const k=keyAliases[e.key]||e.key.toLowerCase();
   if(['arrowleft','arrowright','arrowup','arrowdown',' '].includes(e.key.toLowerCase()))e.preventDefault();
+  // Remember holds from menus, loading and round intros so a direction held
+  // before FIGHT moves at once. New presses during a super or pause stay ignored.
+  if(movementKeys.has(k)&&!activeSuperSequence&&!(gameState==='fight'&&paused))heldKeys.add(k);
   if(matchStarting||activeSuperSequence)return;
   if(e.key==='Escape'){
     if(!el.help.classList.contains('hidden'))closeHelp();else if(gameState==='fight'&&!matchOver)setPause(!paused);return;
@@ -2421,11 +2443,11 @@ window.addEventListener('keydown',e=>{
   }
   if(!e.repeat)holdKey(k);
 });
-window.addEventListener('keyup',e=>{const k=keyAliases[e.key]||e.key.toLowerCase();keys.delete(k)});
-window.addEventListener('blur',()=>keys.clear());
+window.addEventListener('keyup',e=>{const k=keyAliases[e.key]||e.key.toLowerCase();heldKeys.delete(k);keys.delete(k)});
+window.addEventListener('blur',()=>{heldKeys.clear();keys.clear()});
 // Mobile controls: momentary directional keys and action buttons.
 document.querySelectorAll('.touch-movement [data-key]').forEach(btn=>{
-  const key=btn.dataset.key.toLowerCase();const down=e=>{e.preventDefault();holdKey(key)};const up=e=>{e.preventDefault();keys.delete(key)};
+  const key=btn.dataset.key.toLowerCase();const down=e=>{e.preventDefault();if(movementKeys.has(key)&&!activeSuperSequence&&!(gameState==='fight'&&paused))heldKeys.add(key);holdKey(key)};const up=e=>{e.preventDefault();heldKeys.delete(key);keys.delete(key)};
   btn.addEventListener('pointerdown',down);btn.addEventListener('pointerup',up);btn.addEventListener('pointercancel',up);btn.addEventListener('pointerleave',up);
 });
 document.querySelectorAll('.touch-actions [data-action]').forEach(btn=>btn.addEventListener('pointerdown',e=>{e.preventDefault();if(inputLocked())return;const a=btn.dataset.action;handlePlayerAttackInput(playerFighter,a)}));
@@ -2481,7 +2503,9 @@ window.__SCOTTISH_SHOWDOWN__ = {
       player:p?{state:p.jumpState,height:playerFighter.position.y,characterHeight:p.characterHeight,clearedOpponent:p.jumpHasClearedOpponent}:null,
       cpu:c?{state:c.jumpState,height:cpuFighter.position.y,characterHeight:c.characterHeight,clearedOpponent:c.jumpHasClearedOpponent}:null
     };
-  }
+  },
+  // Read-only crowd state for visual and behaviour checks.
+  get audience(){return audience?.info()||null}
 };
 
 // The static start screen is visible before this module's top-level imports finish.
