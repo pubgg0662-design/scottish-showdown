@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "project": {
+    "name": "scottish-showdown",
+    "productType": "Web game",
+    "stack": ["vanilla JavaScript", "Three.js r161", "CSS", "Playwright"]
+  },
+  "sources": {
+    "tokens": ["styles.css :root custom properties"],
+    "components": ["index.html static screens and overlays"],
+    "assets": ["assets"],
+    "instructions": ["README.md"]
+  },
+  "design": {
+    "colorMode": "dark",
+    "colors": {
+      "ink": "#f5f7fb",
+      "muted": "#9db0c4",
+      "gold": "#ffc85c",
+      "goldSoft": "#ffe6ad",
+      "red": "#f36b65",
+      "cyan": "#5ce0d1",
+      "panel": "rgba(7,15,27,.87)",
+      "background": "#07101b"
+    },
+    "typography": {
+      "display": "Barlow Condensed",
+      "body": "Inter"
+    },
+    "spacing": {},
+    "radius": { "panel": "22px", "control": "10px", "pill": "20px" },
+    "shadows": {
+      "panel": "0 30px 90px rgba(0,0,0,.68)",
+      "button": "0 7px 0 #9a5a22, 0 14px 30px rgba(0,0,0,.45)"
+    },
+    "motion": { "buttonPress": ".12s", "bannerPop": ".35s", "reducedMotion": "supported" },
+    "density": "compact"
+  },
+  "components": {
+    "installed": [],
+    "preferredPrimitives": ["glass-panel", "primary-button", "text-button", "roster-card", "fighter-hud"],
+    "patterns": ["screen overlay", "battle HUD", "touch controls"]
+  },
+  "constraints": {
+    "must": [
+      "Keep the school-playground arena and the navy/gold arcade identity",
+      "Keep all existing copy, controls, timings and gameplay hooks unchanged"
+    ],
+    "avoid": [
+      "Heavy post-processing that lowers frame rate on low-end GPUs",
+      "Decorative clutter that covers fighters, HUD values or buttons"
+    ]
+  },
+  "decisions": [
+    {
+      "date": "2026-12-22",
+      "decision": "Warm golden-hour arcade arena: gradient sky with soft sun and clouds, warm key light, teal court with an SS centre emblem, roofline bunting, window flower boxes, porch sconces and slow dust motes.",
+      "ui": "Richer glass panels with gold trim, gradient SHOWDOWN title, stronger roster selection states, glossy health bars and visible focus rings.",
+      "performance": "Instanced tree foliage and flower beds, half-rate shadow refresh, no rendering on menu/loading screens, and adaptive render scale down to 80% on very slow frames.",
+      "source": "project design context (21st init) and 21st review; 21st search returned HTTP 401, so no 21st component was installed"
+    }
+  ],
+  "evidence": ["local screenshots of start, select and fight screens", "Playwright E2E suite"],
+  "generatedAt": "2026-12-22T00:00:00.000Z"
+}

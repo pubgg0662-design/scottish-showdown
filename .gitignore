@@ -2,3 +2,11 @@ node_modules/
 .DS_Store
 test-results/
 playwright-report/
+
+# Android build output and local SDK path
+/ScottishShowdown.apk
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
+/Scottish Showdown.apk

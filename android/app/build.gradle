@@ -1,0 +1,90 @@
+plugins {
+  id 'com.android.application'
+}
+
+def repoRoot = rootProject.projectDir.parentFile
+def generatedWebAssetsDir = layout.buildDirectory.dir('generated/webAssets').get().asFile
+def webAssetsRoot = new File(generatedWebAssetsDir, 'www')
+
+android {
+  namespace 'com.scottishshowdown.game'
+  compileSdk 37
+
+  defaultConfig {
+    applicationId 'com.scottishshowdown.game'
+    minSdk 24
+    targetSdk 37
+    versionCode 2
+    versionName '0.5.1'
+  }
+
+  buildTypes {
+    release {
+      minifyEnabled false
+      signingConfig signingConfigs.debug
+    }
+  }
+
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+
+  sourceSets {
+    main {
+      assets.srcDir(generatedWebAssetsDir)
+    }
+  }
+}
+
+tasks.register('syncWebAssets', Sync) {
+  into(webAssetsRoot)
+  includeEmptyDirs = false
+  from(repoRoot) {
+    include 'index.html'
+    include 'styles.css'
+    include 'src/*.js'
+    include 'assets/fonts/**', 'assets/audio/**', 'assets/3d/portraits/*.webp'
+    include 'assets/3d/animations/*-combat.glb', 'assets/3d/summons/*.glb'
+    include 'assets/3d/characters/*-rigged.glb', 'assets/3d/characters/chandra-*.glb'
+    include 'assets/3d/characters/01-chandra-mohan.glb' // shared-rig fallback
+    // Keep the offline module graph, not the full Three.js distribution.
+    include 'node_modules/three/LICENSE', 'node_modules/three/build/three.module.js'
+    def addons = 'node_modules/three/examples/jsm/'
+    include addons + 'loaders/GLTFLoader.js'
+    include addons + 'utils/SkeletonUtils.js', addons + 'utils/BufferGeometryUtils.js'
+  }
+  doLast {
+    // The Android copy is fully offline. Skip the browser's HEAD probe so the
+    // bundled Three.js is always used instead of the CDN fallback.
+    def index = new File(webAssetsRoot, 'index.html')
+    if (index.exists()) {
+      def text = index.text
+      def updated = text.replaceAll(
+        /(?s)const hasLocal = await fetch\(local \+ 'build\/three\.module\.js', \{method:'HEAD'\}\).*?\.catch\(\(\) => false\);/,
+        'const hasLocal = true;'
+      )
+      if (updated == text) {
+        throw new GradleException('Failed to set the offline Three.js import in index.html')
+      } else {
+        index.text = updated
+      }
+    }
+  }
+}
+
+tasks.named('preBuild') {
+  dependsOn('syncWebAssets')
+}
+
+tasks.register('gameApk') {
+  dependsOn('assembleRelease')
+  def releaseApk = layout.buildDirectory.file('outputs/apk/release/app-release.apk')
+  def game = new File(repoRoot, 'Scottish Showdown.apk')
+  inputs.file(releaseApk)
+  outputs.file(game)
+  doLast {
+    java.nio.file.Files.copy(releaseApk.get().asFile.toPath(), game.toPath(),
+      java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+  }
+}

@@ -2,11 +2,12 @@
   "name": "scottish-showdown",
   "version": "0.5.0",
   "private": true,
-  "description": "A school-themed 2.5D browser fighting game with procedurally sculpted 3D teacher-inspired fighters and one fully modelled school playground arena.",
+  "description": "A school-themed 2.5D browser fighting game with rigged 3D teacher roster characters, retargeted combat animation, and one fully modelled school playground arena.",
   "scripts": {
     "dev": "python3 -m http.server 8080",
     "test:e2e": "playwright test",
-    "test:e2e:headed": "playwright test --headed"
+    "test:e2e:headed": "playwright test --headed",
+    "assets:fetch": "bash scripts/download-licensed-character-assets.sh"
   },
   "devDependencies": {
     "@playwright/test": "^1.55.0",

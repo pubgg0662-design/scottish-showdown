@@ -4,7 +4,7 @@ A browser-playable 2.5D fighting game for the Scottish Public School, Katihar co
 
 ## Run it
 
-The game is served locally, but it downloads Three.js from jsDelivr (with an unpkg fallback), so the first run needs an internet connection.
+Run `npm ci` once to install Three.js for offline use. The fonts, portraits, fighters and animation libraries are included in this checkout. A static deployment without `node_modules` falls back to the Three.js CDN.
 
 ### Linux / macOS
 
@@ -26,17 +26,17 @@ Then open `http://localhost:8080`.
 
 ## What's in Build 0.5
 
-- Twenty-one roster entries: Pawan is now slot 16; Bihu (Robotics) is an additional slot 21.
-- Teacher portraits remain available in character select; Pawan's new portrait is included.
-- Pawan has an individualized procedural profile with rectangular glasses, fine moustache, side-parted hair, pinstriped shirt, tie, and lanyard.
-- 3D fighters use volumetric head meshes with modelled eyes, eyelids, eyebrows, nose, ears, mouth, hair, optional moustache/beard and glasses; teacher photos are used only in the selection UI, never pasted onto the 3D face.
+- The six fighters are Kesari King, Bodybuilder, Bapuu Fan, Director Babu, S.K.T. and Bhubhu.
+- The picker shows the full roster and 3D previews on landscape screens. Use the player and CPU tabs to choose either fighter.
+- Kesari King uses the supplied 101-joint KinemIQ character. The other five fighters use their own 65-joint models with individual combat animations. See [the animation pipeline](docs/CHARACTER-PIPELINE.md) for the source files, baking command and fallback behavior.
 - Fighters dynamically orient toward their opponent with a slight camera-side bias for a readable three-quarter combat profile; the camera never drives fighter facing. A perspective three-quarter camera reveals playground depth while preserving 2.5D movement.
 - One environment only: the School Playground. The Science Lab and Classroom are removed from the stage registry, selection flow and runtime environment loader.
 - The playground is a deeper Three.js environment with a school façade, recessed windows, central entrance and veranda, boundary wall and fencing, trees, planters, benches, basketball hoops, tiled apron and court markings. It uses actual 3D geometry rather than a flat school photograph.
+- A crowd of 97 spectators cheers from two staggered rows along the back and both sides of the court. Their signs show the winner’s nickname after each round and reset when the next round starts.
 - The character-selection screen identifies the School Playground as the only arena; there is no stage cycling control.
 - Single-player versus CPU with Easy / Normal / Hard difficulty.
-- 2.5D side-view combat, movement, jump, crouch, back-block, punch, kick, grab, and meter-charged super.
-- Best-of-three rounds, health bars, super meters, hit effects, pause, rematch, keyboard and touch controls.
+- 2.5D side-view combat, movement, jump, crouch, blocking, punch, kick, grab, and meter-charged super.
+- Best of three with a 60-second clock. Higher health wins on time. If health is tied, the next damaging hit decides the round.
 - Teacher dialogue has intentionally not been written; it will be added after the user supplies approved lines.
 
 ## Controls
@@ -48,21 +48,61 @@ Then open `http://localhost:8080`.
 | CPU difficulty | `1` Easy, `2` Normal, `3` Hard |
 | Start match | `Enter` |
 | Move | `A` / `D` or `←` / `→` |
-| Jump | `W` or `↑` |
+| Jump | Tap `W` or `↑`. Hold forward to jump toward your rival and land on the same side. |
 | Crouch | `S` or `↓` |
-| Block | Hold away from the opponent |
+| Block | Hold `Shift` |
 | Punch | `J` |
-| Kick | `K` |
-| Grab | `I` |
+| Punch chain | `J`, `J`, `J` for jab, cross and uppercut |
+| Kick and mixed chains | `K, K, K`, `J, J, K` or `K, J, K`. Tap ahead to queue up to two follow-ups. |
+| Low jab | `↓` + `J`, then `J` for uppercut |
+| Lunging cross | Toward the rival + `J` |
+| MMA kick | `K` |
+| Air kick | Tap `K` during a jump |
+| Flying kick | Toward the rival + `K` |
+| Leg sweep | `↓` + `K` |
+| Triple shoulder throw | Tap `I` once up close, even against a block. Each landing takes 4 HP (12 total). |
 | Super | `L` or `Space` when the meter is full |
-| Pause | `Esc` |
+| Kesari King’s Bolo Zubaan Kesari | Use Super on the ground. The spray follows the rival across the arena for 40 HP or 2 HP through a block. |
+| Legendary Super Bodybuilder | Bodybuilder powers up, sends waves across the ground and tears the school apart above the rival. Six 3 HP hits lead to a 22 HP crush. A guard held at activation limits damage to 2 HP and prevents launch. |
+| Bapuu Fan’s Reanimation Jutsu | Bapuu Fan draws M. Bapu in the air. Four laser hits deal 4 HP each. The 24 HP finisher launches the rival. A guard held at activation reduces the entire move to 2 HP and prevents the launch. |
+| S.K.T.’s Gud Meteor | The gud lands on the rival anywhere in the arena. The whirlwind juggles them three times before one 40 HP hit. It breaks guard within kicking distance. Farther away, a guard prevents the lift and reduces the hit to 2 HP. |
+| Bhubhu’s Arduino Ka Jhatka | Six wires trap the rival. Six shocks deal 3 HP each, followed by a 22 HP launch. A guard held at activation limits the hit to 2 HP and stops the launch. |
+| Director Babu’s Domain Expansion · Malevolent Campus | The school rises from dark water. Ten 2 HP hits lead into a 20 HP cross-slash. A guard held at activation limits the move to 2 HP and prevents launch. |
+| Pause or resume | `Esc` or the pause button on the court |
 
+### Recess and match results
+
+Recess freezes the match, including the clock. Open Controls to check a move, then close it to return to Recess. Sound toggles the announcer, attacks and super clips. Graphics starts on Auto, which adapts the render quality during play. Smooth keeps the render scale at 70% and turns off bloom. These choices carry over to rematches until you reload the page.
+
+The first fighter to win two rounds makes the front page of *The Scottish Times*. The report shows the winner’s portrait, the final score and whether the match ended by knockout, time or sudden death. Choose Rematch to keep the fighters and CPU level, or Character Select to change them.
+
+### Damage and recovery
+
+| Attack | HP | Reaction on a clean hit |
+|---|---:|---|
+| Jab or cross | 5 each | Recoil |
+| Low jab | 4 | Recoil |
+| Lunging cross or regular kick | 8 | Recoil |
+| Uppercut | 10 | Launch, fall and get up |
+| Flying kick | 10 | Launch, fall and get up |
+| Air kick | 8 | Knockdown and recovery |
+| Sweep | 8 | Low fall and recovery |
+
+A complete jab, cross and uppercut takes 20 HP. Hitting an airborne rival also causes a fall. Fighters are protected while flat on the ground. A punch or kick can connect as the torso comes up. Hold Shift during recovery to guard against an incoming strike. The three-part grab resolves its own landings.
+
+Only clean hits charge Shakti. Both fighters earn 7 for a jab, 8 for a cross and 11 for an uppercut. A regular kick earns 10, a flying kick earns 12 and each throw landing earns 4. Supers cost 100 and do not recharge the meter.
+
+All CPU levels can guard while getting up and spend a full meter at the first legal opportunity, even across the court. Easy gives you more time to react between attacks. Normal blocks and counters more often and follows up more hits with combos. Hard closes distance during knockdowns, counters after blocking, intercepts jumps and uses throws against a held guard. The same damage, reach and combo limits apply to both fighters.
+
+Each fighter faces the opponent when casting a super, including immediately after a side swap. Director Babu brings his index fingertips together as the camera moves to the opponent’s viewpoint for the Domain Expansion line. The Malevolent Shrine line accompanies the campus rising. Kesari King’s full six-second Vimal jingle ends as he releases the spray.
+
+Every super reaches across the entire arena. Gud Meteor and Bolo Zubaan Kesari each run for about 9.8 seconds, including a 1.6-second name banner. The hit lands 7.3 seconds after activation. Legendary Super Bodybuilder, Reanimation Jutsu, Arduino Ka Jhatka and Malevolent Campus each run for 8.8 seconds plus a brief hit stop. Their banners last 1.3 seconds and their launches start at 7 seconds. Bodybuilder roars at 3.5 seconds and the first brick hits at 5.4 seconds. Director Babu’s slash barrage begins at 4.8 seconds. Bapuu Fan’s beams start at 5.8 seconds. Bhubhu’s upload starts at 3 seconds and the short circuit fires at 5.2 seconds.
+
+Movement, attacks, pause, help, touch controls and the CPU are locked during every super. The round clock stops as well. A guard held before the super starts still applies unless Gud Meteor catches you up close. New button presses during the animation are discarded.
 
 ### Roster order
 
-01 Chandra Mohan · 02 Sahil · 03 Namodip · 04 Sanjay Biswas · 05 Suprita · 06 Shree Niwas · 07 Kausik · 08 Jaydeep · 09 Sanjay · 10 Avinash · 11 Geet Avinash · 12 Pradip · 13 I.W. · 14 S.K.T. · 15 Salace · **16 Pawan** · 17 Coach 3 · 18 Kunal · 19 Naresh · 20 Huk · 21 Bihu (Robotics).
-
-Pawan's supplied portrait is included in the character-selection and preview UI. His 3D profile uses individually assigned geometry traits (side-parted dark hair, rectangular glasses, fine moustache, light-blue pinstriped shirt, dark tie, red lanyard, and dark trousers); his portrait is not mapped onto the 3D face. Bihu is retained as an extra entry at 21, rather than replacing Pawan.
+01 Kesari King · 02 Bodybuilder · 04 Bapuu Fan · 11 Director Babu · 14 S.K.T. · 21 Bhubhu.
 
 ## School playground reference
 
@@ -72,7 +112,7 @@ The game does not hotlink this photograph as a fight background. It is used as a
 
 ## Teacher photographs and likenesses
 
-The teacher portrait files in `assets/teachers/` were supplied by the user and are used only in the character-selection cards. Facial geometry and grooming are stylised 3D interpretations; they are not face scans and should not be represented as photorealistic likenesses. Pawan is listed in slot 16 and his portrait is included in the selection UI. The portrait is not used as a 3D face texture; his model uses separate procedural facial geometry and per-character styling. Bihu is listed as an additional character in slot 21. Obtain each teacher's permission before using their identifiable likeness in a public exhibition or sharing the game publicly. Obtain school/image-holder approval before public distribution of school references.
+All six fighters use supplied 3D models. The fighter picker, health display and super banners use portraits rendered from those same models. Confirm permission for identifiable likenesses and review the asset terms in [ASSETS.md](ASSETS.md) before a public release.
 
 ## Reference game
 
@@ -80,11 +120,10 @@ The game borrows high-level genre conventions from FightKaro / Sansad Showdown (
 
 Reference guide: https://www.fightkaro.com/how-to-play
 
-## Known limitations
+## Testing
 
-- This is an independent exhibition prototype, not a feature-for-feature FightKaro clone.
-- The heads are procedural stylised 3D geometry, not photogrammetry or scanned heads. Facial similarity is limited by the available reference photos and manually authored per-character traits. Pawan now has a supplied portrait and a manually individualized stylised model profile; his facial resemblance remains an approximation rather than a scan. The game should be evaluated in the actual browser and on the exhibition laptop.
-- Online multiplayer, accounts, story campaign, ranked matchmaking, persistent progression, and cinematic character-specific supers are not included.
-- The school playground is a stylised Three.js reconstruction and should not be presented as an exact copy of the school grounds.
-- Teacher dialogue remains unimplemented until approved lines are supplied.
-- Static source and local asset checks have been run, but a complete in-browser gameplay/render test has not been confirmed in the build environment. Test on the actual exhibition laptop and display. Verify teacher and school permissions before public use.
+Run `npm run test:e2e -- --workers=1` with Playwright Chromium installed. On Linux with a working desktop OpenGL driver, use `SHOWDOWN_GPU=1 npm run test:e2e -- --workers=1` to use hardware rendering.
+
+## Scope
+
+The game supports local single-player CPU matches on one stylised playground. Each fighter has a signature super sequence. Online multiplayer, accounts, story mode and recorded teacher dialogue are outside this build.
