@@ -59,7 +59,6 @@ download_glb "https://vinish-models.pages.dev/business-people/man-in-three-piece
 download_glb "https://models.vinish.dev/people/business-man.glb" "assets/3d/characters/10-avinash.glb"
 download_glb "https://vinish-models.pages.dev/business-people/man-in-blazer-and-chinos.glb" "assets/3d/characters/11-geet-avinash.glb"
 download_glb "https://models.vinish.dev/people/casual-man.glb" "assets/3d/characters/12-pradip.glb"
-download_glb "https://vinish-models.pages.dev/business-people/man-walking-with-phone.glb" "assets/3d/characters/13-iw.glb"
 download_glb "https://vinish-models.pages.dev/business-people/man-carrying-laptop.glb" "assets/3d/characters/14-skt.glb"
 download_glb "https://vinish-models.pages.dev/older-people/older-man-in-overcoat.glb" "assets/3d/characters/15-salace.glb"
 download_glb "https://vinish-models.pages.dev/business-people/male-presenter.glb" "assets/3d/characters/16-pawan.glb"

@@ -1,6 +1,7 @@
 // Choreograph the right hand against each rig's own hip and mouth. The solve
 // runs once at asset build time. The game only has to blend a normal clip.
 import * as T from 'three';
+import {faceLane} from './roster-hands.mjs';
 import {kesari} from '../src/kesari.js';
 
 const vec = (x,y,z) => new T.Vector3(x,y,z);
@@ -60,6 +61,8 @@ export function bakeKesari(skeleton,guard) {
     tilt(chest,.05*pocket-.07*pour+.1*spit,.25*spit);
     tilt(neck,.12*pocket-.3*pour-.12*windup-.13*spit,.12*active);
     tilt(head,.19*pocket-.42*pour+.075*chew-.21*windup-.34*spit,-.31*pocket+.1*active,.06*pour);
+    faceLane(chest,active,.27);
+    faceLane(head,active,.025);
     tilt(bone('LeftArm','UpperArm_L'),.53*active+.21*spit,-.14*active);
     const wrist = point(hand), grip=world(hand);
     const mouth = head.localToWorld(vec(...kesari.mouth));

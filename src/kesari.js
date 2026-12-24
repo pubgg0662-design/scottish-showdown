@@ -1,8 +1,10 @@
+import {playSuperClip} from './super-kit.js';
+import {signature,retime} from './super-timing.js';
+
 // Seconds on the baked fighter clip. Mouth offset is head-local in both rigs.
 // The cinematic plays this baked timeline slower; keep the bake values fixed.
 export const kesari = {duration:3.1, spit:2.267, mouth:[0,.022,.135], damage:40};
-export const KESARI_SLOW = 1.1;
-export const kesariPlayDuration = kesari.duration * KESARI_SLOW;
+
 
 function sachet(T) {
   const canvas=document.createElement('canvas');
@@ -59,7 +61,7 @@ function foley(ctx,cue){
   source.start(now);
 }
 
-export function buildKesariSequence(T,owner,target) {
+export function buildKesariSequence(T,owner,target,voice) {
   const group=new T.Group(), packet=sachet(T), dummy=new T.Object3D();
   const spray=new T.InstancedMesh(new T.SphereGeometry(1,8,6),
     new T.MeshBasicMaterial({toneMapped:false}),108);
@@ -84,21 +86,45 @@ export function buildKesariSequence(T,owner,target) {
     dummy.updateMatrix();
     spray.setMatrixAt(spray.count++,dummy.matrix);
   };
+  // A long shot releases sooner so contact always lands on the same beat.
+  const gap=Math.abs(target.position.x-owner.position.x);
+  const flight=Math.min(.86,.20+gap*.058), releaseAt=signature.hit-flight;
+  // Finish the full six-second jingle on the spray, even at full range.
+  const playing=new Set(),voiceAt=releaseAt-(voice?.duration??0);
+  const clipAt=retime([
+    [0,0],[1.15,.41],[1.64,.5],[2.8,1],[3.37,1.2],[4.09,1.44],
+    [5.8,1.98],[6.22,2.1],[releaseAt,kesari.spit],
+    [signature.hit,2.48],[8.34,2.7],[signature.duration,kesari.duration]
+  ]);
   const s={key:'kesari',name:owner.userData.profile.superName,owner,target,group,
-    duration:kesariPlayDuration,elapsed:0,phase:'pocket'};
-  let sign=owner.userData.facing, flight=0, resolved=false, thrown=false;
+    duration:signature.duration,elapsed:0,time:0,clipAt,phase:'pocket'};
+  let sign=owner.userData.facing, fired=false, resolved=false, thrown=false;
+  s.frameCamera=(aspect,mid,wide)=>{
+    const t=s.elapsed;
+    const smooth=(a,b)=>T.MathUtils.smoothstep(t,a,b);
+    const far=T.MathUtils.smoothstep(gap,2.7,6);
+    const cast=smooth(0,.85)-smooth(5.63,releaseAt);
+    // Track the jet over long distances instead of zooming out until the
+    // packet and mouth are too small to see. Both end frames show the court.
+    const track=far*(smooth(5.63,releaseAt)-smooth(8.21,signature.duration));
+    const pan=smooth(releaseAt-.12,signature.hit-.03);
+    const aim=T.MathUtils.lerp(owner.position.x+.74*sign,target.position.x-.47*sign,pan);
+    const focus=mid+cast*(owner.position.x-mid+.15*sign)+track*(aim-mid);
+    const span=wide+cast*(Math.max(2.13,1.9/aspect)-wide)
+      +track*(Math.max(3.38,3.83/aspect)-wide);
+    return {focus,span,lift:.33*cast+.19*track};
+  };
 
   // Called after skinning, on the same clock as the fighter. The sachet
   // follows the actual hand all the way to the lip, including mirrored poses.
-  s.update=(elapsed,onContact,audioCtx)=>{
-    const previous=s.elapsed/KESARI_SLOW;
-    s.elapsed=elapsed;
-    const t=elapsed/KESARI_SLOW;
+  s.update=(previous,onContact,audioCtx)=>{
+    const t=s.time;
+    if(s.previousElapsed<voiceAt&&s.elapsed>=voiceAt)playSuperClip(audioCtx,voice,playing,.52);
     s.phase=t<.44?'pocket':t<1.05?'draw':t<1.48?'pour':t<kesari.spit?'chew':resolved?'recover':'spit';
     spray.count=0;
     if(head)head.localToWorld(mouth.set(...kesari.mouth));
     else mouth.copy(owner.position).add(tip.set(sign*.15,2.28,.05));
-    if(!flight)sign=Math.sign(target.position.x-owner.position.x)||sign;
+    if(!fired)sign=Math.sign(target.position.x-owner.position.x)||sign;
     packet.visible=t>.4 && t<2.19;
     if(packet.visible){
       const tilt=T.MathUtils.smoothstep(t,.93,1.2)-T.MathUtils.smoothstep(t,1.39,1.63);
@@ -127,41 +153,40 @@ export function buildKesariSequence(T,owner,target) {
     }
     if(previous<.47&&t>=.47)foley(audioCtx,'foil');
     for(const bite of [1.56,1.77,1.98])if(previous<bite&&t>=bite)foley(audioCtx,'crunch');
-    if(t>=kesari.spit){
-      if(!flight){
+    if(s.elapsed>=releaseAt){
+      if(!fired){
+        fired=true;
         origin.copy(mouth);
-        destination.copy(target.position);
-        destination.x-=sign*.14;
-        destination.y+=target.userData.crouching?1:1.55;
-        destination.z+=.14;
-        const distance=Math.abs(destination.x-origin.x);
-        flight=Math.min(.45,.13+distance*.055);
         foley(audioCtx,'spray');
       }
-      const age=t-kesari.spit;
-      const dx=destination.x-origin.x, dy=destination.y-origin.y;
-      const angle=Math.atan2(dy,dx);
-      if(age>=flight&&!resolved){
-        resolved=true;
-        // Snapshot the aim at release. A jump or retreat can evade the jet.
-        const height=destination.y-target.position.y;
-        if(Math.abs(target.position.x-destination.x)<.55 && height>.15 &&
-          height<(target.userData.crouching?1.35:2.05) && !['swept','recover'].includes(target.userData.action)){
+      const height=target.userData.crouching?1:1.55;
+      if(!resolved){
+        destination.copy(target.position);
+        destination.x-=sign*.14;
+        destination.y+=height;
+        destination.z+=.14;
+        if(s.elapsed>=signature.hit){
+          resolved=true;
           onContact(height);
         }
       }
+      const age=s.elapsed-releaseAt;
+      const dx=destination.x-origin.x, dy=destination.y-origin.y;
+      const arc=.17+Math.max(0,Math.abs(dx)-2)*.115;
+      const length=Math.max(.048,Math.abs(dx)*.24/flight/26*.81);
       for(let i=0;i<78;i++){
         const delay=(i%26)/26*.24, u=(age-delay)/flight;
         if(u<0||u>=1)continue;
         const ripple=.008*Math.sin(u*16+t*22);
         const size=.016+.016*u+.006*Math.sin(delay*30);
-        const center=origin.y+u*dy+.17*u*(1-u)+ripple;
+        const center=origin.y+u*dy+arc*u*(1-u)+ripple;
+        const angle=Math.atan2(dy+arc*(1-2*u),dx);
         const z=origin.z+(destination.z-origin.z)*u;
         if(i<52){
           // Overlapping tapered segments with a thinner highlight along the crest.
           const highlight=i>=26;
           addDrop(origin.x+u*dx,center+(highlight?size*.49:0),z+(highlight?size:0),
-            Math.max(.048,Math.abs(dx)*.052),highlight?.006:size,angle);
+            length,highlight?.006:size,angle);
         }else{
           const radius=.006+.01*(i%4)/3;
           addDrop(origin.x+u*dx,center+(.02+.14*u)*Math.sin(i*7.72),z+.02*Math.cos(i),
@@ -180,5 +205,6 @@ export function buildKesariSequence(T,owner,target) {
     }
     spray.instanceMatrix.needsUpdate=true;
   };
+  s.cleanup=()=>{for(const source of playing)source.stop();playing.clear();};
   return s;
 }

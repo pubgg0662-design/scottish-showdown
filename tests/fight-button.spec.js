@@ -12,6 +12,54 @@ function hasLocalThree() {
   return fs.existsSync(THREE_LOCAL);
 }
 
+// Keep this outside the routed tests. Playwright disables the browser's
+// HTTP cache as soon as request interception is enabled.
+test('a normal refresh loads matching combat files and Kesari returns control', async ({ page }) => {
+  test.setTimeout(150000);
+  const errors = [];
+  page.on('pageerror', err => errors.push(String(err)));
+  await page.goto('/');
+  await page.waitForFunction(() => window.__SCOTTISH_SHOWDOWN_READY__);
+  const combatFiles = () => page.evaluate(() => performance.getEntriesByType('resource')
+    .map(entry => new URL(entry.name))
+    .filter(url => url.pathname.startsWith('/src/') || url.pathname.endsWith('-combat.glb'))
+    .map(url => [url.pathname, url.search]));
+  const before = new Map(await combatFiles());
+  await page.reload();
+  await page.locator('#start-button').click();
+  await page.locator('#fight-button').click();
+  await page.waitForFunction(() => window.__SCOTTISH_SHOWDOWN__.match.ready);
+  const after = new Map(await combatFiles());
+  const revision = after.get('/src/main.js');
+  expect(revision).toBeTruthy();
+  expect(revision).not.toBe(before.get('/src/main.js'));
+  expect(after.get('/src/kesari.js')).toBe(revision);
+  expect(after.get('/assets/3d/animations/chandra-combat.glb')).toBe(revision);
+  expect([...new Set(after.values())]).toEqual([revision]);
+
+  await page.evaluate(() => {
+    const {player, cpu} = window.__SCOTTISH_SHOWDOWN__.fighters;
+    player.position.x = -5.75;
+    cpu.position.x = 5.75;
+    player.userData.meter = 100;
+    cpu.userData.aiThink = 1000;
+    cpu.userData.move = 0;
+  });
+  await page.keyboard.press('Space');
+  await expect(page.locator('#signature-banner')).toBeVisible();
+  await expect(page.locator('#signature-banner')).toContainText('BOLO ZUBAAN KESARI');
+  const clock = await page.evaluate(() => window.__SCOTTISH_SHOWDOWN__.match.clock);
+  await page.waitForFunction(() => window.__SCOTTISH_SHOWDOWN__.superSequence?.phase === 'spit', null, {timeout: 60000});
+  await page.waitForFunction(t => {
+    const g = window.__SCOTTISH_SHOWDOWN__;
+    return g.match.ready && g.match.clock < t && g.fighters.cpu.userData.health === 60;
+  }, clock);
+  await page.keyboard.down('d');
+  await page.waitForFunction(() => window.__SCOTTISH_SHOWDOWN__.fighters.player.position.x > -5.5);
+  await page.keyboard.up('d');
+  expect(errors).toEqual([]);
+});
+
 test.describe('Scottish Showdown - Fight button regression', () => {
   test.setTimeout(120000);
   test.beforeEach(async ({ page }) => {
@@ -93,8 +141,8 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     await expect(page.locator('#start-screen')).not.toHaveClass(/active/);
 
     // Roster is populated.
-    await expect(page.locator('#player-grid .roster-card')).toHaveCount(7);
-    await expect(page.locator('#cpu-grid .roster-card')).toHaveCount(7);
+    await expect(page.locator('#player-grid .roster-card')).toHaveCount(6);
+    await expect(page.locator('#cpu-grid .roster-card')).toHaveCount(6);
 
     // Click Fight.
     await page.locator('#fight-button').click();
@@ -408,7 +456,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     expect(state.pipeline.player?.characterHeight).toBeGreaterThan(1.8);
     expect(state.pipeline.player?.characterHeight).toBeLessThan(2.1);
     expect(state.cpuRigged).toBe(true);
-    expect(state.pipeline.cpu?.boneCount).toBe(17);
+    expect(state.pipeline.cpu?.boneCount).toBe(65);
 
     const fingerMotion = await page.evaluate(() => {
       const fighter = window.__SCOTTISH_SHOWDOWN__.fighters.player;
@@ -658,7 +706,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     });
     await page.keyboard.press('l');
     await expect.poll(() => page.evaluate(() => window.__SCOTTISH_SHOWDOWN__.superSequence))
-      .toMatchObject({ key: 'dahi-chura', name: 'DAHI CHURA' });
+      .toMatchObject({ key: 'gud-meteor', name: 'GUD METEOR' });
     await expect.poll(
       () => page.evaluate(() => window.__SCOTTISH_SHOWDOWN__.superSequence),
       { timeout: 45000 }

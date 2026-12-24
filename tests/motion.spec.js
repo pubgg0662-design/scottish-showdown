@@ -23,8 +23,8 @@ test('both rigs play the imported moves at contact, through recovery and KO',asy
     const cpu=c.userData,player=p.userData;
     cpu.aiThink=1e6;cpu.move=0;
     const next=()=>new Promise(resolve=>requestAnimationFrame(resolve));
-    const until=async(check,label)=>{
-      for(let i=0;i<360;i++){
+    const until=async(check,label,maxFrames=360)=>{
+      for(let i=0;i<maxFrames;i++){
         if(check())return;
         await next();
       }
@@ -102,7 +102,7 @@ test('both rigs play the imported moves at contact, through recovery and KO',asy
     // deal the regular attack damage as well as the projectile damage.
     cpu.blocking=true;player.meter=100;
     touch('[data-action="super"]','pointerdown');
-    await until(()=>g.superSequence?.phase==='spit','mirrored release');
+    await until(()=>g.superSequence?.phase==='spit','mirrored release',900);
     results.atRelease=cpu.health;
     await until(()=>!g.superSequence,'mirrored recovery');
     results.guarded=[player.meter,cpu.health];

@@ -6,7 +6,10 @@
   <meta name="theme-color" content="#07101b" />
   <meta name="description" content="Scottish Showdown — a school-themed 2.5D browser fighting game." />
   <title>Scottish Showdown</title>
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="icon" href="data:," />
+  <!-- Bump this revision when publishing a new set of game files. -->
+  <link rel="preload" href="./assets/fonts/bebas-neue.woff2" as="font" type="font/woff2" crossorigin />
+  <link id="game-styles" rel="stylesheet" href="./styles.css?v=20261224-5" />
 </head>
 <body>
   <main id="app">
@@ -75,6 +78,10 @@
       <div id="hit-counter" class="hidden"></div>
     </section>
     <div id="combat-banner" class="combat-banner hidden" role="status"><span></span></div>
+    <div id="signature-banner" class="signature-banner hidden" role="status">
+      <div class="signature-portrait"><img alt=""></div>
+      <div class="signature-title"><small></small><b></b></div>
+    </div>
     <div id="toast" class="toast hidden"></div>
 
     <section id="pause-overlay" class="overlay hidden">
@@ -102,7 +109,7 @@
         </div>
         <h3>Punch combos</h3>
         <p>Tap J, J, J for a jab, cross and uppercut. Hold down for a low jab, then tap J again for an uppercut. Press toward your rival with J for a lunging cross. A clean uppercut, sweep or flying kick knocks your rival down. Jump and tap K for an air kick.</p>
-        <p>Win two rounds. When the 60-second clock runs out, higher health wins. A tie goes to the next hit. Hold Block before a super starts. Controls lock until it ends.</p>
+        <p>Win two rounds. After 60 seconds, higher health wins. A tie goes to the next hit. Block before a super locks the controls. S.K.T.’s Gud Meteor breaks guard up close. Sanjay’s M. Bapu fires four laser pulses before the launch.</p>
         <p class="mobile-note">On touchscreens, hold a direction and tap Kick for specials.</p>
       </div>
     </section>
@@ -112,7 +119,7 @@
       <div class="touch-actions"><button data-action="punch">PUNCH</button><button data-action="kick">KICK</button><button data-action="grab">GRAB</button><button data-action="super" class="super-touch">SUPER</button></div>
     </section>
 
-    <footer id="footer-note">Fictional school exhibition game <span class="asset-credit"><a href="https://vinish.dev/free-3d-models/people" target="_blank" rel="noopener noreferrer">3D character models</a> + <a href="https://vinish.dev/free-3d-models/character-animations" target="_blank" rel="noopener noreferrer">combat animations</a> by Vinish.dev · CC BY 4.0</span></footer>
+    <footer id="footer-note">Fictional school exhibition game <span class="asset-credit"><a href="https://vinish.dev/free-3d-models/people" target="_blank" rel="noopener noreferrer">Fallback model</a> + <a href="https://vinish.dev/free-3d-models/character-animations" target="_blank" rel="noopener noreferrer">animation sources</a> by Vinish.dev · CC BY 4.0</span></footer>
   </main>
   <script type="module">
     // npm installs can run offline. Static deployments can still use the CDN.
@@ -122,10 +129,23 @@
     const base = hasLocal ? local : 'https://cdn.jsdelivr.net/npm/three@0.161.0/';
     const map = document.createElement('script');
     map.type = 'importmap';
-    map.textContent = JSON.stringify({imports:{
+    const imports = {
       three: base + 'build/three.module.js',
       'three/addons/': base + 'examples/jsm/'
-    }});
+    };
+    // A query on main.js alone isn't inherited by its relative imports.
+    // Keep the whole game on one revision, even after a normal refresh.
+    const revision = new URL(document.getElementById('game-styles').href).search;
+    const localDev = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+    const version = localDev ? revision + '&dev=' + Date.now() : revision;
+    for (const name of ['main', 'motion', 'round', 'super-timing', 'kesari', 'gud-meteor', 'gud-art', 'meteor-sound',
+                        'bapu', 'bapu-sketch', 'bapu-fx', 'jhatka', 'jhatka-art', 'jhatka-fx',
+                        'super-kit', 'campus', 'campus-art', 'campus-world', 'campus-fx',
+                        'sahil', 'sahil-fx', 'sahil-collapse']) {
+      const path = './src/' + name + '.js';
+      imports[path] = path + version;
+    }
+    map.textContent = JSON.stringify({imports});
     document.head.appendChild(map);
     await import('./src/main.js');
   </script>

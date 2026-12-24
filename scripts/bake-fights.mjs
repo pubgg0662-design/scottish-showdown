@@ -175,7 +175,13 @@ function throwLink(clip, crouch) {
   return new T.AnimationClip(clip.name+'Link',-1,tracks);
 }
 
-for (const [model, id] of [['02-sahil', 'roster'], ['chandra-mohan-punch', 'chandra']]) {
+const targets=[
+  ['01-chandra-mohan','roster'],['chandra-mohan-punch','chandra'],
+  ['02-sahil-rigged','sahil'],['04-sanjay-biswas-rigged','sanjay'],
+  ['11-geet-avinash-rigged','geet'],['14-skt-rigged','skt'],['21-bihu-rigged','bihu']
+];
+for (const [model, id] of targets) {
+  const detailed=id!=='roster'&&id!=='chandra';
   const target = await glb('assets/3d/characters/' + model + '.glb');
   let skeleton;
   target.scene.traverse(node => { if (node.isSkinnedMesh) skeleton = node.skeleton; });
@@ -186,7 +192,9 @@ for (const [model, id] of [['02-sahil', 'roster'], ['chandra-mohan-punch', 'chan
     .filter(b => /^(Hips|Spine[12]?|Neck|Head|(Left|Right)(Shoulder|Arm|ForeArm|Hand|UpLeg|Leg|Foot|ToeBase))$/.test(b.name))
     .map(b => [b.name,b.name]));
   const nodes = new T.Group();
-  for (const key of Object.keys(map)) {
+  const exported=Object.keys(map);
+  if(detailed)exported.push(...skeleton.bones.map(b=>b.name).filter(name=>/Hand.+[123]$/.test(name)));
+  for (const key of exported) {
     const node = new T.Object3D();
     node.name = key;
     nodes.add(node);
@@ -196,8 +204,8 @@ for (const [model, id] of [['02-sahil', 'roster'], ['chandra-mohan-punch', 'chan
   for(const key of ['throw','thrown']){
     animations.push(throwLink(animations.find(a=>a.name===key), animations.find(a=>a.name==='crouching')));
   }
-  animations.push(bakeKesari(skeleton, animations[0]));
-  combatPoses(skeleton, animations);
+  if(!detailed)animations.push(bakeKesari(skeleton, animations[0]));
+  combatPoses(skeleton, animations, id);
   const output = await new GLTFExporter().parseAsync(nodes, {binary:true, animations});
   writeFileSync(join(library, id+'-combat.glb'), new Uint8Array(output));
   console.log(id, animations.length, 'clips,', output.byteLength, 'bytes');

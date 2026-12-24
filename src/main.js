@@ -1,5 +1,14 @@
+import {prepareSahilSkin} from './sahil-fx.js';
+import {sahil,preloadSahil,buildSahil} from './sahil.js';
+import {campus,preloadCampus,buildCampus} from './campus.js';
+import {loadSuperAssets,playSuperClip,warmSuperKit} from './super-kit.js';
+import {jhatka,preloadJhatka,warmJhatka,buildJhatka} from './jhatka.js';
+import {bapu,buildBapu,warmBapu} from './bapu.js';
+import {prepareBapu} from './bapu-sketch.js';
+import {gud, buildGudMeteor, churaHeight} from './gud-meteor.js';
 import {Round} from './round.js';
-import {kesari, kesariPlayDuration, KESARI_SLOW, buildKesariSequence} from './kesari.js';
+import {signature} from './super-timing.js';
+import {kesari, buildKesariSequence} from './kesari.js';
 import {stabilizeTrousers, combatMixer, durations, groundProbes, plantFeet} from './motion.js';
 let THREE, GLTFLoader = null, SkeletonUtils = null;
 try {
@@ -44,36 +53,34 @@ try {
 } catch (postFxError) {
   console.warn('Post-processing unavailable; using the base renderer.', postFxError);
 }
-const COMBAT_LIBRARY = './assets/3d/animations/roster-combat.glb';
-const DAHI_CHURA_DURATION = 4.05;
-const SUPER_SLOWDOWN = 1.1;
-const CHANDRA_LIBRARY = './assets/3d/animations/chandra-combat.glb';
+// The baked clips must match the move names and timing used by this build.
+const combatRevision = new URL(import.meta.url).search;
+const COMBAT_LIBRARY = './assets/3d/animations/roster-combat.glb' + combatRevision;
+const CHANDRA_LIBRARY = './assets/3d/animations/chandra-combat.glb' + combatRevision;
 const CHANDRA_KINEMIQ_RIG_URL = './assets/3d/characters/chandra-mohan-punch.glb';
 const CHANDRA_CROSS_ANIMATION_URL = './assets/3d/characters/chandra-cross-animation.glb';
 const CHANDRA_UPPERCUT_ANIMATION_URL = './assets/3d/characters/chandra-uppercut-animation.glb';
 // The School Playground is an original Three.js environment informed by the school
 // Game Court gallery; no school photograph is used as the fighting backdrop.
 const roster = [
-  {id:1,name:'Chandra Mohan',nickname:'KESARI KING',role:'Math Teacher',superName:'BOLO ZUBAAN KESARI',superKey:'kesari',superDuration:kesariPlayDuration,photo:'chandra-mohan.webp',skin:'#a86f53',hair:'#24201e',shirt:'#aeb9cb',pants:'#202e45',build:.94,hairStyle:'short',moustache:true,glasses:true,accessory:'lanyard'},
-  {id:2,name:'Sahil',nickname:'BODYBUILDER',role:'Science Teacher',superName:'MOLECULAR MAYHEM',photo:'sahil.webp',skin:'#9a684e',hair:'#17191a',shirt:'#e9e8e2',pants:'#3e4e3a',build:1.24,hairStyle:'short',beard:true,sleeveless:true},
-  {id:4,name:'Sanjay Biswas',nickname:'BAPUU FAN',role:'SST Teacher',superName:'CIVICS CLASH',photo:'sanjay-biswas.webp',skin:'#a56f50',hair:'#272320',shirt:'#f1eee8',pants:'#253143',build:1.02,hairStyle:'short',moustache:true,glasses:true},
-  {id:11,name:'Geet Avinash',nickname:'DIRECTOR BABU',role:'Director',superName:'DIRECTOR’S DECISION',photo:'geet-avinash.webp',skin:'#986c51',hair:'#211d1b',shirt:'#c5d3da',pants:'#252b34',build:1.13,hairStyle:'short',beard:true,glasses:true,coat:true},
-  {id:13,name:'I.W.',role:'English Teacher',superName:'WORD STORM',photo:'iw.webp',skin:'#a9785e',hair:'#272321',shirt:'#d18e9d',pants:'#252e37',build:1.02,hairStyle:'short',beard:true,glasses:true,accessory:'lanyard'},
-  {id:14,name:'S.K.T.',role:'Sanskrit Teacher',superName:'DAHI CHURA',superKey:'dahi-chura',superDuration:DAHI_CHURA_DURATION*SUPER_SLOWDOWN,photo:'skt.webp',skin:'#a27359',hair:'#28211e',shirt:'#71899a',pants:'#303745',build:.98,hairStyle:'short',moustache:true,accessory:'lanyard'},
-  {id:21,name:'Bihu',nickname:'BHUBHU',role:'Robotics',superName:'ROBOTICS RUSH',photo:'bihu.webp',skin:'#a7775c',hair:'#151719',shirt:'#344c65',pants:'#202832',build:.97,hairStyle:'short',accessory:'lanyard'}
+  {id:1,name:'Chandra Mohan',nickname:'KESARI KING',role:'Math Teacher',superName:'BOLO ZUBAAN KESARI',superKey:'kesari',superDuration:signature.duration,portrait:'./assets/3d/portraits/chandra-mohan.webp',skin:'#a86f53',hair:'#24201e',shirt:'#aeb9cb',pants:'#202e45',build:.94,hairStyle:'short',moustache:true,glasses:true,accessory:'lanyard'},
+  {id:2,name:'Sahil',nickname:'BODYBUILDER',role:'Science Teacher',superName:sahil.title,superKey:'sahil',superDuration:sahil.end,bannerDuration:sahil.transform,portrait:'./assets/3d/portraits/sahil.webp',skin:'#9a684e',hair:'#17191a',shirt:'#e9e8e2',pants:'#3e4e3a',build:1.24,hairStyle:'short',beard:true,sleeveless:true},
+  {id:4,name:'Sanjay Biswas',nickname:'BAPUU FAN',role:'SST Teacher',superName:bapu.title,superKey:'bapu',superDuration:bapu.end,bannerDuration:bapu.banner,portrait:'./assets/3d/portraits/sanjay-biswas.webp',skin:'#a56f50',hair:'#272320',shirt:'#f1eee8',pants:'#253143',build:1.02,hairStyle:'short',moustache:true,glasses:true},
+  {id:11,name:'Geet Avinash',nickname:'DIRECTOR BABU',role:'Director',superName:campus.title,bannerTitle:campus.title,superKey:'campus',superDuration:campus.end,bannerDuration:campus.barrier,portrait:'./assets/3d/portraits/geet-avinash.webp',skin:'#986c51',hair:'#211d1b',shirt:'#c5d3da',pants:'#252b34',build:1.13,hairStyle:'short',beard:true,glasses:true,coat:true},
+  {id:14,name:'S.K.T.',role:'Sanskrit Teacher',superName:'GUD METEOR',superKey:'gud-meteor',superDuration:signature.duration,portrait:'./assets/3d/portraits/skt.webp',skin:'#a27359',hair:'#28211e',shirt:'#71899a',pants:'#303745',build:.98,hairStyle:'short',moustache:true,accessory:'lanyard'},
+  {id:21,name:'Bihu',nickname:'BHUBHU',role:'Robotics',superName:jhatka.title,superKey:'jhatka',superDuration:jhatka.end,bannerDuration:jhatka.snare,portrait:'./assets/3d/portraits/bihu.webp',skin:'#a7775c',hair:'#151719',shirt:'#344c65',pants:'#202832',build:.97,hairStyle:'short',accessory:'lanyard'}
 ];
 
-// Public CC BY 4.0 humanoid models from vinish.dev. They are generic game characters,
-// not scans or likenesses of the school's teachers. Every selected model uses the
-// same 17-bone rig, so the combat library can be retargeted across the roster.
+// Rigbake exports have individual limb lengths. Load the matching baked
+// library for each. Chandra's fallback uses the generic rig.
+const rigLibraries={2:'sahil',4:'sanjay',11:'geet',14:'skt',21:'bihu'};
 const characterModelUrls = {
   1: './assets/3d/characters/01-chandra-mohan.glb',
-  2: './assets/3d/characters/02-sahil.glb',
-  4: './assets/3d/characters/04-sanjay-biswas.glb',
-  11: './assets/3d/characters/11-geet-avinash.glb',
-  13: './assets/3d/characters/13-iw.glb',
-  14: './assets/3d/characters/14-skt.glb',
-  21: './assets/3d/characters/21-bihu.glb'
+  2: './assets/3d/characters/02-sahil-rigged.glb',
+  4: './assets/3d/characters/04-sanjay-biswas-rigged.glb',
+  11: './assets/3d/characters/11-geet-avinash-rigged.glb',
+  14: './assets/3d/characters/14-skt-rigged.glb',
+  21: './assets/3d/characters/21-bihu-rigged.glb'
 };
 roster.forEach(profile => { profile.modelUrl = characterModelUrls[profile.id] || null; });
 
@@ -105,12 +112,23 @@ let playerFighter = null, cpuFighter = null;
 let keys = new Set();
 let lastTime = 0, gameTime = 0, aiTimer = 0, roundTimer = 0, matchOver = false;
 let matchStarting = false;
-const round=new Round();
+const round=new Round(playAnnouncement);
+const callFiles=Object.fromEntries(['round-1','round-2','final-round','fight','ghee-khatam']
+  .map(name=>[name,'./assets/audio/announcer/'+name+'.mp3']));
+const activeCalls=new Set();
+let announcer=null;
 let toastTimer = null, roundTransitionTimer = null;
 let roundTransitionPending = false;
 let audioCtx = null;
 const effects = [];
 let activeSuperSequence = null;
+let bapuFigure = null;
+let jhatkaKit = null;
+let campusKit = null;
+let kesariAudio=null;
+let meteorAudio=null;
+let sahilKit=null;
+const multiHitSupers={bapu,jhatka,campus,sahil};
 
 // Three.js scene: perspective 2.5D camera with a deep, fully modelled school playground.
 let renderer;
@@ -167,6 +185,12 @@ function createSkyTexture(){
 scene.background = createSkyTexture();
 scene.fog = new THREE.Fog(0xffce9e, 9, 33);
 const camera = new THREE.PerspectiveCamera(31.5, window.innerWidth/window.innerHeight, .1, 120);
+// Pulling back on tall screens should keep the fight lane in the foreground.
+function updateCameraFog(){
+  const offset=Math.max(0,camera.position.z-12.5);
+  scene.fog.near=9+offset;
+  scene.fog.far=33+offset;
+}
 camera.position.set(0,2.98,14.9);
 camera.lookAt(0,1.3,-.75);
 scene.add(new THREE.HemisphereLight(0xfff7e9,0xb4c5df,1.25));
@@ -356,6 +380,7 @@ function addSchoolCourt(){
   for(let r=0;r<3;r++)for(let c=-7;c<=7;c++)tileRows.push([c*1.55,-.004,5.55+r*.70,1.48,.018,.62]);
   stageInstancedBoxes(stageGroup,0x9ca99e,tileRows,{roughness:.96});
   stageBox(stageGroup,13.9,.055,.18,0x596b68,0,-.01,5.05);
+  const facadeStart=stageGroup.children.length;
   // School building: separate wings, central entrance block, roof fascia and recessed veranda.
   stageBox(stageGroup,17.3,4.05,.92,0xe2d3b8,0,2.08,-10.05);
   stageBox(stageGroup,5.7,4.85,1.05,0xf0e3cc,0,2.44,-9.72);
@@ -408,6 +433,7 @@ function addSchoolCourt(){
   const pilasters=[];
   for(const x of [-8.1,-5.0,-2.65,2.65,5.0,8.1])pilasters.push([x,2.05,-9.47,.13,3.85,.18]);
   stageInstancedBoxes(stageGroup,0xf0e3cc,pilasters);
+  const facade=stageGroup.children.slice(facadeStart);
   // Perimeter wall and metal fencing, with a central gate opening aligned to the entrance.
   stageBox(stageGroup,7.65,.64,.24,0xbaa98f,-5.65,.34,-6.30);
   stageBox(stageGroup,7.65,.64,.24,0xbaa98f,5.65,.34,-6.30);
@@ -448,7 +474,9 @@ function addSchoolCourt(){
   for(let x=-12;x<=12;x+=1.6)distant.push([x,2.9,-13.1,1.1,2.6,1.0]);
   stageInstancedBoxes(stageGroup,0x4f775c,distant,{roughness:1});
   addCourtEmblem();
+  const flagsStart=stageGroup.children.length;
   addBunting();
+  stageGroup.userData.facade=facade.concat(stageGroup.children.slice(flagsStart));
   addAmbientMotes();
 }
 function clearStageEnvironment(){
@@ -599,7 +627,7 @@ function setupFighterMixer(body,armL,armR,legL,legR,head){
     'idleBreathing','idleCombat','walkForward','walkBackward','running',
     'jumpAnticipation','jumpRise','airborneMovement','landing','crouching',
     'blocking','punch','kick','grab','hitReaction','knockback',
-    'airborneHit','knockdown','getUp','victory','defeat','superAttack'
+    'airborneHit','knockdown','getUp','victory','defeat','superAttack','gudMeteor','churaToss','bihuCast','campusCast','sahilCast'
   ];
   const eulerTrack=(objectName,eulerAtTimes)=>{
     const times=[],values=[];
@@ -633,6 +661,27 @@ function setupFighterMixer(body,armL,armR,legL,legR,head){
   createClip('getUp',.8,[eulerTrack('HipsAndTorso',[[0,1.55,0,-.75],[.8,0,0,0]])]);
   createClip('victory',1.4,[eulerTrack('LeftShoulderArm',[[0,-.48,0,-.10],[.35,-2.35,0,-.25],[1.4,-2.35,0,-.25]]),eulerTrack('RightShoulderArm',[[0,-.40,0,.10],[.35,-2.35,0,.25],[1.4,-2.35,0,.25]])]);
   createClip('defeat',1.0,[eulerTrack('HipsAndTorso',[[0,0,0,0],[.5,.75,0,.35],[1,1.55,0,.65]])]);
+  createClip('gudMeteor',gud.duration,[eulerTrack('RightShoulderArm',[
+    [0,-.4,0,.1],[.28,-.78,.2,.12],[.71,-2.88,.1,.25],[gud.drop,-2.96,.1,.3],
+    [gud.contact,-.96,0,.17],[3.6,-.66,0,.14],[gud.duration,-.4,0,.1]])]);
+  createClip('sahilCast',8.8,['LeftShoulderArm','RightShoulderArm'].map((arm,i)=>{
+    const d=i?1:-1;
+    return eulerTrack(arm,[[0,-.44,0,.1*d],[.8,-1.4,0,.35*d],[1.3,-1.6,0,.44*d],
+      [1.55,-.2,0,-.72*d],[3.24,-1.52,0,.37*d],[3.5,-.14,0,-.84*d],[7,-.23,0,-.47*d],[8.8,-.44,0,.1*d]]);
+  }));
+  createClip('campusCast',8.8,['LeftShoulderArm','RightShoulderArm'].map((arm,i)=>{
+    const d=i?1:-1;
+    return eulerTrack(arm,[[0,-.44,0,.1*d],[.24,-1.24,0,-.54*d],[.46,-1.65,0,.66*d],
+      [1.1,-1.83,0,.66*d],[6.9,-1.72,0,.66*d],[7.1,-1.12,0,-.72*d],[8.8,-.44,0,.1*d]]);
+  }));
+  createClip('bihuCast',8.8,['LeftShoulderArm','RightShoulderArm'].map((arm,i)=>eulerTrack(arm,[
+    [0,-.4,0,.1],[.58,-2.68,0,.2],[.84,-.76,0,.1],[1.38,-1.6,0,.1],[2.9,-.77,0,.1],
+    ...Array.from({length:16},(_,j)=>[3.1+.11*j,-1.35+.17*((i+j)%2),0,.1]),
+    [5.18,-1.61,0,.1],[6.72,-2.33,0,.1],[7,-1.61,0,.1],[8.8,-.4,0,.1]
+  ])));
+  createClip('churaToss',gud.duration-gud.lift,[eulerTrack('HipsAndTorso',[
+    [0,0,0,0],[.45,-.42,0,.25],[1,-.2,.48,-.3],[1.65,-.38,-.4,.21],
+    [gud.contact-gud.lift,-.25,0,0],[gud.floor-gud.lift,-1.48,0,0]])]);
   createClip('superAttack',.72,[eulerTrack('LeftShoulderArm',[[0,-.48,0,-.10],[.31,-1.5,0,-.35],[.72,-.48,0,-.10]]),eulerTrack('RightShoulderArm',[[0,-.40,0,.10],[.31,-1.5,0,.35],[.72,-.40,0,.10]]),eulerTrack('HipsAndTorso',[[0,0,0,0],[.31,0,.25,.06],[.72,0,0,0]])]);
 
   const actions={};
@@ -912,9 +961,11 @@ async function loadRiggedFighter(profile, side) {
     }
   }
   try {
+    const name=rigLibraries[profile.id];
+    const combatUrl=name?'./assets/3d/animations/'+name+'-combat.glb'+combatRevision:COMBAT_LIBRARY;
     const [model,library] = await Promise.all([
       loadCharacterGltfWithTimeout(profile.modelUrl),
-      loadCharacterGltfWithTimeout(COMBAT_LIBRARY)
+      loadCharacterGltfWithTimeout(combatUrl)
     ]);
     return buildRiggedFighter(profile,side,model,library);
   } catch (error) {
@@ -959,6 +1010,7 @@ function positionPreviews(){
   const title=gameState==='start';
   if(!title && gameState!=='select')return;
   camera.position.set(0,1.5,8.8);
+  updateCameraFog();
   camera.lookAt(0,1.37,0);
   const portrait=camera.aspect<.97;
   const span=title?2.24:2.84;
@@ -977,10 +1029,13 @@ function positionPreviews(){
 
 async function previewFighters(){
   const version=++previewVersion;
+  document.body.classList.remove('preview-ready');
   const chosen=gameState==='start'?{player:roster[0],cpu:roster[1]}:{player:selectedPlayer,cpu:selectedCpu};
   positionPreviews();
   await Promise.all(Object.entries(chosen).map(async ([slot,profile])=>{
     if(previews[slot]?.userData.profile===profile)return;
+    // Avoid showing the previous choice under a new name during GLB loading.
+    if(previews[slot])previews[slot].visible=false;
     const actor=await loadRiggedFighter(profile,slot==='player'?'left':'right');
     if(version!==previewVersion){disposeFighter(actor);return;}
     disposeFighter(previews[slot]);
@@ -1002,6 +1057,7 @@ function showScreen(name){
   el.touch.classList.toggle('hidden',name!=='fight'||!isTouchDevice());
   $('footer-note').classList.toggle('hidden',name==='fight');
   if(name!=='fight'){
+    stopAnnouncement();
     clearTimeout(toastTimer);
     el.banner.classList.add('hidden');el.toast.classList.add('hidden');
     grapple=null;
@@ -1025,7 +1081,7 @@ function rosterCard(p,side){
   const card=document.createElement('button');
   card.className='roster-card';
   card.title=p.name+(p.nickname?' “'+p.nickname+'”':'')+' · '+p.role;
-  card.innerHTML=`<img src="./assets/teachers/${p.photo}" alt=""><b>${escapeHtml(p.name)}</b>${p.nickname?`<span class="roster-nick">${escapeHtml(p.nickname)}</span>`:''}`;
+  card.innerHTML=`<img src="${p.portrait}" alt=""><b>${escapeHtml(p.name)}</b>${p.nickname?`<span class="roster-nick">${escapeHtml(p.nickname)}</span>`:''}`;
   card.addEventListener('click',()=>{
     if(matchStarting)return;
     if(side==='player')selectedPlayer=p;else selectedCpu=p;
@@ -1062,6 +1118,16 @@ function flashScreen(color='rgba(255,220,140,0.35)',duration=180){
   requestAnimationFrame(()=>{div.style.opacity='1';});
   setTimeout(()=>{div.style.transition='opacity 120ms ease-in';div.style.opacity='0';setTimeout(()=>div.remove(),140);},duration);
 }
+async function preloadBapu(){
+  if(bapuFigure)return;
+  const [asset,{clips}]=await Promise.all([
+    loadCharacterGltfWithTimeout('./assets/3d/summons/Mbapu-rigged.glb?v=1'),
+    loadSuperAssets({anthem:'./assets/audio/sanjay-world-cup.mp3'},loadCharacterGltfWithTimeout,audioCtx)
+  ]);
+  bapuFigure=prepareBapu(THREE,renderer,asset);
+  bapuFigure.anthem=clips.anthem;
+}
+
 async function startMatch(){
   if (matchStarting) return;
   matchStarting = true;
@@ -1085,6 +1151,7 @@ async function startMatch(){
     }
 
     // Clean up any previous match before building the next one.
+    stopAnnouncement();
     disposeSuperSequence();
     if (playerFighter) { disposeFighter(playerFighter); playerFighter = null; }
     if (cpuFighter) { disposeFighter(cpuFighter); cpuFighter = null; }
@@ -1109,9 +1176,25 @@ async function startMatch(){
     el.select.inert=true;
     el.fightButton.disabled = true;
     el.fightButton.textContent = 'Loading…';
-    [playerFighter, cpuFighter] = await Promise.all([
+    const summon=[player,cpu].some(f=>f.superKey==='bapu');
+    const electronics=[player,cpu].some(f=>f.superKey==='jhatka');
+    const domain=[player,cpu].some(f=>f.superKey==='campus');
+    const legendary=[player,cpu].some(f=>f.superKey==='sahil');
+    const vimal=[player,cpu].some(f=>f.superKey==='kesari');
+    const meteor=[player,cpu].some(f=>f.superKey==='gud-meteor');
+    ensureAudio();
+    if(audioCtx?.state==='suspended')audioCtx.resume().catch(()=>{});
+    const calls=announcer||loadSuperAssets(callFiles,null,audioCtx);
+    if(meteor)meteorAudio??=await loadSuperAssets({voice:'./assets/audio/skt-madara.mp3'},loadCharacterGltfWithTimeout,audioCtx);
+    if(vimal)kesariAudio??=await loadSuperAssets({voice:'./assets/audio/kesari-vimal-full.mp3'},loadCharacterGltfWithTimeout,audioCtx);
+    if(legendary)sahilKit??=await preloadSahil(THREE,loadCharacterGltfWithTimeout,audioCtx,stageGroup);
+    if(domain)campusKit??=await preloadCampus(THREE,loadCharacterGltfWithTimeout,audioCtx);
+    if(summon)await preloadBapu();
+    if(electronics)jhatkaKit??=await preloadJhatka(THREE,loadCharacterGltfWithTimeout,audioCtx);
+    [playerFighter, cpuFighter, announcer] = await Promise.all([
       loadRiggedFighter(selectedPlayer, 'left'),
-      loadRiggedFighter(selectedCpu, 'right')
+      loadRiggedFighter(selectedCpu, 'right'),
+      calls
     ]);
     if (!playerFighter || !cpuFighter) {
       throw new Error('The fighters could not be created.');
@@ -1121,8 +1204,17 @@ async function startMatch(){
     updateFighterFacing(playerFighter, cpuFighter, 0, true);
     updateFighterFacing(cpuFighter, playerFighter, 0, true);
 
-    $('player-face').src='./assets/teachers/'+selectedPlayer.photo;
-    $('cpu-face').src='./assets/teachers/'+selectedCpu.photo;
+    if(summon)await warmBapu(THREE,scene,camera,renderer,bapuFigure,bloomEnabled?composer:null);
+    if(legendary){
+      for(const actor of [playerFighter,cpuFighter]){
+        if(actor.userData.profile.superKey==='sahil')prepareSahilSkin(actor);
+      }
+      await warmSuperKit(THREE,scene,camera,renderer,sahilKit.root);
+    }
+    if(domain)await warmSuperKit(THREE,scene,camera,renderer,campusKit.root);
+    if(electronics)await warmJhatka(THREE,scene,camera,renderer,jhatkaKit,[playerFighter,cpuFighter]);
+    $('player-face').src=selectedPlayer.portrait;
+    $('cpu-face').src=selectedCpu.portrait;
     $('player-name').textContent = selectedPlayer.name.toUpperCase();
     $('cpu-name').textContent = selectedCpu.name.toUpperCase();
     $('player-score').textContent = '0';
@@ -1132,7 +1224,6 @@ async function startMatch(){
     cpuFighter.userData.aiThink=.62;
     showScreen('fight');
     updateCamera(0,true);
-    playTone(420, .12);
   } catch (err) {
     console.error('Scottish Showdown: failed to start match', err);
     // Leave the game in a safe, selectable state and surface the error.
@@ -1169,8 +1260,21 @@ function updateHUD(){
   $('stage-label').textContent=grapple?.landings?`THROW ${grapple.landings} / ${THROW_COUNT}`:selectedStage.name;
   for(let i=1;i<=2;i++){$(`p-round-${i}`).classList.toggle('won',roundPlayer>=i);$(`c-round-${i}`).classList.toggle('won',roundCpu>=i)}
 }
+function ensureAudio(){
+  try{audioCtx ||= new (window.AudioContext||window.webkitAudioContext)();}catch{}
+}
+function stopAnnouncement(){
+  for(const source of activeCalls)source.stop();
+  activeCalls.clear();
+}
+function playAnnouncement(name){
+  stopAnnouncement();
+  playSuperClip(audioCtx,announcer?.clips[name],activeCalls,.85);
+}
 function playTone(freq=260,duration=.08,type='triangle'){
-  try{audioCtx ||= new (window.AudioContext||window.webkitAudioContext)();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(.07,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+duration);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+duration)}catch{}
+  ensureAudio();
+  if(!audioCtx)return;
+  try{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(.07,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+duration);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+duration)}catch{}
 }
 const COMBO_INPUT_WINDOW = .48;
 
@@ -1251,7 +1355,7 @@ const strikes = {
   airKick:     {damage:8, reach:1.37, meter:15, contact:.26,height:.83, activeUntil:.59},
   sweep:       {damage:8, reach:1.64, meter:15, contact:21/37,height:.74},
   grab:        {damage:4, reach:1.22, meter:6,  contact:.37,  height:1.26},
-  super:       {damage:24,reach:2.65, meter:0,  contact:.42,  height:1.25, clip:'superAttack'}
+  super:       {damage:24, meter:0,  contact:.42,  height:1.25, clip:'superAttack'}
 };
 
 let hitStop=0, shake=0, grapple=null;
@@ -1272,6 +1376,17 @@ function beginPose(f,action,length){
 
 const down=u=>['knockdown','swept','getUp','recover'].includes(u.action);
 const inputLocked=()=>gameState!=='fight'||paused||matchOver||roundTimer>0||round.intro>0||!!activeSuperSequence;
+function attackClip(u,action){
+  if(action==='super'){
+    if(u.profile.superKey==='sahil')return 'sahilCast';
+    if(u.profile.superKey==='campus')return 'campusCast';
+    if(u.profile.superKey==='jhatka')return 'bihuCast';
+    if(u.profile.superKey==='bapu'&&u.rigged)return 'bapuCast';
+    if(u.profile.superKey==='kesari'&&u.rigged)return 'kesari';
+    if(u.profile.superKey==='gud-meteor')return 'gudMeteor';
+  }
+  return strikes[action]?.clip||action;
+}
 function setAction(f,action,followup=false){
   if(!f||inputLocked()||grapple)return false;
   const u=f.userData, target=rivalOf(f), data=strikes[action];
@@ -1279,8 +1394,7 @@ function setAction(f,action,followup=false){
   if(action==='super'&&(down(target.userData)||u.jumpState!=='grounded'))return false;
   if(!followup&&(u.cooldown>0||u.action!=='idle'))return false;
   if(['grab','sweep','flyingKick'].includes(action)&&u.jumpState!=='grounded')return false;
-  const isKesari=action==='super'&&u.profile.superKey==='kesari';
-  const clip=isKesari&&u.rigged?'kesari':data.clip||action;
+  const clip=attackClip(u,action);
   if(!u.mixer.animationController.actions[clip])return false;
   if(action==='super'&&u.meter<100){showToast('SHAKTI METER NOT FULL');return false}
   // Keep the first strike visible when keys are mashed in the same frame.
@@ -1291,7 +1405,7 @@ function setAction(f,action,followup=false){
     return true;
   }
   if(!followup){u.queue=[];u.punchInputBuffer=[];}
-  const length=isKesari?kesari.duration:durations[clip];
+  const length=durations[clip]??u.mixer.animationController.actions[clip].getClip().duration;
   beginPose(f,action,length);
   u.cooldown=length;
   u.facing=Math.sign(target.position.x-f.position.x)||1;
@@ -1377,28 +1491,29 @@ function advanceThrow(){
   }
 }
 
-function dealDamage(f,target,data,height,amount=data.damage){
+function dealDamage(f,target,data,height,amount=data.damage,finisher=false){
   const u=f.userData,v=target.userData;
   const blocked=v.blocking && data!==strikes.grab;
   const damage=blocked ? (data===strikes.super?2:0) : amount;
   v.health=Math.max(0,v.health-damage);
   const sweep=data===strikes.sweep;
   const launch=target.userData.rigged&&!grapple&&!sweep&&
-    (data===strikes.uppercut||data===strikes.flyingKick||data===strikes.airKick||
+    (finisher||data===strikes.uppercut||data===strikes.flyingKick||data===strikes.airKick||
      v.jumpState==='airborne'||v.action==='flyingKick');
   const heavy=launch||sweep||damage>=12||(data===strikes.grab&&grapple?.landings===THROW_COUNT);
   if(!blocked){
     u.meter=Math.min(100,u.meter+data.meter);
     v.hitFlash=.14;
-    if(!grapple){
+    // A trapped fighter already has a fall authored to the meteor's path.
+    if(!grapple&&v.action!=='churaToss'){
       if(!activeSuperSequence)round.hit(u.side,!!strikes[v.action]&&!v.actionDone);
       v.queue=[];v.punchInputBuffer=[];
       v.jumpState='grounded';v.vy=0;v.airSpeed=0;
       if(launch){
         beginPose(target,'knockdown',durations.knockdown);
         v.launchHeight=target.position.y;
-        v.launchPeak=data===strikes.uppercut?1.27:.78;
-        v.launchDistance=u.facing*(data===strikes.uppercut?1.68:1.28);
+        v.launchPeak=finisher?1.44:data===strikes.uppercut?1.27:.78;
+        v.launchDistance=u.facing*(finisher?4.45:data===strikes.uppercut?1.68:1.28);
         v.launchStart=target.position.x;
         v.push=0;
       }else{
@@ -1408,14 +1523,21 @@ function dealDamage(f,target,data,height,amount=data.damage){
       v.cooldown=v.actionTime;
     }
   }else round.clearCombo();
+  // These sequences supply pooled impact visuals and their own audio.
+  if(['jhatka','campus','sahil'].includes(activeSuperSequence?.key)){
+    v.hitFlash=0;
+    updateHUD();
+    return;
+  }
   const hit=target.position.clone();
   hit.y+=height;
   if(!grapple && u.rigged && data!==strikes.super){
     const foot=['sweep','kick','flyingKick','airKick'].includes(u.action);
     const left=u.action==='flyingKick'||u.action==='airKick'||u.action==='uppercut'||(u.action==='punch'&&!u.customPunchClipName);
     const limb=foot?'Foot':'Hand';
-    const joint=u.customPunchClipName?(left?'Left':'Right')+limb:limb+(left?'_L':'_R');
-    u.targetSkin.skeleton.getBoneByName(joint).getWorldPosition(hit);
+    const bones=u.targetSkin.skeleton;
+    const joint=bones.getBoneByName((left?'Left':'Right')+limb)||bones.getBoneByName(limb+(left?'_L':'_R'));
+    joint.getWorldPosition(hit);
     // Allow for the shoe or knuckles beyond the joint. For close contact,
     // place the spark on the opponent's near side rather than behind them.
     const near=target.position.x-u.facing*.17;
@@ -1426,14 +1548,22 @@ function dealDamage(f,target,data,height,amount=data.damage){
   spawnImpact(hit,heavy,blocked);
   hitStop=blocked?.026:heavy?.085:.052;
   shake=blocked?.012:heavy?.085:.038;
-  impactSound(heavy,blocked);
+  if(!['gud-meteor','bapu'].includes(activeSuperSequence?.key))impactSound(heavy,blocked);
   updateHUD();
 }
 
 function advanceAttack(f){
   const u=f.userData, data=strikes[u.action];
   if(!data||grapple||u.health<=0)return;
-  if(u.action==='super'&&activeSuperSequence?.key==='kesari')return;
+  // Signature supers resolve on their own impact cue. The shared super
+  // also targets the opponent directly, irrespective of lane separation.
+  if(u.action==='super'){
+    if(activeSuperSequence?.key==='standard'&&!u.actionDone&&u.actionElapsed>=u.contactTime){
+      u.actionDone=true;
+      dealDamage(f,activeSuperSequence.target,data,data.height);
+    }
+    return;
+  }
   const target=rivalOf(f), v=target.userData;
   if(data.travel){
     const fraction=Math.min(1,u.actionElapsed/(u.action==='flyingKick'?.54:u.contactTime));
@@ -1504,39 +1634,27 @@ function spawnImpact(pos,big=false,blocked=false){
 }
 function updateEffects(dt){for(let i=effects.length-1;i>=0;i--){const e=effects[i];e.life-=dt;if(e.ring){e.mesh.scale.setScalar(1+(.2-e.life)*14);e.mesh.material.opacity=Math.max(0,e.life/.2)}else{e.mesh.position.addScaledVector(e.v,dt);e.v.y-=6*dt;e.mesh.material.opacity=Math.min(1,e.life/.16)}if(e.life<=0){scene.remove(e.mesh);e.mesh.geometry.dispose();e.mesh.material.dispose();effects.splice(i,1)}}}
 
-// Original character-specific cinematic supers. These are built from Three.js
-// primitives and original choreography; they do not reuse FightKaro assets.
-function makeSuperLabel(text,color='#fff0c9'){
-  const canvas=document.createElement('canvas');
-  canvas.width=1024;canvas.height=220;
-  const ctx=canvas.getContext('2d');
-  ctx.clearRect(0,0,1024,220);
-  ctx.textAlign='center';ctx.textBaseline='middle';
-  const fontSize=text.length>26?54:text.length>18?70:88;
-  ctx.font='900 '+fontSize+'px Arial';
-  ctx.lineWidth=12;ctx.strokeStyle='rgba(34,16,10,.86)';
-  ctx.shadowColor='#ff8c24';ctx.shadowBlur=22;
-  ctx.strokeText(text,512,112);
-  ctx.fillStyle=color;ctx.fillText(text,512,112);
-  const texture=new THREE.CanvasTexture(canvas);
-  texture.colorSpace=THREE.SRGBColorSpace;
-  const sprite=new THREE.Sprite(new THREE.SpriteMaterial({
-    map:texture,transparent:true,depthWrite:false,depthTest:false
-  }));
-  sprite.scale.set(4.3,.92,1);
-  return sprite;
-}
-function makeSuperRing(parent,radius,color,tube=.045){
-  const mesh=new THREE.Mesh(
-    new THREE.TorusGeometry(radius,tube,8,56),
-    new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9,depthWrite:false})
-  );
-  mesh.rotation.x=Math.PI/2;
-  parent.add(mesh);
-  return mesh;
-}
 function disposeSuperSequence(){
   if(!activeSuperSequence)return;
+  if(activeSuperSequence.key==='gud-meteor')stageGroup.visible=true;
+  const release=!!activeSuperSequence.cancel;
+  if(release){
+    const {owner,target}=activeSuperSequence;
+    activeSuperSequence.cancel();
+    if(owner.userData.action==='super'){
+      beginPose(owner,'idle',0);
+      owner.userData.cooldown=0;
+    }
+    const interrupted=activeSuperSequence.elapsed<activeSuperSequence.duration;
+    if(target.userData.action==='hit'||(interrupted&&down(target.userData))){
+      target.position.y=0;
+      target.userData.stayDown=false;
+      beginPose(target,'idle',0);
+      target.userData.cooldown=0;
+    }
+    shake=hitStop=0;
+  }
+  activeSuperSequence.cleanup?.();
   const group=activeSuperSequence.group;
   scene.remove(group);
   group.traverse(node=>{
@@ -1551,92 +1669,23 @@ function disposeSuperSequence(){
     }
   });
   activeSuperSequence=null;
+  round.hideSuper();
   document.body.classList.remove('cinematic');
   $('pause-button').disabled=false;
   el.touch.inert=false;
   keys.clear();
+  if(release)updateCamera(0,true);
 }
-function buildDahiChuraSequence(owner,target){
-  const group=new THREE.Group();
-  const x=(owner.position.x+target.position.x)*.5;
-  const z=(owner.position.z+target.position.z)*.5-.38;
-  group.position.set(x,0,z);
-  scene.add(group);
-
-  const bowl=new THREE.Group();
-  bowl.position.set(-.5,.06,.08);group.add(bowl);
-  const profile=[
-    new THREE.Vector2(0,.06),new THREE.Vector2(.38,.06),new THREE.Vector2(.58,.13),
-    new THREE.Vector2(.76,.39),new THREE.Vector2(.79,.47),new THREE.Vector2(.71,.45),
-    new THREE.Vector2(.62,.26),new THREE.Vector2(.43,.16),new THREE.Vector2(0,.16)
-  ];
-  const bowlMesh=new THREE.Mesh(
-    new THREE.LatheGeometry(profile,36),
-    new THREE.MeshStandardMaterial({color:0x9a5734,metalness:.42,roughness:.32,side:THREE.DoubleSide})
-  );
-  bowlMesh.castShadow=true;bowl.add(bowlMesh);
-  const rim=new THREE.Mesh(
-    new THREE.TorusGeometry(.77,.055,10,48),
-    new THREE.MeshStandardMaterial({color:0xe9bd78,metalness:.62,roughness:.25})
-  );
-  rim.rotation.x=Math.PI/2;rim.position.y=.46;bowl.add(rim);
-  const curd=new THREE.Mesh(
-    new THREE.SphereGeometry(.63,28,18),
-    new THREE.MeshStandardMaterial({color:0xfff8e8,roughness:.28,metalness:.01})
-  );
-  curd.scale.set(1,.20,1);curd.position.y=.34;bowl.add(curd);
-  const curdSwirl=makeSuperRing(bowl,.47,0xffdf9b,.035);
-  curdSwirl.position.y=.39;
-
-  const spoon=new THREE.Group();
-  spoon.position.set(.65,.42,.12);group.add(spoon);
-  const handle=new THREE.Mesh(
-    new THREE.CylinderGeometry(.035,.045,.95,12),
-    new THREE.MeshStandardMaterial({color:0xd7dce1,metalness:.83,roughness:.2})
-  );
-  handle.position.y=.47;spoon.add(handle);
-  const spoonHead=new THREE.Mesh(
-    new THREE.SphereGeometry(.19,16,12),
-    new THREE.MeshStandardMaterial({color:0xe3e5e7,metalness:.78,roughness:.2})
-  );
-  spoonHead.scale.set(.82,.42,1);spoonHead.position.y=1.0;spoon.add(spoonHead);
-
-  const flakeCount=76;
-  const flakes=new THREE.InstancedMesh(
-    new THREE.SphereGeometry(.058,7,6),
-    new THREE.MeshStandardMaterial({color:0xe9c58e,roughness:.82}),
-    flakeCount
-  );
-  flakes.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  group.add(flakes);
-  const targetBall=new THREE.Mesh(
-    new THREE.SphereGeometry(1,28,22),
-    new THREE.MeshStandardMaterial({
-      color:0xfff9eb,transparent:true,opacity:0,roughness:.55,
-      metalness:0,depthWrite:false
-    })
-  );
-  targetBall.scale.set(.1,.1,.1);group.add(targetBall);
-  const ballFlakes=new THREE.InstancedMesh(
-    new THREE.SphereGeometry(.052,7,6),
-    new THREE.MeshBasicMaterial({color:0xe8c18b,transparent:true,opacity:0}),
-    30
-  );
-  ballFlakes.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  group.add(ballFlakes);
-  const wave=makeSuperRing(group,.9,0xfff0cf,.07);
-  wave.position.set(-.5,.12,.08);wave.scale.setScalar(.15);
-  const label=makeSuperLabel('DAHI CHURA!','#fff5d9');
-  label.position.set(0,3.55,-.05);group.add(label);
-  const quip=makeSuperLabel('PEHLE DAHI-CHURA, PHIR MUQABALA!','#fff5d9');
-  quip.scale.set(4.85,.72,1);quip.position.set(0,2.62,-.08);quip.material.opacity=0;group.add(quip);
-  const dummy=new THREE.Object3D();
-
-  return {key:'dahi-chura',name:'DAHI CHURA',group,owner,target,duration:DAHI_CHURA_DURATION,elapsed:0,
-    bowl,spoon,curdSwirl,flakes,flakeCount,targetBall,ballFlakes,wave,label,quip,dummy};
-}
+window.addEventListener('pagehide',event=>{
+  stopAnnouncement();
+  if(!event.persisted)disposeSuperSequence();
+});
 function startCharacterSuper(owner,target){
   const {superKey:key,superName:name}=owner.userData.profile;
+  // A cast can start mid-turn after a crossover. Set both the root and
+  // mirror immediately so the first pose and all prop anchors agree.
+  updateFighterFacing(owner,target,0,true);
+  if(owner.userData.rigged)owner.userData.body.scale.x=owner.userData.facing;
   const v=target.userData;
   // Keep a guard that was already up. Cancel movement, buffered follow-ups
   // and any rival strike that hasn't connected before the cinematic starts.
@@ -1647,11 +1696,24 @@ function startCharacterSuper(owner,target){
     u.queue=[];u.punchInputBuffer=[];u.move=0;u.walkSpeed=0;u.push=0;u.airSpeed=0;
   }
   if(strikes[v.action]){beginPose(target,'idle',0);v.cooldown=0;}
-  if(key==='kesari'){
-    activeSuperSequence=buildKesariSequence(THREE,owner,target);
+  if(key==='sahil'){
+    activeSuperSequence=buildSahil(THREE,scene,owner,target,sahilKit,reducedMotion.matches,rimLight);
     scene.add(activeSuperSequence.group);
-  }else if(key==='dahi-chura'){
-    activeSuperSequence=buildDahiChuraSequence(owner,target);
+  }else if(key==='campus'){
+    activeSuperSequence=buildCampus(THREE,scene,stageGroup,owner,target,campusKit,reducedMotion.matches,rimLight);
+    scene.add(activeSuperSequence.group);
+  }else if(key==='jhatka'){
+    activeSuperSequence=buildJhatka(THREE,scene,owner,target,jhatkaKit,reducedMotion.matches,rimLight);
+    scene.add(activeSuperSequence.group);
+  }else if(key==='bapu'){
+    activeSuperSequence=buildBapu(THREE,scene,owner,target,bapuFigure,reducedMotion.matches);
+    scene.add(activeSuperSequence.group);
+  }else if(key==='kesari'){
+    activeSuperSequence=buildKesariSequence(THREE,owner,target,kesariAudio?.clips.voice);
+    scene.add(activeSuperSequence.group);
+  }else if(key==='gud-meteor'){
+    activeSuperSequence=buildGudMeteor(THREE,owner,target,reducedMotion.matches,meteorAudio?.clips.voice);
+    scene.add(activeSuperSequence.group);
   }else{
     activeSuperSequence={owner,target,name,key:'standard',duration:durations.superAttack,elapsed:0,group:new THREE.Group()};
   }
@@ -1659,77 +1721,87 @@ function startCharacterSuper(owner,target){
   $('pause-button').disabled=true;
   el.touch.inert=true;
   el.toast.classList.add('hidden');
-  round.announce(name||'SUPER!','super',1.25);
-  if(key)playTone(key==='kesari'?145:185,.42,'sawtooth');
+  if(activeSuperSequence.clipAt)round.showSuper(owner.userData.profile,owner.userData.side);
+  else round.announce(name||'SUPER!','super',1.25);
+  if(key==='kesari')playTone(145,.42,'sawtooth');
 }
-function advanceKesari(){
-  const s=activeSuperSequence;
-  if(s?.key!=='kesari')return;
-  const u=s.owner.userData;
-  if(u.action!=='super'||u.health<=0){disposeSuperSequence();return;}
-  s.update(u.actionElapsed,height=>{
-    u.facing=Math.sign(s.target.position.x-s.owner.position.x)||u.facing;
-    dealDamage(s.owner,s.target,strikes.super,height,kesari.damage);
-  },audioCtx);
+// Keep a single real-time clock for the title, camera and both skeletons.
+// The mapped clip time lets the windup breathe without slowing the impact.
+function prepareSignature(s,dt){
+  s.previousElapsed=s.elapsed;
+  s.elapsed=Math.min(s.duration,s.elapsed+dt*(s.speed??1));
+  s.previous=s.time;
+  s.time=s.clipAt(s.elapsed);
+  round.paintSuper(s.elapsed);
+  s.prepare?.();
+  if(s.key!=='gud-meteor')return;
+  s.owner.position.x=clampLane(s.startX-s.stepBack*THREE.MathUtils.smoothstep(s.time,.08,.64));
+  if(!s.caught||s.time<gud.lift)return;
+  if(s.previous<gud.lift){
+    s.liftY=s.target.position.y;
+    s.target.userData.jumpState='grounded';
+    s.target.userData.vy=0;
+    beginPose(s.target,'churaToss',gud.duration-gud.lift);
+  }
+  s.target.position.y=churaHeight(s.time,s.liftY);
 }
 function updateSuperSequence(dt){
   const s=activeSuperSequence;
-  if(!s)return;
-  if(s.key==='kesari'){advanceKesari();return;}
-  s.elapsed+=dt;
-  const t=s.key==='dahi-chura'?s.elapsed/SUPER_SLOWDOWN:s.elapsed;
-  const ease=Math.min(1,t/.62);
-  const easeOut=1-Math.pow(1-ease,3);
-
-  if(s.key==='dahi-chura'){
-    s.bowl.scale.setScalar(easeOut);
-    s.bowl.position.y=.06+Math.sin(t*3.3)*.055;
-    s.curdSwirl.rotation.z=t*2.8;
-    s.spoon.rotation.z=-.7+Math.sin(t*3.6)*.55;
-    s.wave.scale.setScalar(.15+Math.min(1,Math.max(0,(t-1.35)/.6))*2.4);
-    s.wave.material.opacity=Math.max(0,.88-Math.max(0,t-2.9)*.8);
-    const burst=Math.min(1,Math.max(0,(t-1.2)/1.1));
-    for(let i=0;i<s.flakeCount;i++){
-      const angle=(i/s.flakeCount)*Math.PI*2+t*(1.6+(i%7)*.035);
-      const height=(i*.381+t*.9)%1;
-      const radius=.62+.20*Math.sin(i*2.2+t*2)+burst*1.1;
-      s.dummy.position.set(-.5+Math.cos(angle)*radius,.45+height*(1.8+burst*.9),.08+Math.sin(angle)*radius*.66);
-      s.dummy.scale.set(.7,1.15,.44);
-      s.dummy.rotation.set(angle*.4,t*2+i,angle);
-      s.dummy.updateMatrix();s.flakes.setMatrixAt(i,s.dummy.matrix);
+  const cues=multiHitSupers[s.key];
+  if(cues){
+    const v=s.target.userData;
+    const crossed=at=>s.previousElapsed<at&&s.elapsed>=at;
+    s.update(camera,audioCtx);
+    if(s.shake!=null)shake=s.shake;
+    if(s.contact!=null&&crossed(s.contact)&&!v.blocking){
+      beginPose(s.target,'hit',cues.fire-s.contact+.08);
+      v.cooldown=v.actionTime;
     }
-    s.flakes.instanceMatrix.needsUpdate=true;
-    const target=s.target;
-    if(target){
-      s.targetBall.position.set(target.position.x-s.group.position.x,1.28,target.position.z-s.group.position.z);
-      const cage=Math.min(1.32,Math.max(.08,(t-1.15)*1.05));
-      s.targetBall.scale.set(cage,cage*1.12,cage);
-      s.targetBall.material.opacity=t<1.35?0:t<2.3?.58:Math.max(0,.58-(t-2.3)*.62);
-      for(let i=0;i<30;i++){
-        const y=1.28+Math.sin(i*2.41)*.82;
-        const ringRadius=Math.sqrt(Math.max(.08,1-Math.pow((y-1.28)/.96,2)))*cage;
-        const angle=i*2.399+t*1.8;
-        s.dummy.position.set(
-          s.targetBall.position.x+Math.cos(angle)*ringRadius,
-          y,
-          s.targetBall.position.z+Math.sin(angle)*ringRadius
-        );
-        s.dummy.scale.setScalar(t<1.35?0.01:.85);
-        s.dummy.rotation.set(angle,t,0);
-        s.dummy.updateMatrix();s.ballFlakes.setMatrixAt(i,s.dummy.matrix);
+    for(const at of s.pulses??cues.pulses){
+      if(!v.blocking&&crossed(at)){
+        dealDamage(s.owner,s.target,strikes.super,1.37,cues.tick);
+        v.actionTime=v.cooldown=(cues===campus||cues===sahil)?cues.climax-s.elapsed+.08:
+          cues===jhatka?(cues.climax-cues.fire)/cues.ticks+.08:.37;
+        v.push=0;
+        hitStop=0;
       }
-      s.ballFlakes.instanceMatrix.needsUpdate=true;
-      s.ballFlakes.material.opacity=s.targetBall.material.opacity>0?.95:0;
     }
-    s.label.position.y=3.25+Math.sin(t*3.4)*.09;
-    s.label.material.opacity=Math.max(0,1-Math.max(0,t-3.25)*1.25);
-    const quipIn=Math.min(1,Math.max(0,(t-2.05)*3));
-    const quipOut=Math.min(1,Math.max(0,(s.duration-t)*2));
-    s.quip.position.y=2.62+Math.sin(t*4.2)*.045;
-    s.quip.material.opacity=Math.min(quipIn,quipOut);
+    if(s.shake==null&&s.elapsed>=cues.fire&&s.elapsed<cues.climax){
+      shake=cues===campus&&s.elapsed>=cues.cross?0:s.key==='bapu'?.044:.068;
+    }
+    if(crossed(cues.climax)){
+      dealDamage(s.owner,s.target,strikes.super,1.37,cues.finisher,true);
+      hitStop=(v.blocking?.028:(cues.stop??.083))/(s.speed??1);
+      shake=v.blocking?.035:.16;
+    }
+  }else if(s.key==='kesari'){
+    s.update(s.previous,height=>{
+      dealDamage(s.owner,s.target,strikes.super,height,kesari.damage);
+    },audioCtx);
+  }else if(s.key==='gud-meteor'){
+    s.update(s.previous,audioCtx);
+    stageGroup.visible=!s.coverStage;
+    if(s.previous<gud.contact&&s.time>=gud.contact){
+      dealDamage(s.owner,s.target,strikes.super,s.contactY-s.target.position.y,gud.damage);
+      hitStop=s.caught?.115:.048;
+      shake=s.caught?.22:.075;
+    }
+    if(s.previous<gud.floor&&s.time>=gud.floor)shake=s.caught?.16:.07;
+    if(s.elapsed>=s.duration&&s.caught){
+      const v=s.target.userData;
+      if(v.health>0){
+        beginPose(s.target,v.rigged?'getUp':'recover',durations.getUp);
+        v.cooldown=durations.getUp;
+      }else v.stayDown=true;
+    }
+  }else s.elapsed+=dt;
+  if(s.elapsed>=s.duration){
+    if(s.owner.userData.action==='super'){
+      beginPose(s.owner,'idle',0);
+      s.owner.userData.cooldown=0;
+    }
+    disposeSuperSequence();
   }
-
-  if(t>=s.duration)disposeSuperSequence();
 }
 const JUMP_ANTICIPATION=.095;
 const LANDING_RECOVERY=.135;
@@ -1897,12 +1969,23 @@ function cpuAI(dt){
   moveFighter(f,dt);
 }
 function animateModel(f,time,dt){
-  const u=f.userData;
+  const u=f.userData,s=activeSuperSequence;
+  if(s?.clipAt){
+    if(f===s.owner)dt=s.time-s.previous;
+    else if(multiHitSupers[s.key]&&['knockdown','getUp'].includes(u.action)){
+      // Fit a complete launch and get-up in the recovery. A KO stays down.
+      const cues=multiHitSupers[s.key];
+      dt=(s.elapsed-s.previousElapsed)*(durations.knockdown+durations.getUp+.085)/(cues.end-cues.climax);
+      if(u.health<=0&&u.actionTime<=dt)u.stayDown=true;
+    }
+    else if(s.speed)dt=s.elapsed-s.previousElapsed;
+    else if(u.action==='churaToss')dt=s.time-Math.max(gud.lift,s.previous);
+  }
   u.cooldown=Math.max(0,u.cooldown-dt);
   u.hitFlash=Math.max(0,u.hitFlash-dt);
   u.actionElapsed+=dt;
   u.actionTime=Math.max(0,u.actionTime-dt);
-  if(!u.actionTime && !grapple && !roundTransitionPending && u.action!=='idle'){
+  if(!u.actionTime && !u.stayDown && !grapple && !roundTransitionPending && u.action!=='idle' && u.action!=='churaToss'){
     if(u.action==='swept'||u.action==='knockdown'){
       if(u.rigged)beginPose(f,'getUp',durations.getUp);
       else beginPose(f,'recover',.43);
@@ -1938,8 +2021,7 @@ function animateModel(f,time,dt){
     // Roll into a crouch before returning to the standing guard.
     name=u.actionTime>.16?'crouching':'idleCombat';blend=name==='crouching'?.25:.16;
   }else if(u.action!=='idle'){
-    name=u.action==='super'&&u.profile.superKey==='kesari'&&u.rigged
-      ?'kesari':strikes[u.action]?.clip||u.action;
+    name=attackClip(u,u.action);
     blend=(u.action==='defeat'||u.action==='sweep')?.12:.085;
     if(grapple&&(grapple.link||grapple.landings>0))blend=0;
   }else if(u.jumpState==='anticipation'){name='jumpAnticipation';blend=.075;}
@@ -1955,6 +2037,10 @@ function animateModel(f,time,dt){
     u.body.scale.x=forwardSign;
   }
   controller.play(name,blend,u.restartClip,u.action);
+  if(s?.key==='jhatka'&&name==='hitReaction'&&s.elapsed<jhatka.fire){
+    // The coiled leads hold the recoil until the first electrical tick.
+    u.mixer.currentAction.time=Math.min(u.mixer.currentAction.time,u.mixer.currentAction.getClip().duration*.38);
+  }
   if(name==='jumpRise'&&u.rigged){
     const jump=u.mixer.currentAction;
     jump.time=Math.max(0,u.flightElapsed-dt)*jump.getClip().duration/u.flightTime;
@@ -2023,7 +2109,7 @@ function endRound(winner,timeout=false){
   }
   updateHUD();
   round.finish(winningFighter.userData.profile.name,timeout);
-  playTone(winner==='player'?520:130,.3,'sawtooth');
+  if(timeout)playTone(winner==='player'?520:130,.3,'sawtooth');
   if(roundPlayer>=2||roundCpu>=2)matchOver=true;
 
   // Resolve every round using both the animation-frame countdown and a
@@ -2084,11 +2170,7 @@ function finishMatch(){
 }
 function updateGame(dt,time){
   if(gameState!=='fight'||paused||!playerFighter||!cpuFighter)return;
-  const before=round.intro;
   round.tick(dt);
-  if(before>.8&&round.intro<=.8){
-    playTone(392,.24);playTone(784,.18);
-  }
   if(roundTimer>0){
     // Continue skeletal one-shots during the short round-result hold.
     animateModel(playerFighter,time,dt);
@@ -2108,6 +2190,7 @@ function updateGame(dt,time){
     return;
   }
   if(!grapple&&!activeSuperSequence){playerInput(dt);cpuAI(dt);}
+  if(activeSuperSequence?.clipAt)prepareSignature(activeSuperSequence,dt);
   animateModel(playerFighter,time,dt);
   animateModel(cpuFighter,time,dt);
 
@@ -2157,6 +2240,10 @@ function updateCamera(dt,snap=false){
   // A fallen fighter's head and outstretched arms extend past their root.
   const extent=actor=>{
     const u=actor.userData;
+    if(u.action==='churaToss'){
+      const fall=THREE.MathUtils.smoothstep(u.actionElapsed+gud.lift,gud.contact,gud.floor);
+      return actor.position.x+Math.sign(actor.position.x-rivalOf(actor).position.x)*fall*1.04;
+    }
     if(!['knockdown','swept','getUp','defeat'].includes(u.action))return actor.position.x;
     const prone=u.action==='getUp'
       ?1-THREE.MathUtils.smoothstep(u.actionElapsed,0,.48*durations.getUp/.67)
@@ -2175,24 +2262,32 @@ function updateCamera(dt,snap=false){
     // The knees tuck at the apex, so the head rises less than the soles.
     return f.position.y*(u.action==='airKick'?.9:.8);
   }));
-  // Briefly frame the pocket and face, then pull out before the spit.
   const s=activeSuperSequence;
-  const close=s?.key==='kesari'&&!reducedMotion.matches
-    ?THREE.MathUtils.smoothstep(s.elapsed,0,.52*KESARI_SLOW)-THREE.MathUtils.smoothstep(s.elapsed,1.55*KESARI_SLOW,2.22*KESARI_SLOW):0;
-  const focus=grapple?.mid??THREE.MathUtils.lerp(mid,s?.owner.position.x??mid,close*.92);
-  // Fit both fighters (including the highest point of a cross-over) without
-  // cropping feet, even on a narrow viewport. Pull back faster than we zoom in.
-  const wide=Math.max((spread+2.22)/camera.aspect, (s?.key==='dahi-chura'?4.6:3.35)+spread*.165+jump*1.08);
-  const span=THREE.MathUtils.lerp(wide,Math.max(2.16,1.75/camera.aspect),close);
-  const targetZ=span/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2)));
-  const ease=(v,target,speed)=>snap?target:THREE.MathUtils.damp(v,target,speed,dt);
-  camera.position.z=Math.max(targetZ-.28,ease(camera.position.z,targetZ,4.3));
-  camera.position.x=ease(camera.position.x,focus,7.6);
+  const wide=Math.max((spread+2.22)/camera.aspect,3.35+spread*.165+jump*1.08);
+  const shot=s?.frameCamera&&(!reducedMotion.matches||s.key==='gud-meteor'||multiHitSupers[s.key])
+    ?s.frameCamera(camera.aspect,mid,wide):null;
+  const focus=shot?.focus??grapple?.mid??mid;
+  const span=shot?.span??wide;
+  const lift=shot?.lift??0;
+  const depth=shot?.depth??0;
+  const targetZ=depth+span/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2)));
+  const ease=(v,target,speed)=>snap||shot?.cut?target:THREE.MathUtils.damp(v,target,speed,dt);
+  const framing=multiHitSupers[s?.key]&&!reducedMotion.matches;
+  camera.position.z=Math.max(targetZ-.28,ease(camera.position.z,targetZ,framing?11:4.3));
+  updateCameraFog();
+  camera.position.x=ease(camera.position.x,focus,framing?20:shot?13:7.6);
   const kick=reducedMotion.matches?0:shake;
-  const x=camera.position.x+kick*Math.sin(gameTime*117);
-  const y=1.12+close*.33+jump*.55+kick*Math.cos(gameTime*83);
-  camera.position.y=1.53+jump*.56;
-  camera.lookAt(x,y,0);
+  const x=camera.position.x+(shot?.orbit||0)+kick*Math.sin(gameTime*117);
+  const air=s?.key==='campus'&&s.elapsed<campus.climax?0:jump;
+  const y=1.12+lift+air*.55+kick*Math.cos(gameTime*83);
+  camera.position.y=1.53+lift*.65+air*.56-(shot?.low??0);
+  if(shot?.azimuth){
+    const radius=targetZ-depth;
+    camera.position.x=focus+Math.sin(shot.azimuth)*radius;
+    camera.position.z=depth+Math.cos(shot.azimuth)*radius;
+    camera.lookAt(focus,y,depth);
+  }else camera.lookAt(x,y,depth);
+  s?.afterCamera?.(camera);
   shake*=Math.exp(-15*dt);
 }
 let renderRequested=true,shadowFrame=0,renderQuality=1,slowRenderFrames=0;
@@ -2254,6 +2349,7 @@ requestAnimationFrame(frame);
 
 function setPause(value){
   if(activeSuperSequence)return;
+  if(value)stopAnnouncement();
   if(value&&roundTransitionTimer!==null){clearTimeout(roundTransitionTimer);roundTransitionTimer=null;}
   paused=value;
   el.pause.classList.toggle('hidden',!value);

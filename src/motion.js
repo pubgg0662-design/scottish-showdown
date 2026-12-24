@@ -1,4 +1,5 @@
-import {kesariPlayDuration} from './kesari.js';
+import {gud} from './gud-meteor.js';
+import {kesari} from './kesari.js';
 // Named tracks bind directly to the cloned skeleton. Only immutable clips are
 // shared across matches. Each actor has a mixer, blend weights and travel curve.
 export const durations = {
@@ -6,7 +7,7 @@ export const durations = {
   jumpRise:.72, airKick:.48, knockdown:1.45, getUp:.82, punch:.39, cross:.48, uppercut:.64, kick:.66,
   flyingKick:.84, sweep:.79, swept:1.08, grab:.4, throw:1.02, thrown:1.02, throwLink:.42, thrownLink:.42,
   idleCombat:8.15, superAttack:1.05, hitReaction:.3, victory:1.4, defeat:1.26,
-  kesari:kesariPlayDuration
+  kesari:kesari.duration, gudMeteor:gud.duration, churaToss:gud.duration-gud.lift
 };
 
 export function combatMixer(THREE, model, library, punches = {}) {
@@ -164,7 +165,8 @@ export function plantFeet(fighter) {
   contact.rawMinY = bottom;
   contact.correction = airborne ? Math.max(0,correction) : correction;
   contact.correctedMinY = bottom + contact.correction;
-  u.body.position.y += contact.correction;
+  // Ground samples are in world space. The body is local to the scaled fighter.
+  u.body.position.y += contact.correction / fighter.scale.y;
 }
 
 // The export includes dangling cloth chains between the trouser legs. The
