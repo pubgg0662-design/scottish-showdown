@@ -1,4 +1,4 @@
-# Scottish Showdown · Build 1.1.0
+# Scottish Showdown · Build 1.1.1
 
 Play online: https://pubgg0662-design.github.io/scottish-showdown/
 
