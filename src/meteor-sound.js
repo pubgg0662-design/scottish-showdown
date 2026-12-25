@@ -33,7 +33,7 @@ export function soundEnvelope(ctx,playing){
   }
 }
 
-export function meteorSound(ctx,last,t,gud,caught,playing,hasVoice){
+export function meteorSound(ctx,last,t,gud,playing,hasVoice){
   if(!ctx)return;
   const cue=at=>last<at&&t>=at;
   const sound=soundEnvelope(ctx,playing);
@@ -45,7 +45,7 @@ export function meteorSound(ctx,last,t,gud,caught,playing,hasVoice){
   }
   if(cue(gud.lift)||cue(1.37)||cue(1.95)){
     sound('noise',6700,800,.69,.38*wind,.071);
-    if(caught)sound('triangle',175+t*90,740+t*130,.42,.115*wind,.042);
+    sound('triangle',175+t*90,740+t*130,.42,.115*wind,.042);
   }
   if(cue(gud.reveal))sound('sine',119,37,1.22,.21*wind,.19);
   if(cue(gud.drop)){

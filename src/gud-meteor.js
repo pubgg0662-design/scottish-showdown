@@ -4,7 +4,7 @@ import {playSuperClip} from './super-kit.js';
 // Cue times on the original baked clips, before cinematic retiming.
 export const gud = {
   lift:.72, reveal:1.91, drop:2.68, contact:2.94, floor:3.21, duration:4.45,
-  damage:40, close:1.65
+  damage:40
 };
 
 import {paint,sky,star,circle,trail,burst,thud,sugarBlock} from './gud-art.js';
@@ -136,7 +136,6 @@ function shatter(T,group,rand){
 export function buildGudMeteor(T,owner,target,reduced,voice){
   const playing=new Set();
   const sign=owner.userData.facing,dx=Math.abs(target.position.x-owner.position.x);
-  const caught=dx<=gud.close||!target.userData.blocking;
   const group=new T.Group();
   group.name='Gud Meteor';
   group.position.set(target.position.x,0,target.position.z);
@@ -151,7 +150,7 @@ export function buildGudMeteor(T,owner,target,reduced,voice){
   ]);
   const s={owner,target,key:'gud-meteor',name:owner.userData.profile.superName,group,
     elapsed:0,time:0,clipAt,duration:signature.duration,phase:'summon',startX:owner.position.x,
-    stepBack:sign*Math.max(0,1.8-dx),caught,contactY:0};
+    stepBack:sign*Math.max(0,1.8-dx),contactY:0};
   // Seeded variation keeps the arrangement consistent from frame to frame.
   let seed=741;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -222,7 +221,7 @@ export function buildGudMeteor(T,owner,target,reduced,voice){
     return {focus,span,lift:.42*cast+.56*open+.83*high};
   };
 
-  const breakAt=caught?gud.floor:gud.contact;
+  const breakAt=gud.floor;
   s.update=(last,audio)=>{
     const t=s.time;
     // Even a crossover that started just before activation stays targeted.
@@ -232,7 +231,7 @@ export function buildGudMeteor(T,owner,target,reduced,voice){
     // Keep the quiet opening. The two phrases then line up with the lift
     // and reveal, before the drop and impact sounds take over.
     if(s.previousElapsed===0&&s.elapsed>0)playSuperClip(audio,voice,playing,1.8);
-    meteorSound(audio,last,t,gud,caught,playing,Boolean(voice));
+    meteorSound(audio,last,t,gud,playing,Boolean(voice));
     const dark=ease(t,.04,.43)-ease(t,3.31,4.21);
     s.coverStage=dark>=.99;
     backdrop.material.opacity=.995*dark;
@@ -262,7 +261,7 @@ export function buildGudMeteor(T,owner,target,reduced,voice){
       glow.material.opacity=(ease(t,.36,.65)-ease(t,2.46,gud.drop))*
         (1-far*ease(s.elapsed,2.07,2.51));
     }
-    whirls(t,caught?2.1+target.position.y:1.9,Math.min(s.elapsed,signature.hit)*.77);
+    whirls(t,2.1+target.position.y,Math.min(s.elapsed,signature.hit)*.77);
     // Sample the head during the held flinch. Freeze the contact plane
     // before the fall so the heavy block keeps a perfectly vertical path.
     if(t<gud.contact||!s.contactY){
@@ -273,7 +272,7 @@ export function buildGudMeteor(T,owner,target,reduced,voice){
     const smash=progress(t,gud.contact,gud.floor)**1.35;
     const hover=3.19+.08*Math.sin(s.elapsed*5.5);
     const bottom=mix(6.35,hover,approach)*(1-drop)+s.contactY*drop;
-    const height=mix(bottom,.075,caught?smash:0);
+    const height=mix(bottom,.075,smash);
     sugar.visible=t>=gud.reveal&&t<breakAt+.045;
     if(sugar.visible){
       sugar.rotation.set(-.115*(1-drop),sign*(-.18+approach*.27),-.082*sign*(1-drop));
@@ -286,7 +285,7 @@ export function buildGudMeteor(T,owner,target,reduced,voice){
     tail.scale.set(2.32,3.38,1);
     tail.material.opacity=.53+.25*Math.sin(16*s.elapsed)+drop*.38;
     const age=t-breakAt;
-    chips(age,caught?.5:s.contactY+.39);
+    chips(age,.5);
     shock.visible=age>=0&&age<.51;
     shock.scale.setScalar(.42+3.63*(1-(1-unit(age/.51))**2));
     shock.material.opacity=1-ease(age,.05,.51);
@@ -294,7 +293,7 @@ export function buildGudMeteor(T,owner,target,reduced,voice){
     crash.visible=sinceHit>=0&&sinceHit<.55;
     if(crash.visible){
       // Two distinct bursts, at the head and at the ground on shatter.
-      const landing=caught&&age>=0;
+      const landing=age>=0;
       const pulse=landing?age:sinceHit;
       const spread=1+ease(pulse,0,.21)*.43;
       crash.position.set(0,landing?.15:s.contactY,-.81);

@@ -112,12 +112,16 @@ test('friends can pick, cancel, fight on both devices, pause and leave',async({b
       return window.__SCOTTISH_SHOWDOWN__.match.ready &&
         player.userData.action==='idle' && cpu.userData.action==='idle';
     }));
+    // A real held guard on the host must not cancel a guest's super on either peer.
+    await host.keyboard.down('Shift');
+    await both(pg=>pg.waitForFunction(()=>window.__SCOTTISH_SHOWDOWN__.fighters.player.userData.blocking));
     await guest.locator('.action-super').tap();
     await both(pg=>pg.waitForFunction(()=>window.__SCOTTISH_SHOWDOWN__.superSequence?.key==='kesari'));
     await both(pg=>pg.waitForFunction(()=>{
       const m=window.__SCOTTISH_SHOWDOWN__.match;
       return m.roundNumber===2 && m.roundCpu===1 && m.ready;
     },null,{timeout:90000}));
+    await host.keyboard.up('Shift');
     await host.keyboard.press('Escape');
     await both(pg=>expect(pg.locator('#pause-overlay')).toBeVisible());
     await both(pg=>pg.evaluate(()=>{window.__SCOTTISH_SHOWDOWN__.fighters.player.userData.health=0}));

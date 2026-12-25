@@ -104,7 +104,7 @@ const el = {
   backdrop:$('arena-backdrop'), canvas:$('game-canvas'), start:$('start-screen'), select:$('select-screen'), hud:$('fight-hud'),
   playerGrid:$('player-grid'), cpuGrid:$('cpu-grid'), playerPreview:$('player-preview'), cpuPreview:$('cpu-preview'),
   fightButton:$('fight-button'), touch:$('touch-controls'), banner:$('combat-banner'), toast:$('toast'),
-  pause:$('pause-overlay'), result:$('result-overlay'), help:$('help-overlay'), notice:$('satire-notice'),
+  pause:$('pause-overlay'), result:$('result-overlay'), help:$('help-overlay'), notice:$('satire-notice'), rotate:$('rotate-phone'),
   friendButton:$('friend-button'), onlineLobby:$('online-lobby'), createRoomButton:$('create-room-button'),
   createRoomView:$('create-room-view'), roomCodeView:$('room-code-view'), onlineSelectView:$('online-select-view'), roomCode:$('room-code'),
   copyCodeButton:$('copy-code-button'), shareWhatsappButton:$('share-whatsapp-button'), waitingText:$('waiting-text'), roomInput:$('room-input'),
@@ -131,6 +131,8 @@ const movementKeys = new Set(['w','a','s','d','arrowup','arrowdown','arrowleft',
 const joystick={pointerId:null,x:0,y:0,cx:0,cy:0,radius:0};
 let lastTime = 0, gameTime = 0, roundTimer = 0, matchOver = false;
 let matchStarting = false;
+// Both peers simulate damage locally. Reject clients with older guard rules.
+const duelVersion=3;
 let room=null;
 const round=new Round(playAnnouncement);
 const callFiles=Object.fromEntries(['round-1','round-2','final-round','fight','ghee-khatam']
@@ -1193,7 +1195,7 @@ async function connectRoom(host){
     roomDeadline(session,12000,'Could not sync the room. Both players should refresh.');
     if(host)el.waitingText.textContent='Friend connected. Syncing fighters…';
     else{
-      const hello=()=>transport.send({type:'JOIN_HELLO',version:2});
+      const hello=()=>transport.send({type:'JOIN_HELLO',version:duelVersion});
       session.hello=setInterval(hello,800);
       hello();
     }
@@ -1278,7 +1280,7 @@ function enterOnlineArena(){
 function handleOnlineMessage(msg){
   if(!msg||typeof msg.type!=='string')return;
   if(room.host&&msg.type==='JOIN_HELLO'&&['connecting','picking'].includes(room.phase)){
-    if(msg.version!==2){leaveRoom('Both players need the same game version. Refresh and retry.');return;}
+    if(msg.version!==duelVersion){leaveRoom('Both players need the same game version. Refresh and retry.');return;}
     publishRoster();
     return;
   }
@@ -1810,8 +1812,8 @@ function advanceThrow(){
 
 function dealDamage(f,target,data,height,amount=data.damage,finisher=false){
   const u=f.userData,v=target.userData;
-  const blocked=v.blocking && data!==strikes.grab;
-  const damage=blocked ? (data===strikes.super?2:0) : amount;
+  const blocked=v.blocking && data!==strikes.grab && data!==strikes.super;
+  const damage=blocked ? 0 : amount;
   v.health=Math.max(0,v.health-damage);
   const sweep=data===strikes.sweep;
   const launch=target.userData.rigged&&!grapple&&!sweep&&
@@ -2009,8 +2011,8 @@ function startCharacterSuper(owner,target){
   updateFighterFacing(owner,target,0,true);
   if(owner.userData.rigged)owner.userData.body.scale.x=owner.userData.facing;
   const v=target.userData;
-  // Keep a guard that was already up. Cancel movement, buffered follow-ups
-  // and any rival strike that hasn't connected before the cinematic starts.
+  // Break guard before building the cinematic. Input stays locked until it ends.
+  v.blocking=false;
   resetTouchInput();
   keys.clear();
   round.clearCombo();
@@ -2059,7 +2061,7 @@ function prepareSignature(s,dt){
   s.prepare?.();
   if(s.key!=='gud-meteor')return;
   s.owner.position.x=clampLane(s.startX-s.stepBack*THREE.MathUtils.smoothstep(s.time,.08,.64));
-  if(!s.caught||s.time<gud.lift)return;
+  if(s.time<gud.lift)return;
   if(s.previous<gud.lift){
     s.liftY=s.target.position.y;
     s.target.userData.jumpState='grounded';
@@ -2077,12 +2079,12 @@ function updateSuperSequence(dt){
     const crossed=at=>s.previousElapsed<at&&s.elapsed>=at;
     s.update(camera,audio);
     if(s.shake!=null)shake=s.shake;
-    if(s.contact!=null&&crossed(s.contact)&&!v.blocking){
+    if(s.contact!=null&&crossed(s.contact)){
       beginPose(s.target,'hit',cues.fire-s.contact+.08);
       v.cooldown=v.actionTime;
     }
     for(const at of s.pulses??cues.pulses){
-      if(!v.blocking&&crossed(at)){
+      if(crossed(at)){
         dealDamage(s.owner,s.target,strikes.super,1.37,cues.tick);
         v.actionTime=v.cooldown=(cues===campus||cues===sahil)?cues.climax-s.elapsed+.08:
           cues===jhatka?(cues.climax-cues.fire)/cues.ticks+.08:.37;
@@ -2095,8 +2097,8 @@ function updateSuperSequence(dt){
     }
     if(crossed(cues.climax)){
       dealDamage(s.owner,s.target,strikes.super,1.37,cues.finisher,true);
-      hitStop=(v.blocking?.028:(cues.stop??.083))/(s.speed??1);
-      shake=v.blocking?.035:.16;
+      hitStop=(cues.stop??.083)/(s.speed??1);
+      shake=.16;
     }
   }else if(s.key==='kesari'){
     s.update(s.previous,height=>{
@@ -2107,11 +2109,11 @@ function updateSuperSequence(dt){
     stageGroup.visible=!s.coverStage;
     if(s.previous<gud.contact&&s.time>=gud.contact){
       dealDamage(s.owner,s.target,strikes.super,s.contactY-s.target.position.y,gud.damage);
-      hitStop=s.caught?.115:.048;
-      shake=s.caught?.22:.075;
+      hitStop=.115;
+      shake=.22;
     }
-    if(s.previous<gud.floor&&s.time>=gud.floor)shake=s.caught?.16:.07;
-    if(s.elapsed>=s.duration&&s.caught){
+    if(s.previous<gud.floor&&s.time>=gud.floor)shake=.16;
+    if(s.elapsed>=s.duration){
       const v=s.target.userData;
       if(v.health>0){
         beginPose(s.target,v.rigged?'getUp':'recover',durations.getUp);
@@ -2901,7 +2903,7 @@ function holdKey(key){
 }
 const keyAliases={' ':'space'};
 window.addEventListener('keydown',e=>{
-  if(el.notice.open||el.onlineLobby.open)return;
+  if(el.rotate.open||el.notice.open||el.onlineLobby.open)return;
   const k=keyAliases[e.key]||e.key.toLowerCase();
   if(k==='space'&&e.target.closest?.('.overlay button, #select-screen button'))return;
   if(room&&gameState==='select'&&el.help.classList.contains('hidden')){
@@ -2957,6 +2959,11 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>{const k=keyAliases[e.key]||e.key.toLowerCase();heldKeys.delete(k);keys.delete(k)});
 function clearInput(){resetTouchInput();heldKeys.clear();keys.clear();room?.duel?.input(0);}
+el.rotate.addEventListener('toggle',()=>{
+  if(!el.rotate.open)return;
+  clearInput();
+  if(!paused)setPause(true);
+});
 window.addEventListener('blur',clearInput);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput();});
 // Mobile controls: momentary directional keys and action buttons.

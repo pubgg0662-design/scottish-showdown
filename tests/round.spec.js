@@ -181,6 +181,8 @@ test('rapid kicks and mixed strings survive recoil and hit a rising fighter once
       }
       return [damage,a.meter-meter,a.action,a.queue.length];
     }
+    // Start empty so the 100-point cap doesn't hide the gains from later strings.
+    a.meter=0;
     const kicks=string(1.63,['kick','kick','kick','kick']);
     const mixed=string(1.63,['kick','punch','kick']);
     const finish=string(1.2,['punch','punch','kick']);
@@ -523,6 +525,7 @@ test('Gud Meteor and Kesari King hit across the entire arena and finish before K
       player.position.x=-5.75;cpu.position.x=player.position.x+gap;
       const time=g.match.clock;
       if(!setAction(owner,'super'))throw Error('Super did not start');
+      if(v.blocking)throw Error('Guard survived a super');
       const phases=[],damage=[],heights=[];
       const prop=scene.getObjectByName('Gud • jaggery block');
       let last=hp,frames=0;
@@ -558,7 +561,7 @@ test('Gud Meteor and Kesari King hit across the entire arena and finish before K
       step(1);
       return {peaks:peaks.length,phases,damage,end,after:v.action,title,seconds:frames/60};
     }
-    return [cast(1.21,true),cast(11.5,true),cast(11.5,false),cast(11.5,false,100,true),cast(11.5,false,40)];
+    return [cast(1.21,true),cast(11.5,true),cast(11.5,false),cast(11.5,true,100,true),cast(11.5,false,40)];
   });
   expect(errors).toEqual([]);
   const [close,guard,far,king,ko]=results;
@@ -574,8 +577,8 @@ test('Gud Meteor and Kesari King hit across the entire arena and finish before K
   expect(close.damage[0][2]).toBe(60);
   expect(close.end.action).toBe('getUp');
   expect(close.after).toBe('idle');
-  expect(guard.peaks).toBe(0);
-  expect(guard.damage[0][2]).toBe(98);
+  expect(guard.peaks).toBe(3);
+  expect(guard.damage[0][2]).toBe(60);
   expect(far.peaks).toBe(3);
   expect(far.damage[0][2]).toBe(60);
   expect(far.title).toBe('GUD METEOR!');
@@ -700,7 +703,8 @@ test('Sanjay traces the rig, fires two eye beams and releases the round after th
   expect(clean.peak).toBeGreaterThan(1);
   expect(clean.x).toBeGreaterThan(4);
   expect(clean).toMatchObject({ready:true,action:'idle'});
-  expect(guard).toMatchObject({ready:true,health:98,peak:0});
+  expect(guard).toMatchObject({ready:true,health:60,ticks:clean.ticks});
+  expect(guard.peak).toBeGreaterThan(1);
   expect(ko).toMatchObject({ready:false,health:0,ko:1,action:'knockdown'});
 });
 
@@ -759,7 +763,7 @@ test('Bihu snares across the court, shocks six times and restores the match on e
         }
         if(phase==='shock'){
           if(!scene.getObjectByName('Jhatka discharge').visible)throw Error('No electricity');
-          if(!guard&&b.action!=='hit')throw Error('Snare released early');
+          if(b.action!=='hit')throw Error('Snare released early');
           if(shocked()!==xray){swaps++;xray=!xray;}
           if(interrupt&&xray){
             await startMatch();
@@ -794,7 +798,8 @@ test('Bihu snares across the court, shocks six times and restores the match on e
   clean.times.forEach((at,i)=>expect(at).toBeCloseTo(5.2+.3*i,1));
   expect(clean.peak).toBeGreaterThan(1);
   expect(clean).toMatchObject({ready:true,action:'idle'});
-  expect(guard).toMatchObject({damage:[98],peak:0,ready:true});
+  expect(guard).toMatchObject({damage:clean.damage,ready:true});
+  expect(guard.peak).toBeGreaterThan(1);
   expect(ko).toMatchObject({damage:[4,1,0],action:'knockdown',ready:false,ko:1});
 });
 
@@ -899,7 +904,7 @@ test('Geet seals the campus, lands ten pulses and shatters it before KO or recov
         if(phase==='barrage'&&find('slash barrage').count>0)blades=true;
         if(phase==='cross'&&find('final X').count===2)cross=true;
         if(phase==='shatter'&&find('broken glass').count>50)shards=true;
-        if(elapsed>4.83&&elapsed<7&&!guard&&b.action!=='hit')throw Error('Opponent escaped hit-stun');
+        if(elapsed>4.83&&elapsed<7&&b.action!=='hit')throw Error('Opponent escaped hit-stun');
         if(b.health!==last){last=b.health;health.push(last);times.push(elapsed);}
         if(g.match.clock!==clock||g.match.roundPlayer||g.match.ready||g.input.paused||g.input.keys.length||
            !Number.isFinite(camera.position.length()))throw Error('Cinematic lock failed at '+elapsed);
@@ -931,7 +936,8 @@ test('Geet seals the campus, lands ten pulses and shatters it before KO or recov
   hit.times.forEach((t,i)=>expect(t).toBeCloseTo(i===10?7:4.8+.2*i,1));
   expect(hit.peak).toBeGreaterThan(1.3);
   expect(hit).toMatchObject({ready:true,action:'idle'});
-  expect(guard).toMatchObject({ready:true,peak:0,health:[98]});
+  expect(guard).toMatchObject({ready:true,health:hit.health});
+  expect(guard.peak).toBeGreaterThan(1.3);
   expect(ko).toMatchObject({ready:false,ko:1,health:[3,1,0],action:'knockdown'});
 });
 
@@ -1006,7 +1012,7 @@ test('Sahil breaks the school over the rival and restores it after a hit, guard,
           if(exit==='rematch'){await startMatch();break;}
           if(exit==='pagehide'){window.dispatchEvent(new PageTransitionEvent('pagehide'));break;}
         }
-        if(phase==='barrage'&&elapsed>5.42&&elapsed<6.98&&!guard&&b.action!=='hit')throw Error('Escaped stun');
+        if(phase==='barrage'&&elapsed>5.42&&elapsed<6.98&&b.action!=='hit')throw Error('Escaped stun');
         if(phase==='crush'&&elapsed<7.04&&Math.abs(slab.position.z-q.position.z)>.01)throw Error('Slab missed lane');
         if(g.match.clock!==clock||g.match.ready||g.input.keys.length||g.input.paused||
           !Number.isFinite(camera.position.length()))throw Error('Lost cinematic lock');
@@ -1030,7 +1036,8 @@ test('Sahil breaks the school over the rival and restores it after a hit, guard,
   expect(clean.peak).toBeGreaterThan(1.3);
   expect(clean.frames/60).toBeCloseTo(8.9,1);
   clean.times.forEach((t,i)=>expect(t).toBeCloseTo(i===6?7:5.4+.28*i,1));
-  expect(guard).toMatchObject({losses:[2],meter:0,peak:0,ready:true});
+  expect(guard).toMatchObject({losses:clean.losses,meter:0,ready:true});
+  expect(guard.peak).toBeGreaterThan(1.3);
   expect(ko).toMatchObject({losses:[3,3,1],ko:1,ready:false,action:'knockdown'});
 });
 

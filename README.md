@@ -1,18 +1,23 @@
-# Scottish Showdown · Build 1.1.3
+# Scottish Showdown · Build 1.1.4
 
-[Play in your browser](https://pubgg0662-design.github.io/scottish-showdown/) · [Download the Android APK](https://github.com/pubgg0662-design/scottish-showdown/releases/latest/download/ScottishShowdown.apk) · [Release notes](https://github.com/pubgg0662-design/scottish-showdown/releases/tag/v1.1.3)
+[Play in your browser](https://pubgg0662-design.github.io/scottish-showdown/) · [Download the Android APK](https://github.com/pubgg0662-design/scottish-showdown/releases/latest/download/ScottishShowdown.apk) · [Release notes](https://github.com/pubgg0662-design/scottish-showdown/releases/tag/v1.1.4)
 
 Scottish Showdown is a 2.5D fighting game for the Scottish Public School, Katihar computer exhibition. Pick one of six fighters and take on the CPU or a friend in the 3D school playground.
 
-## What's new in Build 1.1.3
+## What's new in Build 1.1.4
 
-- The room dialog closes when your friend joins. Both players can see the fighter cards and each other’s Ready status.
-- The round starts once both players are ready and both devices have loaded the arena. Combat, pause, results and rematches stay in sync.
-- The Android APK now includes the multiplayer modules and PeerJS.
+- All six supers break guard and deal **40 HP** at any distance, in solo and online matches. Holding Block still stops punches and kicks.
+- On phones, the browser waits for landscape orientation before loading the arena. The first tap in landscape requests fullscreen and still activates the button you tapped.
+
+### Play on a phone
+
+Open the [browser game](https://pubgg0662-design.github.io/scottish-showdown/) and turn your phone sideways. If the rotation prompt stays up, enable auto-rotate. Tap **I understand · Continue** on first launch or use the title screen on later visits. If your browser blocks fullscreen, you can still play in landscape.
+
+The [Android APK](https://github.com/pubgg0662-design/scottish-showdown/releases/latest/download/ScottishShowdown.apk) opens directly in landscape. Use the left joystick in the app or the direction pad in a browser. Tap **Super** when Shakti reaches 100.
 
 ### Play with a friend
 
-Both players need the updated game. Refresh the browser page or install the latest Android APK before starting a new room.
+Both players need **Build 1.1.4**. Reload the web game or install the latest APK before creating a room. Older versions calculate blocked supers differently and cannot join this build.
 
 1. Open **Play with a Friend** on the fighter selection screen.
 2. One player chooses **Host a Room** and shares the four-character code. The other enters it and chooses **Join**.
@@ -66,7 +71,7 @@ Then open `http://localhost:8080`.
 | Move | `A` / `D` or `←` / `→` |
 | Jump | Tap `W` or `↑`. Hold forward to jump toward your rival and land on the same side. |
 | Crouch | `S` or `↓` |
-| Block | Hold `Shift` |
+| Block | Hold `Shift` to stop punches and kicks. Throws and supers break guard. |
 | Punch | `J` |
 | Punch chain | `J`, `J`, `J` for jab, cross and uppercut |
 | Kick and mixed chains | `K, K, K`, `J, J, K` or `K, J, K`. Tap ahead to queue up to two follow-ups. |
@@ -77,13 +82,13 @@ Then open `http://localhost:8080`.
 | Flying kick | Toward the rival + `K` |
 | Leg sweep | `↓` + `K` |
 | Triple shoulder throw | Tap `I` once up close, even against a block. Each landing takes 4 HP (12 total). |
-| Super | `L` or `Space` when the meter is full |
-| Kesari King’s Bolo Zubaan Kesari | Use Super on the ground. The spray follows the rival across the arena for 40 HP or 2 HP through a block. |
-| Legendary Super Bodybuilder | Bodybuilder powers up, sends waves across the ground and tears the school apart above the rival. Six 3 HP hits lead to a 22 HP crush. A guard held at activation limits damage to 2 HP and prevents launch. |
-| Bapuu Fan’s Reanimation Jutsu | Bapuu Fan draws M. Bapu in the air. Four laser hits deal 4 HP each. The 24 HP finisher launches the rival. A guard held at activation reduces the entire move to 2 HP and prevents the launch. |
-| Dahi chura king’s Gud Meteor | The gud lands on the rival anywhere in the arena. The whirlwind juggles them three times before one 40 HP hit. It breaks guard within kicking distance. Farther away, a guard prevents the lift and reduces the hit to 2 HP. |
-| Bhubhu’s Arduino Ka Jhatka | Six wires trap the rival. Six shocks deal 3 HP each, followed by a 22 HP launch. A guard held at activation limits the hit to 2 HP and stops the launch. |
-| Director Babu’s Domain Expansion · Malevolent Campus | The school rises from dark water. Ten 2 HP hits lead into a 20 HP cross-slash. A guard held at activation limits the move to 2 HP and prevents launch. |
+| Super | Press `L` or `Space` on the ground at 100 Shakti. All six supers deal 40 HP through guard. |
+| Kesari King’s Bolo Zubaan Kesari | Use Super on the ground. The spray follows the rival across the arena for one 40 HP hit. |
+| Legendary Super Bodybuilder | Bodybuilder powers up, sends waves across the ground and tears the school apart above the rival. Six 3 HP hits lead to a 22 HP crush. |
+| Bapuu Fan’s Reanimation Jutsu | Bapuu Fan draws M. Bapu in the air. Four laser hits deal 4 HP each. The 24 HP finisher launches the rival. |
+| Dahi chura king’s Gud Meteor | The gud lands on the rival anywhere in the arena. The whirlwind juggles them three times before one 40 HP hit. |
+| Bhubhu’s Arduino Ka Jhatka | Six wires trap the rival. Six shocks deal 3 HP each, followed by a 22 HP launch. |
+| Director Babu’s Domain Expansion · Malevolent Campus | The school rises from dark water. Ten 2 HP hits lead into a 20 HP cross-slash. |
 | Pause or resume | `Esc` or the pause button on the court |
 
 ### Recess and match results
@@ -114,7 +119,7 @@ Each fighter faces the opponent when casting a super, including immediately afte
 
 Every super reaches across the entire arena. Gud Meteor and Bolo Zubaan Kesari each run for about 9.8 seconds, including a 1.6-second name banner. The hit lands 7.3 seconds after activation. Legendary Super Bodybuilder, Reanimation Jutsu, Arduino Ka Jhatka and Malevolent Campus each run for 8.8 seconds plus a brief hit stop. Their banners last 1.3 seconds and their launches start at 7 seconds. Bodybuilder roars at 3.5 seconds and the first brick hits at 5.4 seconds. Director Babu’s slash barrage begins at 4.8 seconds. Bapuu Fan’s beams start at 5.8 seconds. Bhubhu’s upload starts at 3 seconds and the short circuit fires at 5.2 seconds.
 
-Movement, attacks, pause, help, touch controls and the CPU are locked during every super. The round clock stops as well. A guard held before the super starts still applies unless Gud Meteor catches you up close. New button presses during the animation are discarded.
+Movement, attacks, pause, help, touch controls and the CPU are locked during every super. The round clock stops as well. New button presses during the animation are discarded.
 
 ### Roster order
 

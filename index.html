@@ -18,9 +18,22 @@
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" async></script>
   <!-- Bump this revision when publishing a new set of game files. -->
   <link rel="preload" href="./assets/fonts/bebas-neue.woff2" as="font" type="font/woff2" crossorigin />
-  <link id="game-styles" rel="stylesheet" href="./styles.css?v=20261225-3" />
+  <link id="game-styles" rel="stylesheet" href="./styles.css?v=20261225-4" />
 </head>
 <body>
+  <dialog id="rotate-phone" aria-labelledby="rotate-title" aria-describedby="rotate-tip">
+    <div class="school">Scottish <span>★</span> Showdown</div>
+    <svg viewBox="0 0 160 160" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M15 75a65 65 0 0 1 60-60L61 5m14 10L63 29M145 85a65 65 0 0 1-60 60l14 10m-14-10 12-14"/>
+      <g stroke="var(--paper)">
+        <rect x="54" y="32" width="52" height="96" rx="9" fill="#101b32"/>
+        <path d="M75 118h10" stroke-width="3"/>
+        <path d="m83 56-18 26h14l-3 18 19-27H81z" fill="var(--gold)" stroke="none"/>
+      </g>
+    </svg>
+    <h2 id="rotate-title">Rotate your phone</h2>
+    <p id="rotate-tip">Turn sideways, then tap to play in fullscreen.</p>
+  </dialog>
   <dialog id="satire-notice" aria-labelledby="notice-title">
     <h2 id="notice-title">Satire notice <span lang="hi">व्यंग्य सूचना</span></h2>
     <div class="notice-copy" role="region" aria-labelledby="notice-title" tabindex="0" autofocus>
@@ -47,8 +60,46 @@
     </footer>
   </dialog>
   <script>
+    // The Android app already runs in immersive landscape. Leave desktop windows alone.
+    const landscapeReady = (async () => {
+      const ua = navigator.userAgent;
+      const phone = navigator.userAgentData?.mobile || /iPhone|iPod|Android.*Mobile/i.test(ua) ||
+        (navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches &&
+          Math.min(screen.width, screen.height) < 600);
+      if (!phone || ua.includes('ScottishShowdownAndroid')) return;
+
+      const rotate = document.getElementById('rotate-phone');
+      const portrait = matchMedia('(orientation: portrait)');
+      const root = document.documentElement;
+      const request = root.requestFullscreen || root.webkitRequestFullscreen;
+      if (!request || document.fullscreenEnabled === false) {
+        document.getElementById('rotate-tip').textContent = 'Turn sideways to play in landscape.';
+      }
+      // Fullscreen needs a user gesture. Let the same tap activate Continue or Play.
+      function enterFullscreen(event) {
+        if (!event.isTrusted || portrait.matches || rotate.open) return;
+        window.removeEventListener('click', enterFullscreen, true);
+        if (!request || document.fullscreenElement || document.webkitFullscreenElement) return;
+        try {
+          request.call(root, {navigationUI:'hide'})?.catch(() => {});
+        } catch { /* Landscape play still works when the browser denies fullscreen. */ }
+      }
+      function updateOrientation() {
+        if (portrait.matches) {
+          if (!rotate.open) rotate.showModal();
+        } else {
+          rotate.close();
+          window.addEventListener('click', enterFullscreen, true);
+        }
+      }
+      rotate.addEventListener('cancel', event => event.preventDefault());
+      portrait.addEventListener('change', updateOrientation);
+      updateOrientation();
+      while (rotate.open) await new Promise(resolve => rotate.addEventListener('close', resolve, {once:true}));
+    })();
+
     // Decide before painting the menu, independently of the 3D engine and its cache revision.
-    (() => {
+    landscapeReady.then(() => {
       const key = 'scottish-showdown:notice-accepted';
       const notice = document.getElementById('satire-notice');
       try {
@@ -60,7 +111,7 @@
         notice.close();
       }, {once: true});
       notice.showModal();
-    })();
+    });
   </script>
   <main id="app">
     <div id="arena-backdrop"></div>
@@ -239,7 +290,7 @@
             <dt class="kick-tip">Kick</dt><dd>Tap in the air for a jump kick</dd>
             <dt class="kick-tip">Flying kick</dt><dd>Hold toward your rival and tap Kick</dd>
             <dt class="grab-tip">Grab</dt><dd>Tap once up close for three throws</dd>
-            <dt>Super</dt><dd>Land hits to fill Shakti, then tap Super</dd>
+            <dt>Super</dt><dd>Tap at full Shakti to break guard</dd>
           </dl>
         </section>
       </div>
@@ -265,7 +316,7 @@
         </div>
         <h3>Combos and counters</h3>
         <p>Tap J, J, J for a jab, cross and uppercut. Try J, J, K or K, K, K. Hold down and tap J twice for a low jab and uppercut. Press toward your rival with J to lunge. Jump and tap K for an air kick. Time a kick as your rival gets up.</p>
-        <p>After 60 seconds, higher health wins. A tie goes to the next hit. The CPU uses a full Shakti meter immediately when able. Guard before the super starts. Dahi chura king’s Gud Meteor breaks guard up close. Bapuu Fan’s M. Bapu fires four laser pulses before the launch.</p>
+        <p>After 60 seconds, higher health wins. A tie goes to the next hit. The CPU uses a full Shakti meter immediately when able. Guard stops punches and kicks. Every super breaks guard and deals 40 HP at any distance.</p>
         </div>
         <p class="credits">Fallback model and adapted animations by Vinish.dev · CC BY 4.0</p>
       </div>
@@ -284,6 +335,7 @@
 
   </main>
   <script type="module">
+    await landscapeReady;
     // npm installs can run offline. Static deployments can still use the CDN.
     const local = './node_modules/three/';
     const hasLocal = await fetch(local + 'build/three.module.js', {method:'HEAD'})
@@ -341,7 +393,7 @@
   <noscript>
     <h1>Scottish Showdown</h1>
     <p>Scottish Showdown is a free browser 3D fighting game. It is a school-life parody with custom characters, cinematic supers, and an Android APK.</p>
-    <p>Controls: move with WASD or arrow keys, punch with J, kick with K, guard with L, and use your super when the Shakti meter is full. Play in any modern browser, or download the Android APK.</p>
+    <p>Move with WASD or arrow keys, punch with J, kick with K, guard with Shift, and use L or Space at full Shakti to break guard with a super.</p>
   </noscript>
 </body>
 </html>

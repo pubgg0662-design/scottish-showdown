@@ -596,6 +596,23 @@ body.android-app{
   --rim:#fff2b3;color:#31130a;text-shadow:0 1px #fff6;
   background:linear-gradient(#ffed8b,#ff9e17);box-shadow:0 0 13px #ffb124d9;
 }
+#rotate-phone::backdrop{background:#09101e}
+#rotate-phone[open]{
+  position:fixed;inset:0;margin:0;border:0;padding:5vmin;
+  width:100%;height:100%;height:100dvh;max-width:none;max-height:none;
+  display:grid;justify-items:center;align-content:center;text-align:center;gap:4vmin;
+  background:radial-gradient(ellipse at 50% 43%,#1b395b,#101b32 50%,#09101e 88%);
+  color:var(--paper);font:700 clamp(16px,4.5vmin,23px)/1.35 var(--label);
+}
+#rotate-phone .school{font-size:.83em;color:#bfe6ff}
+#rotate-phone svg{width:min(36vmin,174px);margin-block:4vmin;color:var(--gold)}
+#rotate-phone h2{font-size:min(9vmin,50px)}
+#rotate-phone p{color:#ffe499}
+@media(prefers-reduced-motion:no-preference){
+  #rotate-phone g{transform-origin:center;animation:turn-phone 2.6s ease-in-out infinite}
+  @keyframes turn-phone{0%,12%,100%{transform:rotate(0)}45%,80%{transform:rotate(90deg)}}
+}
+
 /* Keep the acknowledgement and contact reachable even on a short landscape screen. */
 #satire-notice::backdrop{
   background:radial-gradient(ellipse at 50% 40%,#28180f,#100a07 78%);
