@@ -1,8 +1,22 @@
-# Scottish Showdown · Build 1.1.2
+# Scottish Showdown · Build 1.1.3
 
-Play online: https://pubgg0662-design.github.io/scottish-showdown/
+[Play in your browser](https://pubgg0662-design.github.io/scottish-showdown/) · [Download the Android APK](https://github.com/pubgg0662-design/scottish-showdown/releases/latest/download/ScottishShowdown.apk) · [Release notes](https://github.com/pubgg0662-design/scottish-showdown/releases/tag/v1.1.3)
 
-A browser-playable 2.5D fighting game for the Scottish Public School, Katihar computer exhibition. The only arena is a fully modelled 3D school playground.
+Scottish Showdown is a 2.5D fighting game for the Scottish Public School, Katihar computer exhibition. Pick one of six fighters and take on the CPU or a friend in the 3D school playground.
+
+## What's new in Build 1.1.3
+
+- The room dialog closes when your friend joins. Both players can see the fighter cards and each other’s Ready status.
+- The round starts once both players are ready and both devices have loaded the arena. Combat, pause, results and rematches stay in sync.
+- The Android APK now includes the multiplayer modules and PeerJS.
+
+### Play with a friend
+
+Both players need the updated game. Refresh the browser page or install the latest Android APK before starting a new room.
+
+1. Open **Play with a Friend** on the fighter selection screen.
+2. One player chooses **Host a Room** and shares the four-character code. The other enters it and chooses **Join**.
+3. Pick different fighters and press **Ready**. Use **Cancel Ready** to change your pick before the match starts.
 
 ## Run it
 
@@ -26,10 +40,10 @@ py -m http.server 8080
 
 Then open `http://localhost:8080`.
 
-## What's in Build 1.0
+## Game features
 
 - The six fighters are Kesari King, Bodybuilder, Bapuu Fan, Director Babu, Dahi chura king and Bhubhu.
-- The picker shows the full roster and 3D previews on landscape screens. Use the player and CPU tabs to choose either fighter.
+- The picker shows the full roster and 3D previews on landscape screens. In solo mode, use the player and CPU tabs to choose both fighters.
 - Kesari King uses the supplied 101-joint KinemIQ character. The other five fighters use their own 65-joint models with individual combat animations. See [the animation pipeline](docs/CHARACTER-PIPELINE.md) for the source files, baking command and fallback behavior.
 - Fighters dynamically orient toward their opponent with a slight camera-side bias for a readable three-quarter combat profile; the camera never drives fighter facing. A perspective three-quarter camera reveals playground depth while preserving 2.5D movement.
 - One environment only: the School Playground. The Science Lab and Classroom are removed from the stage registry, selection flow and runtime environment loader.
@@ -92,7 +106,7 @@ The first fighter to win two rounds makes the front page of *The Scottish Times*
 
 A complete jab, cross and uppercut takes 20 HP. Hitting an airborne rival also causes a fall. Fighters are protected while flat on the ground. A punch or kick can connect as the torso comes up. Hold Shift during recovery to guard against an incoming strike. The three-part grab resolves its own landings.
 
-Only clean hits charge Shakti. Both fighters earn 7 for a jab, 8 for a cross and 11 for an uppercut. A regular kick earns 10, a flying kick earns 12 and each throw landing earns 4. Supers cost 100 and do not recharge the meter.
+Both fighters start each round with 50 Shakti. Only clean hits charge the meter. A jab earns 7, a cross earns 8 and an uppercut earns 11. A regular kick earns 10, a flying kick earns 12 and each throw landing earns 4. Supers cost 100 and do not recharge the meter.
 
 All CPU levels can guard while getting up and spend a full meter at the first legal opportunity, even across the court. Easy gives you more time to react between attacks. Normal blocks and counters more often and follows up more hits with combos. Hard closes distance during knockdowns, counters after blocking, intercepts jumps and uses throws against a held guard. The same damage, reach and combo limits apply to both fighters.
 
@@ -128,4 +142,4 @@ Run `npm run test:e2e -- --workers=1` with Playwright Chromium installed. On Lin
 
 ## Scope
 
-The game supports local single-player CPU matches on one stylised playground. Each fighter has a signature super sequence. Online 1v1 matches are available through the PLAY WITH A FRIEND button: create a room, share the 4-letter code (or a WhatsApp invite), and fight a friend over WebRTC with PeerJS. Accounts, story mode and recorded teacher dialogue are outside this build.
+Solo matches work offline with the bundled assets. Online 1v1 uses WebRTC with PeerJS and requires an internet connection. No account is required.
