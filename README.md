@@ -1,5 +1,7 @@
 # Scottish Showdown · Build 1.1.0
 
+Play online: https://pubgg0662-design.github.io/scottish-showdown/
+
 A browser-playable 2.5D fighting game for the Scottish Public School, Katihar computer exhibition. The only arena is a fully modelled 3D school playground.
 
 ## Run it

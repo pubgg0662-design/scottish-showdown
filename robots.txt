@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://pubgg0662-design.github.io/scottish-showdown/sitemap.xml
