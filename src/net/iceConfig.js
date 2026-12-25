@@ -1,6 +1,6 @@
 // Paste your free Metered.ca TURN REST API URL here, e.g.
 // "https://yourapp.metered.live/api/v1/turn/credentials?apiKey=YOUR_KEY"
-export const METERED_TURN_API_URL = "";
+export const METERED_TURN_API_URL = "https://scottish-showdown.metered.live/api/v1/turn/credentials?apiKey=5aa7b74fec437513f098f2eab6cbaf26ad8e";
 
 export const STUN_SERVERS = [
   { urls: "stun:stun.l.google.com:19302" },
