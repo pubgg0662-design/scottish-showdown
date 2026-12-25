@@ -186,7 +186,17 @@ public class MainActivity extends Activity {
     @Override
     public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
       Uri uri = request.getUrl();
-      // Only a direct tap on the notice's contact link can leave the game.
+      // Allow the two user-initiated links without navigating the game WebView.
+      if (uri != null && request.isForMainFrame() && request.hasGesture()
+          && "https".equals(uri.getScheme()) && "wa.me".equals(uri.getHost())
+          && "/".equals(uri.getPath()) && uri.getQueryParameter("text") != null) {
+        try {
+          startActivity(new Intent(Intent.ACTION_VIEW, uri));
+        } catch (ActivityNotFoundException unavailable) {
+          Toast.makeText(MainActivity.this, "Use Copy Code to share your room.", Toast.LENGTH_SHORT).show();
+        }
+        return true;
+      }
       if (request.isForMainFrame() && request.hasGesture()
           && "mailto:pubgg0662@gmail.com".equals(String.valueOf(uri))) {
         try {

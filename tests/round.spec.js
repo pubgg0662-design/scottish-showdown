@@ -343,13 +343,13 @@ test('Hard chains hits, punishes a held guard and spends full Shakti as soon as 
     };
     const place=()=>{p.position.x=-.55;c.position.x=.55;};
     place();
-    const actions=[],hp=[];
+    const actions=[],hp=[],initialMeter=b.meter;
     for(let i=0;i<220 && a.action!=='knockdown';i++){
       step(1/60);
       if(b.action!=='idle'&&actions.at(-1)!==b.action)actions.push(b.action);
       if(hp.at(-1)!==a.health)hp.push(a.health);
     }
-    const combo=[actions,hp,b.meter];
+    const combo=[actions,hp,b.meter-initialMeter];
     b.meter=100;b.aiThink=1000;
     step(.95);
     const waiting=[b.meter,game.superSequence];
@@ -373,8 +373,9 @@ test('Hard chains hits, punishes a held guard and spends full Shakti as soon as 
     ready(()=>b.meter===100);
     const full=[b.action,b.queue.length];
     ready(()=>!!game.superSequence);
-    return {combo,waiting,cast,after,guard,full,next:[a.health,b.meter,b.action]};
+    return {initialMeter,combo,waiting,cast,after,guard,full,next:[a.health,b.meter,b.action]};
   });
+  expect(result.initialMeter).toBe(50);
   expect(result.combo).toEqual([['punch','cross','uppercut'],[100,95,90,80],26]);
   expect(result.waiting).toEqual([100,null]);
   expect(result.cast).toEqual(['sahil',0,false]);

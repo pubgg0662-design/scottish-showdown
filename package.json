@@ -11,6 +11,8 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.55.0",
+    "peer": "1.0.2",
+    "peerjs": "1.5.4",
     "three": "^0.161.0"
   }
 }

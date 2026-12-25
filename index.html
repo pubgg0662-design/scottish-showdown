@@ -15,10 +15,10 @@
   <meta name="twitter:title" content="Scottish Showdown — Free Browser 3D Fighting Game" />
   <meta name="twitter:description" content="Play Scottish Showdown free in your browser — a 3D/2.5D school-life parody fighting game with custom characters, cinematic supers, and an Android APK." />
   <link rel="icon" href="data:," />
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" async></script>
   <!-- Bump this revision when publishing a new set of game files. -->
   <link rel="preload" href="./assets/fonts/bebas-neue.woff2" as="font" type="font/woff2" crossorigin />
-  <link id="game-styles" rel="stylesheet" href="./styles.css?v=20261225-2" />
+  <link id="game-styles" rel="stylesheet" href="./styles.css?v=20261225-3" />
 </head>
 <body>
   <dialog id="satire-notice" aria-labelledby="notice-title">
@@ -89,6 +89,10 @@
           <button data-picker="player" aria-pressed="true">1P · Play as</button>
           <button data-picker="cpu" aria-pressed="false">CPU · Fight against</button>
         </div>
+        <div id="ready-status" aria-live="polite" hidden>
+          <div id="host-status"></div>
+          <div id="guest-status"></div>
+        </div>
         <div class="roster-grid" id="player-grid" aria-label="Player fighter"></div>
         <div class="roster-grid" id="cpu-grid" aria-label="CPU fighter" hidden></div>
         <div class="match-settings">
@@ -102,6 +106,10 @@
         <div class="fight-actions">
           <button id="friend-button" class="friend-button"><span class="friend-globe" aria-hidden="true"></span> PLAY WITH A FRIEND</button>
           <button id="fight-button" class="primary-button">Fight!</button>
+        </div>
+        <div id="online-select-view" class="online-select" hidden>
+          <p id="pick-hint" aria-live="polite">Choose your fighter and press Ready.</p>
+          <button id="ready-button" class="primary-button">READY</button>
         </div>
       </div>
       <div class="selected-profile cpu-profile" id="cpu-preview"></div>
@@ -194,7 +202,7 @@
           <div class="press-photo"><img id="result-portrait" alt=""></div>
           <div class="result-copy">
             <div id="result-score">
-              <div><small>1P</small><span id="result-player-name"></span></div>
+              <div><small id="result-player-label">1P</small><span id="result-player-name"></span></div>
               <div class="scoreline"><b id="result-player-score"></b>–<b id="result-cpu-score"></b></div>
               <div><small id="result-cpu-label"></small><span id="result-cpu-name"></span></div>
             </div>
@@ -295,7 +303,7 @@
     for (const name of ['main', 'motion', 'round', 'audience', 'super-timing', 'kesari', 'gud-meteor', 'gud-art', 'meteor-sound',
                         'bapu', 'bapu-sketch', 'bapu-fx', 'jhatka', 'jhatka-art', 'jhatka-fx',
                         'super-kit', 'campus', 'campus-art', 'campus-world', 'campus-fx',
-                        'sahil', 'sahil-fx', 'sahil-collapse']) {
+                        'sahil', 'sahil-fx', 'sahil-collapse', 'net/multiplayerManager', 'net/iceConfig', 'net/duel']) {
       const path = './src/' + name + '.js';
       imports[path] = path + version;
     }
@@ -303,19 +311,19 @@
     document.head.appendChild(map);
     await import('./src/main.js');
   </script>
-  <dialog id="online-lobby" class="online-lobby">
+  <dialog id="online-lobby" class="online-lobby" aria-labelledby="online-title">
     <div class="online-panel">
-      <h2 class="online-title">PLAY WITH A FRIEND</h2>
+      <h2 id="online-title" class="online-title">PLAY WITH A FRIEND</h2>
       <div class="online-tip"><span class="online-wifi" aria-hidden="true"></span> Tip: play on the same Wi-Fi for the least lag.</div>
       <div class="online-box">
         <div id="create-room-view">
           <button id="create-room-button" class="online-host-btn">HOST A ROOM</button>
           <p class="online-or">or enter your friend's room code</p>
           <div class="online-join-row">
-            <input id="room-input" maxlength="4" placeholder="CODE" />
+            <input id="room-input" maxlength="4" placeholder="CODE" autocomplete="off" aria-label="Room code" autocapitalize="characters" />
             <button id="join-now-button" class="online-join-btn">JOIN</button>
           </div>
-          <p id="connection-status" class="online-status-text">Enter a 4-character code.</p>
+          <p id="connection-status" class="online-status-text" role="status">Enter a 4-character code.</p>
         </div>
         <div id="room-code-view" hidden>
           <p class="online-label">ROOM CODE</p>
@@ -326,14 +334,8 @@
           </div>
           <p id="waiting-text" class="online-status"><span class="online-dot"></span> Waiting for your friend to join...</p>
         </div>
-        <div id="online-select-view" hidden>
-          <p>Both players: choose your fighter and press Ready.</p>
-          <div id="ready-status">Host: not ready · Guest: not ready</div>
-          <button id="ready-button">Ready / Fight</button>
-        </div>
       </div>
       <button id="back-lobby-button" class="online-back-btn">BACK</button>
-      <button id="close-lobby-button" hidden>Close</button>
     </div>
   </dialog>
   <noscript>

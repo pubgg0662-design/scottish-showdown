@@ -1,6 +1,6 @@
 import { getIceServers } from "./iceConfig.js";
 
-const APP_NS = "ss-showdown-v1-";
+const APP_NS = "ss-showdown-v2-";
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 export function generateRoomCode() {
@@ -31,6 +31,7 @@ export class MultiplayerManager {
     this._openTimer = null;
     this._opened = false;
     this._openResolver = null;
+    this._destroyed = false;
   }
 
   async waitPeerJs() {
@@ -38,7 +39,7 @@ export class MultiplayerManager {
     await new Promise((resolve, reject) => {
       let tries = 0;
       const t = setInterval(() => {
-        if (window.Peer) { clearInterval(t); resolve(); }
+        if (window.Peer || this._destroyed) { clearInterval(t); resolve(); }
         if (++tries > 100) { clearInterval(t); reject(new Error("PeerJS not loaded")); }
       }, 100);
     });
@@ -46,9 +47,11 @@ export class MultiplayerManager {
 
   async createHost(code) {
     await this.waitPeerJs();
+    if (this._destroyed) return;
     this.role = "host";
     this.code = code;
     const iceServers = await getIceServers();
+    if (this._destroyed) return;
     this.peer = new window.Peer(peerId(code), { config: { iceServers } });
     return new Promise((resolve, reject) => {
       this.peer.on("open", () => resolve());
@@ -64,9 +67,11 @@ export class MultiplayerManager {
 
   async joinGuest(code) {
     await this.waitPeerJs();
+    if (this._destroyed) return;
     this.role = "guest";
     this.code = code;
     const iceServers = await getIceServers();
+    if (this._destroyed) return;
     const suffix = Math.random().toString(36).slice(2, 8);
     this.peer = new window.Peer(peerId(code, suffix), { config: { iceServers } });
     return new Promise((resolve, reject) => {
@@ -78,7 +83,9 @@ export class MultiplayerManager {
         reject(err);
       };
       this.peer.on("open", () => {
-        const conn = this.peer.connect(peerId(code), { reliable: true });
+        if (this._destroyed || this.conn) return;
+        const conn = this.peer.connect(peerId(code), { reliable: true, serialization: 'json' });
+        if (!conn) { fail(new Error('Could not open a connection')); return; }
         this.conn = conn;
         this._wireConn(conn);
         this._openResolver = () => { if (!settled) { settled = true; resolve(); } };
@@ -108,7 +115,7 @@ export class MultiplayerManager {
 
   _attachOpen(conn) {
     const handleOpen = () => {
-      if (this._opened) return;
+      if (this._opened || this._destroyed) return;
       this._opened = true;
       if (this._openTimer) { clearTimeout(this._openTimer); this._openTimer = null; }
       if (this._openResolver) { try { this._openResolver(); } catch {} this._openResolver = null; }
@@ -137,14 +144,13 @@ export class MultiplayerManager {
   }
 
   send(obj) {
-    try { if (this.conn && this.conn.open) this.conn.send(obj); } catch {}
+    try { if (this.conn?.open) this.conn.send(obj); }
+    catch (err) { this.onError?.(err); }
   }
 
-  sendInput(state) { this.send({ type: "input", state }); }
-  sendState(state) { this.send({ type: "state", state }); }
-  sendEvent(name, payload) { this.send({ type: "event", name, payload }); }
-
   destroy() {
+    this._destroyed = true;
+    this.onMessage = this.onOpen = this.onClose = this.onError = null;
     this._stopPing();
     if (this._openTimer) { clearTimeout(this._openTimer); this._openTimer = null; }
     try { if (this.conn) this.conn.close(); } catch {}

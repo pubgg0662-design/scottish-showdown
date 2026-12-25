@@ -686,3 +686,45 @@ body.android-app{
 .online-status{display:flex;align-items:center;justify-content:center;gap:.45rem;font-size:clamp(12px,1.7vh,15px);color:#ff9b1d;margin:.3rem 0 0}
 .online-dot{width:.55em;height:.55em;border-radius:50%;background:#ff9b1d;box-shadow:0 0 6px #ff9b1d}
 .online-back-btn{padding:.45em 2em;border-radius:8px;border:1px solid rgba(255,255,255,.3);background:#1a2333;color:#fff;font:700 clamp(13px,1.8vh,16px)/1 Arial,sans-serif;letter-spacing:.08em;cursor:pointer}
+.online-lobby::backdrop{background:#0506149c}
+.online-join-row input{min-width:0;width:0}
+.online-panel,.online-box{grid-template-columns:minmax(0,1fr)}
+.friend-button{font-size:clamp(12px,min(1.55vw,2.7vh),22px);justify-content:center;line-height:1.12}
+#ready-status{display:grid;grid-template-columns:1fr 1fr;gap:.6em;font-size:clamp(13px,min(1.55vw,2.6vh),24px)}
+#ready-status div{
+  --team:var(--gold);display:flex;align-items:center;justify-content:space-between;gap:.2em;
+  background:#ffb22212;border:1px solid #ffbf3961;border-radius:5px;padding:.46em .58em;
+  letter-spacing:.035em;color:var(--team);text-transform:uppercase
+}
+#ready-status #guest-status{--team:var(--sky);background:#359eff14;border-color:#53c4ff68}
+#ready-status div.mine{border-color:var(--team);box-shadow:inset 0 -2px var(--team)}
+#ready-status span{font-size:.88em;letter-spacing:.06em;color:#eee7dc}
+#ready-status .ready span{color:#86f4a2}
+.online-select{display:grid;justify-items:center;text-align:center;gap:1.25vh}
+#pick-hint{font-size:clamp(13px,min(1.5vw,2.5vh),22px);color:#ffedc9;letter-spacing:.02em}
+#ready-button{width:58%;padding:.4em .5em;margin-bottom:.25em;font-size:clamp(16px,min(2.2vw,3.45vh),36px)}
+#ready-button[data-ready=true]{background:linear-gradient(#c6ffcf,#6fdf98);border-color:#d3ffde;box-shadow:0 4px #266443}
+.online-room .picked-player::before{content:'P1'}
+.online-room .picked-cpu::after{content:'P2'}
+.online-room .roster-card:is(.picked-player,.picked-cpu):disabled img{filter:none}
+.online-room .roster-card.picked-player b{color:var(--gold)}
+.online-room .roster-card.picked-cpu b{color:var(--sky)}
+.online-room .select-shell{border-color:#e4bb7b99}
+@media(max-height:460px){
+  .online-lobby{padding:12px;max-height:94vh}
+  .online-panel{gap:7px}
+  .online-box{padding:9px}
+  .online-host-btn{padding:.5em}
+  .online-join-row input{padding:.38em}
+  .online-share-btn{padding:.5em .75em}
+}
+@media(max-width:720px){
+  #ready-status{gap:5px;font-size:12px}
+  #ready-status div{padding:.36em .35em}
+  .online-room .select-shell{width:min(65vw,106vh)}
+  .friend-button{padding:.46em .5em;letter-spacing:.02em}
+}
+@media(max-aspect-ratio:97/100){
+  .online-room .select-shell{width:88vw}
+  .online-room .select-nav h2{font-size:5vw}
+}

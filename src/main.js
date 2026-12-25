@@ -1,3 +1,5 @@
+import {MultiplayerManager,generateRoomCode} from './net/multiplayerManager.js';
+import {Duel,movement,movementMask} from './net/duel.js';
 import {prepareSahilSkin} from './sahil-fx.js';
 import {sahil,preloadSahil,buildSahil} from './sahil.js';
 import {campus,preloadCampus,buildCampus} from './campus.js';
@@ -107,7 +109,7 @@ const el = {
   createRoomView:$('create-room-view'), roomCodeView:$('room-code-view'), onlineSelectView:$('online-select-view'), roomCode:$('room-code'),
   copyCodeButton:$('copy-code-button'), shareWhatsappButton:$('share-whatsapp-button'), waitingText:$('waiting-text'), roomInput:$('room-input'),
   joinNowButton:$('join-now-button'), connectionStatus:$('connection-status'), readyStatus:$('ready-status'), readyButton:$('ready-button'),
-  backLobbyButton:$('back-lobby-button'), closeLobbyButton:$('close-lobby-button')
+  backLobbyButton:$('back-lobby-button')
 };
 
 let selectedPlayer = roster[0];
@@ -129,17 +131,7 @@ const movementKeys = new Set(['w','a','s','d','arrowup','arrowdown','arrowleft',
 const joystick={pointerId:null,x:0,y:0,cx:0,cy:0,radius:0};
 let lastTime = 0, gameTime = 0, roundTimer = 0, matchOver = false;
 let matchStarting = false;
-let onlineManager = null;
-let onlineMode = false;
-let onlineRole = null; // 'host' | 'guest'
-let onlineCode = '';
-let onlineGuestConnected = false;
-let onlineReady = { host: false, guest: false };
-let onlineHandshakeDone = false;
-let onlineHelloTimer = null;
-let onlineRemoteInput = { left:false, right:false, jump:false, block:false, light:false, heavy:false, super:false };
-let onlineRemoteState = null;
-let onlineInterp = null;
+let room=null;
 const round=new Round(playAnnouncement);
 const callFiles=Object.fromEntries(['round-1','round-2','final-round','fight','ghee-khatam']
   .map(name=>[name,'./assets/audio/announcer/'+name+'.mp3'+combatRevision]));
@@ -1082,173 +1074,288 @@ function showScreen(name){
   renderRequested=true;
 }
 function openOnlineLobby(){
-  onlineMode=true;
-  if(el.onlineLobby.showModal)el.onlineLobby.showModal();
-  if(el.createRoomView) el.createRoomView.hidden=false;
-  if(el.roomCodeView) el.roomCodeView.hidden=true;
-  if(el.onlineSelectView) el.onlineSelectView.hidden=true;
-  if(el.connectionStatus) el.connectionStatus.textContent='Enter a 4-character code.';
-  // Auto-fill from URL.
-  const params=new URLSearchParams(location.search);
-  const room=params.get('room');
-  if(room){ if(el.roomInput) el.roomInput.value=room.toUpperCase(); }
+  if(room||matchStarting)return;
+  el.createRoomView.hidden=false;
+  el.roomCodeView.hidden=true;
+  el.connectionStatus.textContent='Enter a 4-character code.';
+  const code=new URLSearchParams(location.search).get('room');
+  if(code&&/^[a-z0-9]{4}$/i.test(code))el.roomInput.value=code.toUpperCase();
+  el.onlineLobby.showModal();
 }
-function closeOnlineLobby(){
-  try{el.onlineLobby.close();}catch{}
-  if(onlineManager){onlineManager.destroy();onlineManager=null;}
-  if(onlineHelloTimer){clearTimeout(onlineHelloTimer);onlineHelloTimer=null;}
-  onlineMode=false; onlineRole=null; onlineGuestConnected=false; onlineReady={host:false,guest:false}; onlineHandshakeDone=false;
-  if(el.createRoomView) el.createRoomView.hidden=false;
-  if(el.roomCodeView) el.roomCodeView.hidden=true;
-  if(el.onlineSelectView) el.onlineSelectView.hidden=true;
-  showScreen('start');
+
+function roomBusy(busy){
+  el.createRoomButton.disabled=el.joinNowButton.disabled=el.roomInput.disabled=busy;
 }
-function showOnlineSelect(){
+
+function leaveRoom(reason=''){
+  const old=room;
+  room=null;
+  clearTimeout(old?.timeout);
+  clearInterval(old?.hello);
+  old?.transport.destroy();
+  roomBusy(false);
+  if(el.onlineLobby.open){
+    if(reason)el.connectionStatus.textContent=reason;
+    else el.onlineLobby.close();
+    el.createRoomView.hidden=false;
+    el.roomCodeView.hidden=true;
+    return;
+  }
+  if(!old)return;
+  if(!matchStarting)resetSelection();
+  setOnlineLayout(false);
+  if(reason)showToast(reason,3200);
+}
+
+function resetSelection(){
+  el.select.inert=false;
+  clearTimeout(roundTransitionTimer);
+  roundTransitionTimer=null;
+  roundTransitionPending=false;
+  closeHelp();
+  paused=false;
+  el.pause.classList.add('hidden');
+  el.result.classList.add('hidden');
+  el.hud.inert=el.touch.inert=false;
+  disposeSuperSequence();
+  audience?.clearWinner();
+  clearInput();
   showScreen('select');
-  if(el.createRoomView) el.createRoomView.hidden=true;
-  if(el.roomCodeView) el.roomCodeView.hidden=true;
-  if(el.onlineSelectView) el.onlineSelectView.hidden=false;
-  renderRoster(); setPicker(onlineRole==='host'?'player':'cpu'); renderOnlineReady();
+  renderOptions();
 }
-function renderOnlineReady(){
-  if(el.readyStatus){
-    const hostState=onlineReady.host?'READY ✓':'PICKING';
-    const guestState=onlineReady.guest?'READY ✓':'PICKING';
-    el.readyStatus.textContent='P1 Host: '+hostState+' · P2 Guest: '+guestState;
+
+function setOnlineLayout(connected){
+  document.body.classList.toggle('online-room',connected);
+  for(const selector of ['.tabs','.match-settings','.fight-actions']){
+    el.select.querySelector(selector).hidden=connected;
   }
-  if(el.readyButton){
-    const mine = onlineRole==='host' ? onlineReady.host : onlineReady.guest;
-    el.readyButton.textContent = mine ? 'CANCEL READY' : 'READY';
+  el.onlineSelectView.hidden=el.readyStatus.hidden=!connected;
+  $('back-start').textContent=connected?'‹ Leave':'‹ Back';
+  el.select.querySelector('h2').textContent=connected?'Choose your fighter':'Choose your fighters';
+  el.cpuGrid.setAttribute('aria-label',connected?'Player two fighter':'CPU fighter');
+  document.querySelector('.left-hud small').textContent=connected?(room.host?'P1 · YOU':'P1'):'1P';
+  document.querySelector('.right-hud small').textContent=connected?(room.host?'P2':'P2 · YOU'):'CPU';
+  setPicker(connected&&!room.host?'cpu':'player');
+  renderRoster();
+}
+
+function renderReady(){
+  const mine=room.host?'host':'guest';
+  const ready=room.ready[mine];
+  const loading=room.phase==='loading';
+  for(const side of ['host','guest']){
+    const label=$(side+'-status');
+    const id=side==='host'?'P1':'P2';
+    const caption=side===mine?'YOU':side.toUpperCase();
+    label.classList.toggle('mine',mine===side);
+    label.classList.toggle('ready',room.ready[side]);
+    label.innerHTML='<b>'+id+' · '+caption+'</b><span>'+(room.ready[side]?'READY ✓':'PICKING')+'</span>';
+  }
+  $('pick-hint').textContent=loading?'Both ready! Loading the arena…':ready?'Waiting for your friend…':
+    (room.host?'You are P1':'You are P2')+' · Choose your fighter and press Ready';
+  el.readyButton.textContent=loading?'Loading…':ready?'Cancel ready':'Ready';
+  el.readyButton.dataset.ready=String(ready);
+  el.readyButton.disabled=loading||room.pending;
+  for(const card of (room.host?el.playerGrid:el.cpuGrid).children){
+    card.disabled=loading||ready||room.pending||card.classList.contains(room.host?'picked-cpu':'picked-player');
   }
 }
-async function createRoom(){
-  const {MultiplayerManager, generateRoomCode}=await import('./net/multiplayerManager.js');
-  onlineCode=generateRoomCode();
-  onlineManager=new MultiplayerManager();
-  onlineManager.onMessage=handleOnlineMessage;
-  onlineManager.onClose=()=>{ alert('Opponent Disconnected'); closeOnlineLobby(); };
-  onlineManager.onError=(e)=>{ if(el.connectionStatus) el.connectionStatus.textContent='Connection error'; };
-  onlineManager.onOpen=()=>{ onlineGuestConnected=true; if(el.waitingText) el.waitingText.textContent='Friend connected! Waiting for handshake...'; };
-  await onlineManager.createHost(onlineCode);
-  onlineRole='host'; onlineReady={host:false,guest:false};
-  onlineHandshakeDone=false;
-  if(el.roomCode) el.roomCode.textContent=onlineCode;
-  if(el.createRoomView) el.createRoomView.hidden=true;
-  if(el.roomCodeView) el.roomCodeView.hidden=false;
-  if(el.onlineSelectView) el.onlineSelectView.hidden=true;
-  if(el.waitingText) el.waitingText.textContent='Waiting for your friend to join...';
-  // wire share whatsapp
-  if(el.shareWhatsappButton){ el.shareWhatsappButton.onclick=()=>{ const url=location.origin+location.pathname+'?room='+onlineCode; const text=encodeURIComponent('Join my Scottish Showdown room! Code: '+onlineCode+' '+url); window.open('https://wa.me/?text='+text,'_blank'); }; }
-  if(el.copyCodeButton){ el.copyCodeButton.onclick=()=>{ navigator.clipboard?.writeText(onlineCode); }; }
+
+function roomDeadline(session,ms,message){
+  clearTimeout(session.timeout);
+  session.timeout=setTimeout(()=>{if(session===room)leaveRoom(message)},ms);
 }
-async function joinRoom(code){
-  if(!code||code.length!==4){ if(el.connectionStatus) el.connectionStatus.textContent='Enter a 4-character code.'; return; }
-  const {MultiplayerManager}=await import('./net/multiplayerManager.js');
-  onlineManager=new MultiplayerManager();
-  onlineManager.onMessage=handleOnlineMessage;
-  onlineManager.onClose=()=>{ alert('Opponent Disconnected'); closeOnlineLobby(); };
-  onlineManager.onError=(e)=>{ if(el.connectionStatus) el.connectionStatus.textContent='Connection failed — retry'; };
-  if(el.connectionStatus) el.connectionStatus.textContent='Connecting...';
+
+async function connectRoom(host){
+  if(room||!el.onlineLobby.open)return;
+  const code=host?generateRoomCode():el.roomInput.value.trim().toUpperCase();
+  if(!/^[A-Z0-9]{4}$/.test(code)){
+    el.connectionStatus.textContent='Enter a 4-character code.';
+    return;
+  }
+  const transport=new MultiplayerManager();
+  const session=room={host,transport,code,phase:'connecting',ready:{host:false,guest:false},
+    pending:false,timeout:null,match:0,duel:null};
+  roomBusy(true);
+  el.connectionStatus.textContent=host?'Creating room…':'Connecting…';
+  const fail=err=>{
+    if(room!==session)return;
+    const unavailable=err?.type==='peer-unavailable';
+    leaveRoom(unavailable?'Room not found. Check the code and try again.':
+      session.phase==='connecting'?'Could not connect. Check your connection and retry.':'Friend disconnected.');
+  };
+  roomDeadline(session,24000,'Connection timed out. Try again.');
+  transport.onMessage=msg=>{if(room===session)handleOnlineMessage(msg)};
+  transport.onClose=()=>fail();
+  transport.onError=fail;
+  transport.onOpen=()=>{
+    if(room!==session||session.phase!=='connecting')return;
+    roomDeadline(session,12000,'Could not sync the room. Both players should refresh.');
+    if(host)el.waitingText.textContent='Friend connected. Syncing fighters…';
+    else{
+      const hello=()=>transport.send({type:'JOIN_HELLO',version:2});
+      session.hello=setInterval(hello,800);
+      hello();
+    }
+  };
   try{
-    await onlineManager.joinGuest(code);
-      onlineCode=code; onlineRole='guest'; onlineReady={host:false,guest:false};
-    onlineHandshakeDone=false;
-    if(el.connectionStatus) el.connectionStatus.textContent='Connected! Waiting for host...';
-    // Send JOIN_HELLO with retries until acknowledged.
-    let attempts=0;
-    const sendHello=()=>{
-      if(onlineHandshakeDone) return;
-      if(attempts++>=10){ if(el.connectionStatus) el.connectionStatus.textContent='Connection failed — retry'; return; }
-      onlineManager.send({type:'JOIN_HELLO',version:'1.1.1'});
-      onlineHelloTimer=setTimeout(sendHello,500);
-    };
-    sendHello();
-  }catch(e){
-    if(el.connectionStatus) el.connectionStatus.textContent='Room not found or timed out';
-  }
+    if(host){
+      await transport.createHost(code);
+      if(room!==session||session.phase!=='connecting')return;
+      clearTimeout(session.timeout);
+      el.roomCode.textContent=code;
+      el.createRoomView.hidden=true;
+      el.roomCodeView.hidden=false;
+      el.waitingText.textContent='Waiting for your friend to join…';
+    }else await transport.joinGuest(code);
+  }catch(err){fail(err)}
 }
-function handleOnlineMessage(msg){
-  if(!msg||!msg.type)return;
-  if(msg.type==='JOIN_HELLO'){
-    // Host receives hello, closes modal, switches P2 to online, replies welcome.
-    if(onlineRole!=='host') return;
-    onlineHandshakeDone=true;
-    if(onlineHelloTimer){ clearTimeout(onlineHelloTimer); onlineHelloTimer=null; }
-    if(el.roomCodeView) el.roomCodeView.hidden=true;
-    if(el.createRoomView) el.createRoomView.hidden=true;
-    showOnlineSelect();
-    onlineManager.send({type:'JOIN_WELCOME',hostFighter:selectedPlayer.id,hostReady:onlineReady.host});
-    return;
+
+// The host owns both slots. One ordered update resolves simultaneous picks
+// and prevents a stale Ready packet from locking a different character.
+function publishRoster(reply=false){
+  room.transport.send({type:'roster',player:selectedPlayer.id,cpu:selectedCpu.id,
+    ready:{...room.ready},reply,match:room.match});
+  if(room)showRoomPicks();
+}
+function showRoomPicks(){
+  if(room.phase!=='picking'){
+    clearTimeout(room.timeout);
+    clearInterval(room.hello);
+    room.phase='picking';
+    room.duel=null;
+    if(el.onlineLobby.open)el.onlineLobby.close();
+    if(gameState==='fight')resetSelection();
+    clearInput();
+    setOnlineLayout(true);
+  }else if(room.p1!==selectedPlayer||room.p2!==selectedCpu){
+    renderRoster();
   }
-  if(msg.type==='JOIN_WELCOME'){
-    // Guest transitions to online character select.
-    if(onlineRole!=='guest') return;
-    onlineHandshakeDone=true;
-    if(onlineHelloTimer){ clearTimeout(onlineHelloTimer); onlineHelloTimer=null; }
-    const p=roster.find(x=>x.id===msg.hostFighter);
-    if(p) selectedPlayer=p;
-    onlineReady.host=!!msg.hostReady;
-    if(el.connectionStatus) el.connectionStatus.textContent='Connected!';
-    showOnlineSelect();
-    renderRoster(); renderOnlineReady();
-    return;
-  }
-  if(msg.type==='select' || msg.type==='SELECT_FIGHTER'){
-    const p=roster.find(x=>x.id===msg.id);
-    if(onlineRole==='host'){ if(p)selectedCpu=p; }
-    else { if(p)selectedPlayer=p; }
-    renderRoster(); renderOnlineReady();
-  }
-  if(msg.type==='ready' || msg.type==='SET_READY'){
-    const ready = msg.ready !== undefined ? !!msg.ready : true;
-    if(onlineRole==='host') onlineReady.guest=ready; else onlineReady.host=ready;
-    renderOnlineReady();
-    if(onlineRole==='host' && onlineReady.host && onlineReady.guest) startOnlineMatch();
-  }
-  if(msg.type==='matchStart'){
-    const p=roster.find(x=>x.id===msg.payload.player); const c=roster.find(x=>x.id===msg.payload.cpu);
-    if(p)selectedPlayer=p; if(c)selectedCpu=c;
-    onlineMode=true; onlineRole='guest';
-    try{el.onlineLobby.close();}catch{}
+  room.p1=selectedPlayer;
+  room.p2=selectedCpu;
+  if(room.ready.host&&room.ready.guest){
+    room.phase='loading';
+    room.match++;
+    room.loaded=room.peerLoaded=false;
+    renderReady();
+    roomDeadline(room,90000,'Arena loading timed out. Try a new room.');
     startMatch();
-  }
-  if(msg.type==='input'){ onlineRemoteInput=msg.state||onlineRemoteInput; }
-  if(msg.type==='state'){ onlineRemoteState=msg.state; }
-  if(msg.type==='rematch'){ startMatch(); }
-  if(msg.type==='event'){
-    // Basic event handling; state already drives visuals.
-  }
+  }else renderReady();
 }
-function startOnlineMatch(){
-  if(!onlineManager)return;
-  onlineMode=true; onlineRole='host'; onlineReady={host:true,guest:true};
-  try{el.onlineLobby.close();}catch{}
-  onlineManager.send({type:'matchStart',payload:{player:selectedPlayer.id,cpu:selectedCpu.id}});
-  // sync selections
-  onlineManager.send({type:'select',id:selectedPlayer.id});
-  startMatch();
-}
-// Send local selection changes in online mode.
-const _origChooseFighter=chooseFighter;
-function chooseFighterOnline(side,profile){
-  _origChooseFighter(side,profile);
-  if(onlineMode && onlineManager){
-    const id = side==='player' ? selectedPlayer.id : selectedCpu.id;
-    onlineManager.send({type:'select',id});
+
+function toggleReady(){
+  if(room?.phase!=='picking'||room.pending||matchStarting)return;
+  ensureAudio();
+  if(audioCtx?.state==='suspended')audioCtx.resume().catch(()=>{});
+  if(room.host){
+    room.ready.host=!room.ready.host;
+    publishRoster();
+  }else{
+    room.pending=true;
+    room.transport.send({type:'ready',ready:!room.ready.guest,id:selectedCpu.id});
+    renderReady();
   }
 }
-// Replace chooseFighter globally by reassigning is not possible; instead hook roster cards? We'll monkeypatch via wrapper not used. Keep simple: call send in chooseFighter by editing below.
+
+function enterOnlineArena(){
+  const session=room;
+  if(session.host){
+    if(!session.loaded||!session.peerLoaded)return;
+    session.transport.send({type:'go',match:session.match});
+  }
+  clearTimeout(session.timeout);
+  session.phase='fight';
+  el.select.inert=false;
+  session.duel=new Duel(session.host,msg=>session.transport.send({...msg,match:session.match}),simulateDuel);
+  clearInput();
+  gameTime=0;
+  round.reset(1);
+  updateHUD();
+  showScreen('fight');
+  updateCamera(0,true);
+}
+
+function handleOnlineMessage(msg){
+  if(!msg||typeof msg.type!=='string')return;
+  if(room.host&&msg.type==='JOIN_HELLO'&&['connecting','picking'].includes(room.phase)){
+    if(msg.version!==2){leaveRoom('Both players need the same game version. Refresh and retry.');return;}
+    publishRoster();
+    return;
+  }
+  if(!room.host&&msg.type==='roster'&&msg.match===room.match&&
+     ['connecting','picking','results','fight'].includes(room.phase)){
+    const p=roster.find(f=>f.id===msg.player),c=roster.find(f=>f.id===msg.cpu);
+    if(!p||!c||p===c||!msg.ready||matchStarting)return;
+    selectedPlayer=p;
+    selectedCpu=c;
+    room.ready={host:msg.ready.host===true,guest:msg.ready.guest===true};
+    if(msg.reply)room.pending=false;
+    showRoomPicks();
+    return;
+  }
+  if(room.phase==='picking'&&room.host){
+    if(msg.type==='pick'){
+      const pick=roster.find(f=>f.id===msg.id);
+      if(!room.ready.guest&&pick&&pick!==selectedPlayer)selectedCpu=pick;
+      publishRoster(true);
+    }else if(msg.type==='ready'){
+      if(msg.id===selectedCpu.id)room.ready.guest=msg.ready===true;
+      publishRoster(true);
+    }
+    return;
+  }
+  if(msg.match!==room.match)return;
+  if(room.phase==='loading'){
+    if(room.host&&msg.type==='loaded'){room.peerLoaded=true;enterOnlineArena()}
+    if(!room.host&&msg.type==='go'&&room.loaded)enterOnlineArena();
+    return;
+  }
+  if(msg.type==='reselect'&&room.host&&['fight','results'].includes(room.phase)){
+    return returnToRoster(msg.ready===true,false);
+  }
+  if(room.phase!=='fight')return;
+  if(msg.type==='pause'&&typeof msg.value==='boolean'){
+    setPause(msg.value,true);
+    return;
+  }
+  if(!paused)room.duel.receive(msg);
+}
+
+function returnToRoster(ready=false,local=true){
+  if(!room){
+    resetSelection();
+    renderRoster();
+  }else if(room.host){
+    room.ready={host:local&&ready,guest:!local&&ready};
+    publishRoster();
+  }else room.transport.send({type:'reselect',match:room.match,ready});
+}
+
 function isTouchDevice(){return androidApp||('ontouchstart' in window)||navigator.maxTouchPoints>0}
 function updateStageBackdrop(){el.backdrop.className='';el.backdrop.style.background='linear-gradient(180deg,#2b6788 0%,#8fb9bf 48%,#f0d2a2 78%,#7f9388 100%)';$('stage-label').textContent='PLAYGROUND';addSchoolCourt();stageGroup.position.y=-.1;}
 function setPicker(side){
+  if(room?.phase==='picking')side=room.host?'player':'cpu';
   el.playerGrid.hidden=side!=='player';
   el.cpuGrid.hidden=side!=='cpu';
   document.querySelectorAll('[data-picker]').forEach(btn=>btn.setAttribute('aria-pressed',btn.dataset.picker===side));
 }
 function chooseFighter(side,profile){
   if(matchStarting)return;
+  if(room){
+    if(room.phase!=='picking'||room.pending||room.ready[room.host?'host':'guest'])return;
+    if(room.host){
+      if(side!=='player'||profile===selectedCpu||profile===selectedPlayer)return;
+      selectedPlayer=profile;
+      publishRoster();
+    }else{
+      if(side!=='cpu'||profile===selectedPlayer||profile===selectedCpu)return;
+      room.pending=true;
+      room.transport.send({type:'pick',id:profile.id});
+      renderReady();
+    }
+    return;
+  }
   if(side==='player'){
-    // All six remain playable. Taking the current CPU fighter swaps sides.
     if(profile===selectedCpu)selectedCpu=selectedPlayer;
     selectedPlayer=profile;
   }else{
@@ -1256,10 +1363,6 @@ function chooseFighter(side,profile){
     selectedCpu=profile;
   }
   renderRoster();
-  if(onlineMode && onlineManager){
-    const id = side==='player' ? selectedPlayer.id : selectedCpu.id;
-    onlineManager.send({type:'select',id});
-  }
 }
 function cycleFighter(side,step){
   setPicker(side);
@@ -1282,19 +1385,20 @@ function previewHTML(p,label){
   return `<small>${label} · ${escapeHtml(p.role)}</small><b>${escapeHtml(p.name)}</b><span>${escapeHtml(p.superName)}</span>`;
 }
 function renderRoster(){
+  const online=document.body.classList.contains('online-room');
   for(const [side,grid] of [['player',el.playerGrid],['cpu',el.cpuGrid]]){
     if(!grid.children.length)roster.forEach(p=>grid.appendChild(rosterCard(p,side)));
     roster.forEach((p,i)=>{
       const card=grid.children[i];
-      card.disabled=side==='cpu'&&selectedPlayer===p;
-      card.setAttribute('aria-label',card.disabled?p.name+' · Taken by 1P':p.name);
+      card.disabled=side==='cpu'?selectedPlayer===p:online&&selectedCpu===p;
+      card.setAttribute('aria-label',card.disabled?p.name+' · Taken by '+(side==='player'?'P2':online?'P1':'1P'):p.name);
       card.classList.toggle('picked-player',selectedPlayer===p);
       card.classList.toggle('picked-cpu',selectedCpu===p);
       card.setAttribute('aria-pressed',p===(side==='player'?selectedPlayer:selectedCpu));
     });
   }
-  el.playerPreview.innerHTML=previewHTML(selectedPlayer,'1P');
-  el.cpuPreview.innerHTML=previewHTML(selectedCpu,'CPU');
+  el.playerPreview.innerHTML=previewHTML(selectedPlayer,online?'P1':'1P');
+  el.cpuPreview.innerHTML=previewHTML(selectedCpu,online?'P2':'CPU');
   if(gameState==='select'&&!matchStarting)previewFighters();
 }
 function renderOptions(){
@@ -1312,7 +1416,8 @@ async function preloadBapu(){
 }
 
 async function startMatch(){
-  if (matchStarting) return;
+  if (matchStarting || (room && room.phase!=='loading')) return;
+  const session=room;
   matchStarting = true;
   try {
     closeHelp();
@@ -1379,8 +1484,8 @@ async function startMatch(){
     if(summon)await preloadBapu();
     if(electronics)jhatkaKit??=await preloadJhatka(THREE,loadCharacterGltfWithTimeout,audioCtx);
     [playerFighter, cpuFighter, announcer] = await Promise.all([
-      loadRiggedFighter(selectedPlayer, 'left'),
-      loadRiggedFighter(selectedCpu, 'right'),
+      loadRiggedFighter(player, 'left'),
+      loadRiggedFighter(cpu, 'right'),
       calls
     ]);
     if (!playerFighter || !cpuFighter) {
@@ -1400,19 +1505,31 @@ async function startMatch(){
     }
     if(domain)await warmSuperKit(THREE,scene,camera,renderer,campusKit.root);
     if(electronics)await warmJhatka(THREE,scene,camera,renderer,jhatkaKit,[playerFighter,cpuFighter]);
+    if(session!==room)throw new Error('Friend disconnected.');
+    if(session&&(!playerFighter.userData.rigged||!cpuFighter.userData.rigged)){
+      throw new Error('Both fighter models must load for online play. Please retry.');
+    }
     $('player-face').src=selectedPlayer.portrait;
     $('cpu-face').src=selectedCpu.portrait;
     $('player-name').textContent = selectedPlayer.name.toUpperCase();
     $('cpu-name').textContent = selectedCpu.name.toUpperCase();
     playerFighter.userData.meter=50;
     cpuFighter.userData.meter=50;
+    if(session){
+      session.loaded=true;
+      $('pick-hint').textContent='Waiting for the other arena to load…';
+      if(session.host)enterOnlineArena();
+      else session.transport.send({type:'loaded',match:session.match});
+      return;
+    }
     round.reset(1);
     updateHUD();
     cpuFighter.userData.aiThink=difficulties[difficultyKey].opener;
     showScreen('fight');
     updateCamera(0,true);
   } catch (err) {
-    console.error('Scottish Showdown: failed to start match', err);
+    if(session===room&&room)leaveRoom();
+    console.error('Scottish Showdown: failed to start match',err);
     // Leave the game in a safe, selectable state and surface the error.
     try { if (playerFighter) disposeFighter(playerFighter); } catch (disposeErr) { console.error(disposeErr); }
     try { if (cpuFighter) disposeFighter(cpuFighter); } catch (disposeErr) { console.error(disposeErr); }
@@ -1428,7 +1545,7 @@ async function startMatch(){
     showToast((err && err.message) ? `Match could not start: ${err.message}` : 'Match could not start. Please try again.', 3200);
   } finally {
     matchStarting = false;
-    el.select.inert=false;
+    el.select.inert=room?.phase==='loading';
     el.fightButton.disabled = false;
     el.fightButton.textContent = 'Fight!';
   }
@@ -1451,8 +1568,9 @@ function updateHUD(){
   };
   if(hudState.ph!==p.health||hudState.pm!==p.meter){
     bars('player',p);
-    el.touch.classList.toggle('charged',p.meter>=100);
+
   }
+  el.touch.classList.toggle('charged',(room&&!room.host?c:p).meter>=100);
   if(hudState.ch!==c.health||hudState.cm!==c.meter)bars('cpu',c);
   if(hudState.player!==roundPlayer||hudState.cpu!==roundCpu){
     $('player-score').textContent=roundPlayer;
@@ -1498,14 +1616,13 @@ function requestStrike(f,action){
   return true;
 }
 
-function handlePlayerPunchInput(f){
+function handlePlayerPunchInput(f,input=localMovement()){
   const u=f.userData;
   if(!u.mixer.animationController.actions.uppercut||u.jumpState!=='grounded')return setAction(f,'punch');
   const recent=u.action==='idle'&&gameTime<u.punchUntil;
   const previous=u.queue?.at(-1)??(recent?u.lastResolvedPunch:u.action);
-  const low=keys.has('s')||keys.has('arrowdown')||u.crouching;
-  const toward=rivalOf(f).position.x>f.position.x
-    ? keys.has('d')||keys.has('arrowright') : keys.has('a')||keys.has('arrowleft');
+  const low=input.down||u.crouching;
+  const toward=rivalOf(f).position.x>f.position.x?input.right:input.left;
   let action='punch';
   if(previous==='lowJab'||previous==='cross')action='uppercut';
   else if(previous==='punch'||previous==='forwardPunch')action='cross';
@@ -1514,19 +1631,18 @@ function handlePlayerPunchInput(f){
   return requestStrike(f,action);
 }
 
-function handlePlayerAttackInput(f,action){
-  if(action==='punch')return handlePlayerPunchInput(f);
+function handlePlayerAttackInput(f,action,input=localMovement()){
+  if(action==='punch')return handlePlayerPunchInput(f,input);
   if(action!=='kick')return setAction(f,action);
   if(f.userData.rigged){
-    const dir=Math.sign(cpuFighter.position.x-f.position.x);
-    const toward=dir>0 ? keys.has('d')||keys.has('arrowright') : keys.has('a')||keys.has('arrowleft');
+    const toward=rivalOf(f).position.x>f.position.x?input.right:input.left;
     if(f.userData.jumpState==='anticipation'&&f.userData.action==='idle'){
       // A quick Jump + Kick should extend the leg after the feet leave the floor.
       f.userData.kickOnTakeoff=true;
       return true;
     }
     if(f.userData.jumpState==='airborne')action='airKick';
-    else if(keys.has('s')||keys.has('arrowdown'))action='sweep';
+    else if(input.down)action='sweep';
     else if(toward)action='flyingKick';
   }
   return requestStrike(f,action);
@@ -1589,7 +1705,10 @@ function setAction(f,action,followup=false){
   if(['grab','sweep','flyingKick'].includes(action)&&u.jumpState!=='grounded')return false;
   const clip=attackClip(u,action);
   if(!u.mixer.animationController.actions[clip])return false;
-  if(action==='super'&&u.meter<100){showToast('SHAKTI METER NOT FULL');return false}
+  if(action==='super'&&u.meter<100){
+    if(f===(room&&!room.host?cpuFighter:playerFighter))showToast('SHAKTI METER NOT FULL');
+    return false;
+  }
   if(!followup)u.queue=[];
   u.chainLength=followup?u.chainLength+1:1;
   const length=durations[clip]??u.mixer.animationController.actions[clip].getClip().duration;
@@ -1701,7 +1820,7 @@ function dealDamage(f,target,data,height,amount=data.damage,finisher=false){
   const heavy=launch||sweep||damage>=12||(data===strikes.grab&&grapple?.landings===THROW_COUNT);
   if(!blocked){
     u.meter=Math.min(100,u.meter+data.meter);
-    if(f===cpuFighter && u.meter===100)u.queue=[];
+    if(!room&&f===cpuFighter && u.meter===100)u.queue=[];
     v.hitFlash=.14;
     // A trapped fighter already has a fall authored to the meteor's path.
     if(!grapple&&v.action!=='churaToss'){
@@ -1881,7 +2000,7 @@ function disposeSuperSequence(){
 }
 window.addEventListener('pagehide',event=>{
   stopAnnouncement();
-  if(!event.persisted)disposeSuperSequence();
+  if(!event.persisted){room?.transport.destroy();disposeSuperSequence();}
 });
 function startCharacterSuper(owner,target){
   const {superKey:key,superName:name}=owner.userData.profile;
@@ -2092,7 +2211,7 @@ function moveFighter(f,dt){
   const dx=rivalOf(f).position.x-f.position.x;
   const toward=dx*u.move>0;
   const pace=toward?durations.walkForward:durations.walkBackward;
-  const speed=WALK_STRIDE/pace*(cpu&&difficultyKey!=='hard'?.92:1);
+  const speed=WALK_STRIDE/pace*(cpu&&!room&&difficultyKey!=='hard'?.92:1);
   const limit=toward&&Math.abs(dx)<=FIGHTER_SEPARATION+.002;
   // Do not creep into the rival while grounded; settle to idle at the guard.
   if(limit){u.walkSpeed=0;return;}
@@ -2105,24 +2224,23 @@ function moveFighter(f,dt){
   f.position.x=clampLane(before+u.walkSpeed*dt);
   if(before===f.position.x)u.walkSpeed=0;
 }
-function playerInput(dt){
-  if(!playerFighter)return;
-  // A direction held before control opened (select screen, loading, round
-  // intro, super or pause) is picked up here without a new key press.
-  for(const k of movementKeys)if(heldKeys.has(k))keys.add(k);
-  const f=playerFighter,u=f.userData;
-  // K during a jump extends the leg without cancelling directional input.
+function localMovement(){
+  return movement(movementMask(keys,joystickWantsBlock()));
+}
+function playerInput(dt,f=playerFighter,input=null){
+  if(!f)return;
+  if(!input){
+    for(const k of movementKeys)if(heldKeys.has(k))keys.add(k);
+    input=localMovement();
+  }
+  const u=f.userData;
+  const {left,right,down,jump:up,block}=input;
   if(u.action!=='idle' && u.action!=='airKick'){
-    if(rising(u))u.blocking=keys.has('shift')||joystickWantsBlock();
+    if(rising(u))u.blocking=block;
     u.move=0;
     return;
   }
-  const left=keys.has('a')||keys.has('arrowleft');
-  const right=keys.has('d')||keys.has('arrowright');
-  const down=keys.has('s')||keys.has('arrowdown');
-  const up=keys.has('w')||keys.has('arrowup');
-
-  u.blocking=(keys.has('shift')||joystickWantsBlock())&&u.jumpState==='grounded';
+  u.blocking=block&&u.jumpState==='grounded';
   u.crouching=down&&!u.blocking&&u.jumpState==='grounded';
   let move=0;
   if(left&&!right)move=-1;
@@ -2342,6 +2460,7 @@ function animateModel(f,time,dt){
   u.shadow.scale.set(.95,1.88,1);
 }
 function scheduleRoundTransition(){
+  if(room)return; // Online rounds can advance only on the host's shared steps.
   clearTimeout(roundTransitionTimer);
   roundTransitionTimer=window.setTimeout(()=>{
     roundTransitionTimer=null;
@@ -2431,8 +2550,10 @@ function finishMatch(){
   el.hud.classList.add('hidden');
   el.touch.classList.add('hidden');
   el.banner.classList.add('hidden');
-  const won=roundPlayer>roundCpu;
-  const champion=won?selectedPlayer:selectedCpu;
+  const p1Won=roundPlayer>roundCpu;
+  const won=room&&!room.host?!p1Won:p1Won;
+  const champion=p1Won?selectedPlayer:selectedCpu;
+  if(room)room.phase='results';
   const sweep=roundPlayer+roundCpu===2;
   const seconds=Math.ceil(round.seconds);
   const knockout=Math.min(playerFighter.userData.health,cpuFighter.userData.health)<=0;
@@ -2449,84 +2570,36 @@ function finishMatch(){
   $('result-cpu-score').textContent=roundCpu;
   $('result-player-name').textContent=selectedPlayer.name;
   $('result-cpu-name').textContent=selectedCpu.name;
-  $('result-cpu-label').textContent='CPU · '+difficultyKey;
+  $('result-player-label').textContent=room?(room.host?'P1 · You':'P1'):'1P';
+  $('result-cpu-label').textContent=room?(room.host?'P2':'P2 · You'):'CPU · '+difficultyKey;
   el.result.classList.remove('hidden');
   $('rematch-button').focus({preventScroll:true});
   renderRequested=true;
 }
-let onlineStateTimer = 0, onlineInputTimer = 0;
-let onlinePrevInput = {};
-function captureInput(){
-  return {
-    left: keys.has('a') || keys.has('arrowleft'),
-    right: keys.has('d') || keys.has('arrowright'),
-    down: keys.has('s') || keys.has('arrowdown'),
-    jump: keys.has('w') || keys.has('arrowup'),
-    block: keys.has('shift'),
-    light: keys.has('j'),
-    heavy: keys.has('k'),
-    super: keys.has('l') || keys.has(' '),
-    grab: keys.has('i')
-  };
+function localTap(action){
+  if(inputLocked())return;
+  if(room)room.duel.input(movementMask(keys,joystickWantsBlock()),action);
+  else handlePlayerAttackInput(playerFighter,action);
 }
-function applyFighterState(f, s){
-  if(!f||!s)return;
-  const u=f.userData;
-  f.position.x=s.x; f.position.y=s.y;
-  u.walkSpeed=s.vx; u.facing=s.facing; f.rotation.y=u.facing*Math.PI/2;
-  u.health=s.hp; u.meter=s.shakti; u.blocking=s.blocking; u.crouching=s.crouching; u.jumpState=s.jumpState;
-  u.action=s.anim; u.actionElapsed=s.actionElapsed; u.actionTime=s.hitstun;
-}
-function onlineCpuStep(dt){
-  if(!cpuFighter)return;
-  const input=onlineRemoteInput||{};
-  const f=cpuFighter,u=f.userData;
-  if(u.action!=='idle' && u.action!=='airKick'){ u.move=0; u.blocking=!!input.block && u.jumpState==='grounded'; }
-  else {
-    const left=!!input.left, right=!!input.right, down=!!input.down, up=!!input.jump;
-    u.blocking=!!input.block && u.jumpState==='grounded';
-    u.crouching=down && !u.blocking && u.jumpState==='grounded';
-    let move=0;
-    if(left&&!right)move=-1; else if(right&&!left)move=1;
-    if(up && u.jumpState==='grounded' && u.action==='idle' && !u.blocking && !u.crouching){ beginFighterJump(f,(right?1:0)-(left?1:0)); }
-    if(u.jumpState==='anticipation'&&move)u.jumpDirection=move;
-    const canMove=!u.blocking&&!u.crouching&&u.jumpState!=='anticipation';
-    u.move=canMove?move:0;
-    moveFighter(f,dt);
+
+function simulateDuel(dt,p1,p2,taps){
+  if(room?.phase!=='fight'||paused)return;
+  for(const [action,mask,side] of taps){
+    if(inputLocked()||grapple)break;
+    const f=side?cpuFighter:playerFighter, input=movement(mask);
+    if(action==='jump')beginFighterJump(f,Number(input.right)-Number(input.left));
+    else handlePlayerAttackInput(f,action,input);
   }
-  if(input.light && !onlinePrevInput.light) setAction(f,'punch');
-  if(input.heavy && !onlinePrevInput.heavy) setAction(f,'kick');
-  if(input.super && !onlinePrevInput.super) setAction(f,'super');
-  if(input.grab && !onlinePrevInput.grab) setAction(f,'grab');
-  onlinePrevInput={...input};
+  const freeze=Math.min(hitStop,dt);
+  hitStop-=freeze;
+  dt-=freeze;
+  if(!dt)return;
+  gameTime+=dt;
+  updateEffects(dt);
+  updateGame(dt,gameTime,p1,p2);
 }
-function serializeFighter(f){
-  const u=f.userData;
-  return {x:f.position.x,y:f.position.y,vx:u.walkSpeed||0,facing:u.facing,anim:u.action,actionElapsed:u.actionElapsed,hp:u.health,shakti:u.meter,hitstun:u.actionTime,grounded:u.jumpState==='grounded',jumpState:u.jumpState,blocking:u.blocking,crouching:u.crouching};
-}
-function onlineSendState(){
-  if(!onlineManager||onlineRole!=='host'||!playerFighter||!cpuFighter)return;
-  onlineManager.sendState({
-    roundTimer, roundPlayer, roundCpu, roundNumber, matchOver, paused,
-    player: serializeFighter(playerFighter),
-    cpu: serializeFighter(cpuFighter)
-  });
-}
-function updateGame(dt,time){
+function updateGame(dt,time,p1=null,p2=null){
   if(gameState!=='fight'||!playerFighter||!cpuFighter)return;
-  if(onlineMode && onlineRole==='guest'){
-    if(onlineRemoteState){
-      roundTimer=onlineRemoteState.roundTimer; roundPlayer=onlineRemoteState.roundPlayer; roundCpu=onlineRemoteState.roundCpu; roundNumber=onlineRemoteState.roundNumber; matchOver=onlineRemoteState.matchOver;
-      applyFighterState(playerFighter, onlineRemoteState.cpu);
-      applyFighterState(cpuFighter, onlineRemoteState.player);
-    }
-    onlineInputTimer += dt;
-    if(onlineInputTimer >= 1/30){ onlineInputTimer=0; if(onlineManager) onlineManager.sendInput(captureInput()); }
-    animateModel(playerFighter,time,dt);
-    animateModel(cpuFighter,time,dt);
-    updateHUD();
-    return;
-  }
   if(paused)return;
   round.tick(dt);
   if(roundTimer>0){
@@ -2534,7 +2607,7 @@ function updateGame(dt,time){
     animateModel(playerFighter,time,dt);
     animateModel(cpuFighter,time,dt);
     if(matchOver && roundTimer>verdictTime && roundTimer-dt<=verdictTime){
-      const won=roundPlayer>roundCpu;
+      const won=room&&!room.host?roundCpu>roundPlayer:roundPlayer>roundCpu;
       round.announce(won?'YOU WIN!':'YOU LOSE',won?'win':'loss',verdictTime-.05);
     }
     roundTimer=Math.max(0,roundTimer-dt);
@@ -2552,8 +2625,9 @@ function updateGame(dt,time){
     return;
   }
   if(!grapple&&!activeSuperSequence){
-    if(onlineMode && onlineRole==='host'){ playerInput(dt); onlineCpuStep(dt); }
-    else { playerInput(dt); cpuAI(dt); }
+    playerInput(dt,playerFighter,p1);
+    if(p2)playerInput(dt,cpuFighter,p2);
+    else cpuAI(dt);
   }
   if(activeSuperSequence?.clipAt)prepareSignature(activeSuperSequence,dt);
   animateModel(playerFighter,time,dt);
@@ -2595,7 +2669,6 @@ function updateGame(dt,time){
     }
   }
   updateHUD();
-  if(onlineMode && onlineRole==='host'){ onlineStateTimer += dt; if(onlineStateTimer >= .04){ onlineStateTimer=0; onlineSendState(); } }
 }
 function updateCamera(dt,snap=false){
   if(gameState!=='fight'||!playerFighter||!cpuFighter)return;
@@ -2668,16 +2741,22 @@ function frame(t){
   lastTime=t;
   const live=gameState==='fight'&&!paused&&el.result.classList.contains('hidden');
   if(live){
-    const freeze=Math.min(hitStop,dt);
-    hitStop-=freeze;
-    // Substep dropped frames so limbs cannot skip over a contact pose.
-    let remaining=dt-freeze;
-    while(remaining>1e-6 && !hitStop){
-      const step=Math.min(remaining,1/30);
-      gameTime+=step;
-      updateEffects(step);
-      updateGame(step,time);
-      remaining-=step;
+    if(room){
+      if(!inputLocked())for(const k of movementKeys)if(heldKeys.has(k))keys.add(k);
+      room.duel.input(inputLocked()?0:movementMask(keys,joystickWantsBlock()));
+      room.duel.advance(dt);
+    }else{
+      const freeze=Math.min(hitStop,dt);
+      hitStop-=freeze;
+      // Substep dropped frames so limbs cannot skip over a contact pose.
+      let remaining=dt-freeze;
+      while(remaining>1e-6 && !hitStop){
+        const step=Math.min(remaining,1/30);
+        gameTime+=step;
+        updateEffects(step);
+        updateGame(step,time);
+        remaining-=step;
+      }
     }
     updateCamera(dt);
     updateStageAmbient(time);
@@ -2717,13 +2796,21 @@ function frame(t){
 }
 requestAnimationFrame(frame);
 
-function setPause(value){
+function setPause(value,fromPeer=false){
   if(activeSuperSequence||matchOver||gameState!=='fight')return;
+  if(room){
+    if(room.host||!fromPeer)room.transport.send({type:'pause',match:room.match,value});
+    if(!room.host&&!fromPeer)return;
+    room.duel.clear();
+    if(!value&&!el.help.classList.contains('hidden')){
+      resumeAfterHelp=false;closeHelp();
+    }
+  }
   if(value){
     resetTouchInput();
     stopAnnouncement();
     $('pause-round').textContent=round.title;
-    $('pause-mode').textContent=difficultyKey;
+    $('pause-mode').textContent=room?'Online':difficultyKey;
   }
   if(value&&roundTransitionTimer!==null){clearTimeout(roundTransitionTimer);roundTransitionTimer=null;}
   paused=value;
@@ -2755,16 +2842,30 @@ function closeHelp(){
 document.querySelectorAll('[data-picker]').forEach(b=>b.addEventListener('click',()=>setPicker(b.dataset.picker)));
 $('start-button').addEventListener('click',()=>{renderRoster();renderOptions();showScreen('select')});
 $('how-button').addEventListener('click',openHelp);$('select-help').addEventListener('click',openHelp);$('close-help').addEventListener('click',closeHelp);
-$('back-start').addEventListener('click',()=>showScreen('start'));
-$('fight-button').addEventListener('click',()=>{ startMatch(); });
-$('friend-button').addEventListener('click',()=>{ openOnlineLobby(); });
-$('close-lobby-button').addEventListener('click',()=>{ closeOnlineLobby(); });
-$('create-room-button').addEventListener('click',()=>{ createRoom(); });
-$('join-now-button').addEventListener('click',()=>{ joinRoom(el.roomInput.value.trim().toUpperCase()); });
-if($('back-lobby-button')) $('back-lobby-button').addEventListener('click',()=>{ closeOnlineLobby(); });
-if($('copy-code-button')) $('copy-code-button').addEventListener('click',()=>{ navigator.clipboard?.writeText(onlineCode); });
-if($('share-whatsapp-button')) $('share-whatsapp-button').addEventListener('click',()=>{ const url=location.origin+location.pathname+'?room='+onlineCode; const text=encodeURIComponent('Join my Scottish Showdown room! Code: '+onlineCode+' '+url); window.open('https://wa.me/?text='+text,'_blank'); });
-$('ready-button').addEventListener('click',()=>{ if(!onlineManager) return; const meHost=onlineRole==='host'; const nowReady = meHost ? !onlineReady.host : !onlineReady.guest; if(meHost) onlineReady.host=nowReady; else onlineReady.guest=nowReady; onlineManager.send({type:'SET_READY',ready:nowReady}); if(el.readyButton) el.readyButton.textContent = nowReady ? 'CANCEL READY' : 'READY'; renderOnlineReady(); if(onlineRole==='host' && onlineReady.host && onlineReady.guest) startOnlineMatch(); });
+$('back-start').addEventListener('click',()=>room?leaveRoom():showScreen('start'));
+el.fightButton.addEventListener('click',()=>{if(!room)startMatch()});
+el.friendButton.addEventListener('click',openOnlineLobby);
+el.createRoomButton.addEventListener('click',()=>connectRoom(true));
+el.joinNowButton.addEventListener('click',()=>connectRoom(false));
+el.roomInput.addEventListener('keydown',e=>{if(e.key==='Enter')connectRoom(false)});
+el.backLobbyButton.addEventListener('click',()=>leaveRoom());
+el.onlineLobby.addEventListener('cancel',e=>{e.preventDefault();leaveRoom()});
+el.copyCodeButton.addEventListener('click',async()=>{
+  if(!room)return;
+  try{
+    await navigator.clipboard.writeText(room.code);
+    el.waitingText.textContent='Code copied! Waiting for your friend…';
+  }catch{el.waitingText.textContent='Share the code above with your friend.'}
+});
+el.shareWhatsappButton.addEventListener('click',()=>{
+  if(!room)return;
+  const base=androidApp?document.querySelector('link[rel=canonical]').href:location.origin+location.pathname;
+  const url=base+'?room='+room.code;
+  const text=encodeURIComponent('Join my Scottish Showdown room! Code: '+room.code+' '+url);
+  if(androidApp)location.href='https://wa.me/?text='+text;
+  else window.open('https://wa.me/?text='+text,'_blank','noopener');
+});
+el.readyButton.addEventListener('click',toggleReady);
 document.querySelectorAll('[data-difficulty]').forEach(b=>b.addEventListener('click',()=>{difficultyKey=b.dataset.difficulty;renderOptions()}));
 $('pause-button').addEventListener('click',()=>setPause(true));$('resume-button').addEventListener('click',()=>setPause(false));
 $('pause-help').addEventListener('click',openHelp);
@@ -2782,10 +2883,12 @@ $('graphics-button').addEventListener('click',({currentTarget:button})=>{
   fastRenderFrames=slowRenderFrames=0;
   applyRenderQuality();
 });
-$('quit-button').addEventListener('click',()=>{setPause(false);disposeSuperSequence();audience?.clearWinner();el.result.classList.add('hidden');showScreen('select');renderOptions()});
-$('rematch-button').addEventListener('click',()=>{el.result.classList.add('hidden');if(onlineMode&&onlineManager)onlineManager.send({type:'rematch'});startMatch()});
-$('result-select-button').addEventListener('click',()=>{disposeSuperSequence();audience?.clearWinner();el.result.classList.add('hidden');showScreen('select');renderOptions()});
-
+$('quit-button').addEventListener('click',()=>returnToRoster());
+$('rematch-button').addEventListener('click',()=>{
+  if(room)returnToRoster(true);
+  else {el.result.classList.add('hidden');startMatch()}
+});
+$('result-select-button').addEventListener('click',()=>returnToRoster());
 // Start jumps on the press edge so a short tap between two frames is
 // still a jump. Direction can change during the preparation crouch.
 function holdKey(key){
@@ -2793,14 +2896,32 @@ function holdKey(key){
   keys.add(key);
   if(!grapple&&(key==='w'||key==='arrowup')){
     const direction=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));
-    beginFighterJump(playerFighter,direction);
+    if(room)localTap('jump');else beginFighterJump(playerFighter,direction);
   }
 }
 const keyAliases={' ':'space'};
 window.addEventListener('keydown',e=>{
-  if(el.notice.open)return;
+  if(el.notice.open||el.onlineLobby.open)return;
   const k=keyAliases[e.key]||e.key.toLowerCase();
-  if(k==='space'&&e.target.closest?.('.overlay button'))return;
+  if(k==='space'&&e.target.closest?.('.overlay button, #select-screen button'))return;
+  if(room&&gameState==='select'&&el.help.classList.contains('hidden')){
+    if(room.phase!=='picking')return;
+    if(k==='escape'){leaveRoom();return;}
+    if(k.startsWith('arrow')){
+      e.preventDefault();
+      cycleFighter(room.host?'player':'cpu',k==='arrowleft'||k==='arrowup'?-1:1);
+      return;
+    }
+    if(k==='enter'){
+      if(e.target.tagName!=='BUTTON'||e.target.matches('.roster-card')){
+        e.preventDefault();
+        if(!e.repeat)toggleReady();
+      }
+      return;
+    }
+    if(k==='?'||k==='/')openHelp();
+    return;
+  }
   if(['arrowleft','arrowright','arrowup','arrowdown',' '].includes(e.key.toLowerCase()))e.preventDefault();
   // Remember holds from menus, loading and round intros so a direction held
   // before FIGHT moves at once. New presses during a super or pause stay ignored.
@@ -2827,12 +2948,15 @@ window.addEventListener('keydown',e=>{
   }
   if(inputLocked())return;
   if(!keys.has(k)&&!e.repeat){
-    if(k==='j')handlePlayerPunchInput(playerFighter);if(k==='k')handlePlayerAttackInput(playerFighter,'kick');if(k==='i')setAction(playerFighter,'grab');if(k==='l'||k==='space')setAction(playerFighter,'super');
+    if(k==='j')localTap('punch');
+    if(k==='k')localTap('kick');
+    if(k==='i')localTap('grab');
+    if(k==='l'||k==='space')localTap('super');
   }
   if(!e.repeat)holdKey(k);
 });
 window.addEventListener('keyup',e=>{const k=keyAliases[e.key]||e.key.toLowerCase();heldKeys.delete(k);keys.delete(k)});
-function clearInput(){resetTouchInput();heldKeys.clear();keys.clear();}
+function clearInput(){resetTouchInput();heldKeys.clear();keys.clear();room?.duel?.input(0);}
 window.addEventListener('blur',clearInput);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput();});
 // Mobile controls: momentary directional keys and action buttons.
@@ -2847,8 +2971,9 @@ const joystickKnob=joystickPad.querySelector('.joystick-knob');
 const actionPointers=new Map();
 function joystickWantsBlock(){
   if(joystick.x===0||joystick.y<0)return false;
-  const away=joystick.x*(cpuFighter.position.x-playerFighter.position.x)<0;
-  const rival=cpuFighter.userData;
+  const self=room&&!room.host?cpuFighter:playerFighter;
+  const away=joystick.x*(rivalOf(self).position.x-self.position.x)<0;
+  const rival=rivalOf(self).userData;
   // Backpedal on open ground, guard through an attack, or hold down-back.
   return away && (joystick.y>0 || !!strikes[rival.action] || rival.meter>=100);
 }
@@ -2924,7 +3049,7 @@ function endTouch(e){
 }
 for(const type of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(type,endTouch);
 for(const button of el.touch.querySelectorAll('[data-action]')){
-  const activate=()=>{if(!inputLocked())handlePlayerAttackInput(playerFighter,button.dataset.action);};
+  const activate=()=>localTap(button.dataset.action);
   button.addEventListener('pointerdown',e=>{
     if(e.button!==0||inputLocked())return;
     e.preventDefault();
