@@ -22,12 +22,15 @@ export class MultiplayerManager {
     this.peer = null;
     this.conn = null;
     this.onMessage = null;
-    this.onOpen = null;
+    this.onOpen = null;     // fired when the data channel opens
     this.onClose = null;
     this.onError = null;
     this.pingMs = 0;
     this._pingTimer = null;
     this._lastPing = 0;
+    this._openTimer = null;
+    this._opened = false;
+    this._openResolver = null;
   }
 
   async waitPeerJs() {
@@ -54,6 +57,7 @@ export class MultiplayerManager {
         if (this.conn) { try { conn.close(); } catch {} return; }
         this.conn = conn;
         this._wireConn(conn);
+        this._attachOpen(conn);
       });
     });
   }
@@ -66,20 +70,30 @@ export class MultiplayerManager {
     const suffix = Math.random().toString(36).slice(2, 8);
     this.peer = new window.Peer(peerId(code, suffix), { config: { iceServers } });
     return new Promise((resolve, reject) => {
+      let settled = false;
+      const fail = (err) => {
+        if (settled) return; settled = true;
+        clearTimeout(this._openTimer);
+        if (this.onError) this.onError(err);
+        reject(err);
+      };
       this.peer.on("open", () => {
         const conn = this.peer.connect(peerId(code), { reliable: true });
         this.conn = conn;
         this._wireConn(conn);
-        const timeout = setTimeout(() => {
-          if (!conn.open) { reject(new Error("timeout")); if (this.onError) this.onError(new Error("timeout")); }
-        }, 12000);
-        conn.on("open", () => { clearTimeout(timeout); resolve(); if (this.onOpen) this.onOpen(); });
+        this._openResolver = () => { if (!settled) { settled = true; resolve(); } };
+        // 10s open timeout
+        this._openTimer = setTimeout(() => {
+          if (!this._opened) fail(new Error("timeout"));
+        }, 10000);
+        this._attachOpen(conn);
       });
-      this.peer.on("error", (e) => { if (this.onError) this.onError(e); reject(e); });
+      this.peer.on("error", (e) => { fail(e); });
     });
   }
 
   _wireConn(conn) {
+    // Attach data handler immediately.
     conn.on("data", (data) => {
       if (data && data.type === "ping") { this.send({ type: "pong", t: data.t }); return; }
       if (data && data.type === "pong") {
@@ -88,9 +102,24 @@ export class MultiplayerManager {
       }
       if (this.onMessage) this.onMessage(data);
     });
-    conn.on("open", () => { if (this.onOpen) this.onOpen(); this._startPing(); });
     conn.on("close", () => { if (this.onClose) this.onClose(); this._stopPing(); });
     conn.on("error", (e) => { if (this.onError) this.onError(e); });
+  }
+
+  _attachOpen(conn) {
+    const handleOpen = () => {
+      if (this._opened) return;
+      this._opened = true;
+      if (this._openTimer) { clearTimeout(this._openTimer); this._openTimer = null; }
+      if (this._openResolver) { try { this._openResolver(); } catch {} this._openResolver = null; }
+      if (this.onOpen) this.onOpen();
+      this._startPing();
+    };
+    if (conn.open === true) {
+      setTimeout(handleOpen, 0);
+    } else {
+      conn.on("open", handleOpen);
+    }
   }
 
   _startPing() {
@@ -117,10 +146,13 @@ export class MultiplayerManager {
 
   destroy() {
     this._stopPing();
+    if (this._openTimer) { clearTimeout(this._openTimer); this._openTimer = null; }
     try { if (this.conn) this.conn.close(); } catch {}
     try { if (this.peer) this.peer.destroy(); } catch {}
     this.conn = null;
     this.peer = null;
     this.role = null;
+    this._opened = false;
+    this._openResolver = null;
   }
 }

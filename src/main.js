@@ -135,6 +135,8 @@ let onlineRole = null; // 'host' | 'guest'
 let onlineCode = '';
 let onlineGuestConnected = false;
 let onlineReady = { host: false, guest: false };
+let onlineHandshakeDone = false;
+let onlineHelloTimer = null;
 let onlineRemoteInput = { left:false, right:false, jump:false, block:false, light:false, heavy:false, super:false };
 let onlineRemoteState = null;
 let onlineInterp = null;
@@ -1094,19 +1096,31 @@ function openOnlineLobby(){
 function closeOnlineLobby(){
   try{el.onlineLobby.close();}catch{}
   if(onlineManager){onlineManager.destroy();onlineManager=null;}
-  onlineMode=false; onlineRole=null; onlineGuestConnected=false; onlineReady={host:false,guest:false};
+  if(onlineHelloTimer){clearTimeout(onlineHelloTimer);onlineHelloTimer=null;}
+  onlineMode=false; onlineRole=null; onlineGuestConnected=false; onlineReady={host:false,guest:false}; onlineHandshakeDone=false;
   if(el.createRoomView) el.createRoomView.hidden=false;
   if(el.roomCodeView) el.roomCodeView.hidden=true;
   if(el.onlineSelectView) el.onlineSelectView.hidden=true;
   showScreen('start');
 }
 function showOnlineSelect(){
+  showScreen('select');
   if(el.createRoomView) el.createRoomView.hidden=true;
   if(el.roomCodeView) el.roomCodeView.hidden=true;
   if(el.onlineSelectView) el.onlineSelectView.hidden=false;
   renderRoster(); setPicker(onlineRole==='host'?'player':'cpu'); renderOnlineReady();
 }
-function renderOnlineReady(){ if(el.readyStatus) el.readyStatus.textContent='Host: '+(onlineReady.host?'ready':'not ready')+' · Guest: '+(onlineReady.guest?'ready':'not ready'); }
+function renderOnlineReady(){
+  if(el.readyStatus){
+    const hostState=onlineReady.host?'READY ✓':'PICKING';
+    const guestState=onlineReady.guest?'READY ✓':'PICKING';
+    el.readyStatus.textContent='P1 Host: '+hostState+' · P2 Guest: '+guestState;
+  }
+  if(el.readyButton){
+    const mine = onlineRole==='host' ? onlineReady.host : onlineReady.guest;
+    el.readyButton.textContent = mine ? 'CANCEL READY' : 'READY';
+  }
+}
 async function createRoom(){
   const {MultiplayerManager, generateRoomCode}=await import('./net/multiplayerManager.js');
   onlineCode=generateRoomCode();
@@ -1114,9 +1128,10 @@ async function createRoom(){
   onlineManager.onMessage=handleOnlineMessage;
   onlineManager.onClose=()=>{ alert('Opponent Disconnected'); closeOnlineLobby(); };
   onlineManager.onError=(e)=>{ if(el.connectionStatus) el.connectionStatus.textContent='Connection error'; };
-  onlineManager.onOpen=()=>{ onlineGuestConnected=true; showOnlineSelect(); };
+  onlineManager.onOpen=()=>{ onlineGuestConnected=true; if(el.waitingText) el.waitingText.textContent='Friend connected! Waiting for handshake...'; };
   await onlineManager.createHost(onlineCode);
   onlineRole='host'; onlineReady={host:false,guest:false};
+  onlineHandshakeDone=false;
   if(el.roomCode) el.roomCode.textContent=onlineCode;
   if(el.createRoomView) el.createRoomView.hidden=true;
   if(el.roomCodeView) el.roomCodeView.hidden=false;
@@ -1132,27 +1147,61 @@ async function joinRoom(code){
   onlineManager=new MultiplayerManager();
   onlineManager.onMessage=handleOnlineMessage;
   onlineManager.onClose=()=>{ alert('Opponent Disconnected'); closeOnlineLobby(); };
-  onlineManager.onError=(e)=>{ if(el.connectionStatus) el.connectionStatus.textContent='Connection timed out'; };
+  onlineManager.onError=(e)=>{ if(el.connectionStatus) el.connectionStatus.textContent='Connection failed — retry'; };
   if(el.connectionStatus) el.connectionStatus.textContent='Connecting...';
   try{
     await onlineManager.joinGuest(code);
-    onlineCode=code; onlineRole='guest'; onlineReady={host:false,guest:false};
-    if(el.connectionStatus) el.connectionStatus.textContent='Connected!';
-    showOnlineSelect();
+      onlineCode=code; onlineRole='guest'; onlineReady={host:false,guest:false};
+    onlineHandshakeDone=false;
+    if(el.connectionStatus) el.connectionStatus.textContent='Connected! Waiting for host...';
+    // Send JOIN_HELLO with retries until acknowledged.
+    let attempts=0;
+    const sendHello=()=>{
+      if(onlineHandshakeDone) return;
+      if(attempts++>=10){ if(el.connectionStatus) el.connectionStatus.textContent='Connection failed — retry'; return; }
+      onlineManager.send({type:'JOIN_HELLO',version:'1.1.1'});
+      onlineHelloTimer=setTimeout(sendHello,500);
+    };
+    sendHello();
   }catch(e){
     if(el.connectionStatus) el.connectionStatus.textContent='Room not found or timed out';
   }
 }
 function handleOnlineMessage(msg){
   if(!msg||!msg.type)return;
-  if(msg.type==='select'){
+  if(msg.type==='JOIN_HELLO'){
+    // Host receives hello, closes modal, switches P2 to online, replies welcome.
+    if(onlineRole!=='host') return;
+    onlineHandshakeDone=true;
+    if(onlineHelloTimer){ clearTimeout(onlineHelloTimer); onlineHelloTimer=null; }
+    if(el.roomCodeView) el.roomCodeView.hidden=true;
+    if(el.createRoomView) el.createRoomView.hidden=true;
+    showOnlineSelect();
+    onlineManager.send({type:'JOIN_WELCOME',hostFighter:selectedPlayer.id,hostReady:onlineReady.host});
+    return;
+  }
+  if(msg.type==='JOIN_WELCOME'){
+    // Guest transitions to online character select.
+    if(onlineRole!=='guest') return;
+    onlineHandshakeDone=true;
+    if(onlineHelloTimer){ clearTimeout(onlineHelloTimer); onlineHelloTimer=null; }
+    const p=roster.find(x=>x.id===msg.hostFighter);
+    if(p) selectedPlayer=p;
+    onlineReady.host=!!msg.hostReady;
+    if(el.connectionStatus) el.connectionStatus.textContent='Connected!';
+    showOnlineSelect();
+    renderRoster(); renderOnlineReady();
+    return;
+  }
+  if(msg.type==='select' || msg.type==='SELECT_FIGHTER'){
     const p=roster.find(x=>x.id===msg.id);
     if(onlineRole==='host'){ if(p)selectedCpu=p; }
     else { if(p)selectedPlayer=p; }
     renderRoster(); renderOnlineReady();
   }
-  if(msg.type==='ready'){
-    if(onlineRole==='host') onlineReady.guest=true; else onlineReady.host=true;
+  if(msg.type==='ready' || msg.type==='SET_READY'){
+    const ready = msg.ready !== undefined ? !!msg.ready : true;
+    if(onlineRole==='host') onlineReady.guest=ready; else onlineReady.host=ready;
     renderOnlineReady();
     if(onlineRole==='host' && onlineReady.host && onlineReady.guest) startOnlineMatch();
   }
@@ -1160,6 +1209,7 @@ function handleOnlineMessage(msg){
     const p=roster.find(x=>x.id===msg.payload.player); const c=roster.find(x=>x.id===msg.payload.cpu);
     if(p)selectedPlayer=p; if(c)selectedCpu=c;
     onlineMode=true; onlineRole='guest';
+    try{el.onlineLobby.close();}catch{}
     startMatch();
   }
   if(msg.type==='input'){ onlineRemoteInput=msg.state||onlineRemoteInput; }
@@ -1172,6 +1222,7 @@ function handleOnlineMessage(msg){
 function startOnlineMatch(){
   if(!onlineManager)return;
   onlineMode=true; onlineRole='host'; onlineReady={host:true,guest:true};
+  try{el.onlineLobby.close();}catch{}
   onlineManager.send({type:'matchStart',payload:{player:selectedPlayer.id,cpu:selectedCpu.id}});
   // sync selections
   onlineManager.send({type:'select',id:selectedPlayer.id});
@@ -2713,7 +2764,7 @@ $('join-now-button').addEventListener('click',()=>{ joinRoom(el.roomInput.value.
 if($('back-lobby-button')) $('back-lobby-button').addEventListener('click',()=>{ closeOnlineLobby(); });
 if($('copy-code-button')) $('copy-code-button').addEventListener('click',()=>{ navigator.clipboard?.writeText(onlineCode); });
 if($('share-whatsapp-button')) $('share-whatsapp-button').addEventListener('click',()=>{ const url=location.origin+location.pathname+'?room='+onlineCode; const text=encodeURIComponent('Join my Scottish Showdown room! Code: '+onlineCode+' '+url); window.open('https://wa.me/?text='+text,'_blank'); });
-$('ready-button').addEventListener('click',()=>{ if(onlineManager){ onlineManager.send({type:'ready'}); if(onlineRole==='host')onlineReady.host=true; else onlineReady.guest=true; renderOnlineReady(); if(onlineRole==='host' && onlineReady.host && onlineReady.guest) startOnlineMatch(); } });
+$('ready-button').addEventListener('click',()=>{ if(!onlineManager) return; const meHost=onlineRole==='host'; const nowReady = meHost ? !onlineReady.host : !onlineReady.guest; if(meHost) onlineReady.host=nowReady; else onlineReady.guest=nowReady; onlineManager.send({type:'SET_READY',ready:nowReady}); if(el.readyButton) el.readyButton.textContent = nowReady ? 'CANCEL READY' : 'READY'; renderOnlineReady(); if(onlineRole==='host' && onlineReady.host && onlineReady.guest) startOnlineMatch(); });
 document.querySelectorAll('[data-difficulty]').forEach(b=>b.addEventListener('click',()=>{difficultyKey=b.dataset.difficulty;renderOptions()}));
 $('pause-button').addEventListener('click',()=>setPause(true));$('resume-button').addEventListener('click',()=>setPause(false));
 $('pause-help').addEventListener('click',openHelp);
