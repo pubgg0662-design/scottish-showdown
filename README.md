@@ -1,4 +1,4 @@
-# Scottish Showdown · Build 1.0.0
+# Scottish Showdown · Build 1.1.0
 
 A browser-playable 2.5D fighting game for the Scottish Public School, Katihar computer exhibition. The only arena is a fully modelled 3D school playground.
 
