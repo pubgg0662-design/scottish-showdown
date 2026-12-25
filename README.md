@@ -1,4 +1,4 @@
-# Scottish Showdown · Build 1.1.1
+# Scottish Showdown · Build 1.1.2
 
 Play online: https://pubgg0662-design.github.io/scottish-showdown/
 
@@ -128,4 +128,4 @@ Run `npm run test:e2e -- --workers=1` with Playwright Chromium installed. On Lin
 
 ## Scope
 
-The game supports local single-player CPU matches on one stylised playground. Each fighter has a signature super sequence. Online multiplayer, accounts, story mode and recorded teacher dialogue are outside this build.
+The game supports local single-player CPU matches on one stylised playground. Each fighter has a signature super sequence. Online 1v1 matches are available through the PLAY WITH A FRIEND button: create a room, share the 4-letter code (or a WhatsApp invite), and fight a friend over WebRTC with PeerJS. Accounts, story mode and recorded teacher dialogue are outside this build.

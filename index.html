@@ -18,7 +18,7 @@
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
   <!-- Bump this revision when publishing a new set of game files. -->
   <link rel="preload" href="./assets/fonts/bebas-neue.woff2" as="font" type="font/woff2" crossorigin />
-  <link id="game-styles" rel="stylesheet" href="./styles.css?v=20261225-1" />
+  <link id="game-styles" rel="stylesheet" href="./styles.css?v=20261225-2" />
 </head>
 <body>
   <dialog id="satire-notice" aria-labelledby="notice-title">
@@ -305,31 +305,35 @@
   </script>
   <dialog id="online-lobby" class="online-lobby">
     <div class="online-panel">
-      <h2>ONLINE 1v1</h2>
-      <div class="online-row">
-        <button id="create-room-button" class="friend-button">CREATE ROOM</button>
-        <button id="join-room-button" class="primary-button">JOIN ROOM</button>
-      </div>
-      <div id="create-room-view" hidden>
-        <p>Room code</p>
-        <div id="room-code" class="room-code">----</div>
-        <div class="online-row">
-          <button id="copy-code-button">Copy Code</button>
-          <button id="copy-link-button">Copy Invite Link</button>
+      <h2 class="online-title">PLAY WITH A FRIEND</h2>
+      <div class="online-tip"><span class="online-wifi" aria-hidden="true"></span> Tip: play on the same Wi-Fi for the least lag.</div>
+      <div class="online-box">
+        <div id="create-room-view">
+          <button id="create-room-button" class="online-host-btn">HOST A ROOM</button>
+          <p class="online-or">or enter your friend's room code</p>
+          <div class="online-join-row">
+            <input id="room-input" maxlength="4" placeholder="CODE" />
+            <button id="join-now-button" class="online-join-btn">JOIN</button>
+          </div>
+          <p id="connection-status" class="online-status-text">Enter a 4-character code.</p>
         </div>
-        <p id="waiting-text">Waiting for opponent...</p>
+        <div id="room-code-view" hidden>
+          <p class="online-label">ROOM CODE</p>
+          <div id="room-code" class="room-code">----</div>
+          <div class="online-share-row">
+            <button id="share-whatsapp-button" class="online-share-btn online-share-green">Share on WhatsApp</button>
+            <button id="copy-code-button" class="online-share-btn online-share-dark">Copy Code</button>
+          </div>
+          <p id="waiting-text" class="online-status"><span class="online-dot"></span> Waiting for your friend to join...</p>
+        </div>
+        <div id="online-select-view" hidden>
+          <p>Both players: choose your fighter and press Ready.</p>
+          <div id="ready-status">Host: not ready · Guest: not ready</div>
+          <button id="ready-button">Ready / Fight</button>
+        </div>
       </div>
-      <div id="join-room-view" hidden>
-        <input id="room-input" maxlength="4" placeholder="CODE" />
-        <button id="join-now-button">Join</button>
-        <p id="connection-status">Enter a 4-character code.</p>
-      </div>
-      <div id="online-select-view" hidden>
-        <p>Both players: choose your fighter and press Ready.</p>
-        <div id="ready-status">Host: not ready · Guest: not ready</div>
-        <button id="ready-button">Ready / Fight</button>
-      </div>
-      <button id="close-lobby-button">Close</button>
+      <button id="back-lobby-button" class="online-back-btn">BACK</button>
+      <button id="close-lobby-button" hidden>Close</button>
     </div>
   </dialog>
   <noscript>

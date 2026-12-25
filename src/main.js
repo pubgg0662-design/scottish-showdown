@@ -103,11 +103,11 @@ const el = {
   playerGrid:$('player-grid'), cpuGrid:$('cpu-grid'), playerPreview:$('player-preview'), cpuPreview:$('cpu-preview'),
   fightButton:$('fight-button'), touch:$('touch-controls'), banner:$('combat-banner'), toast:$('toast'),
   pause:$('pause-overlay'), result:$('result-overlay'), help:$('help-overlay'), notice:$('satire-notice'),
-  friendButton:$('friend-button'), onlineLobby:$('online-lobby'), createRoomButton:$('create-room-button'), joinRoomButton:$('join-room-button'),
-  createRoomView:$('create-room-view'), joinRoomView:$('join-room-view'), onlineSelectView:$('online-select-view'), roomCode:$('room-code'),
-  copyCodeButton:$('copy-code-button'), copyLinkButton:$('copy-link-button'), waitingText:$('waiting-text'), roomInput:$('room-input'),
+  friendButton:$('friend-button'), onlineLobby:$('online-lobby'), createRoomButton:$('create-room-button'),
+  createRoomView:$('create-room-view'), roomCodeView:$('room-code-view'), onlineSelectView:$('online-select-view'), roomCode:$('room-code'),
+  copyCodeButton:$('copy-code-button'), shareWhatsappButton:$('share-whatsapp-button'), waitingText:$('waiting-text'), roomInput:$('room-input'),
   joinNowButton:$('join-now-button'), connectionStatus:$('connection-status'), readyStatus:$('ready-status'), readyButton:$('ready-button'),
-  closeLobbyButton:$('close-lobby-button')
+  backLobbyButton:$('back-lobby-button'), closeLobbyButton:$('close-lobby-button')
 };
 
 let selectedPlayer = roster[0];
@@ -1082,20 +1082,30 @@ function showScreen(name){
 function openOnlineLobby(){
   onlineMode=true;
   if(el.onlineLobby.showModal)el.onlineLobby.showModal();
-  el.createRoomView.hidden=false; el.joinRoomView.hidden=true; el.onlineSelectView.hidden=true;
+  if(el.createRoomView) el.createRoomView.hidden=false;
+  if(el.roomCodeView) el.roomCodeView.hidden=true;
+  if(el.onlineSelectView) el.onlineSelectView.hidden=true;
+  if(el.connectionStatus) el.connectionStatus.textContent='Enter a 4-character code.';
   // Auto-fill from URL.
   const params=new URLSearchParams(location.search);
   const room=params.get('room');
-  if(room){ el.roomInput.value=room.toUpperCase(); showJoinView(); }
+  if(room){ if(el.roomInput) el.roomInput.value=room.toUpperCase(); }
 }
 function closeOnlineLobby(){
   try{el.onlineLobby.close();}catch{}
   if(onlineManager){onlineManager.destroy();onlineManager=null;}
   onlineMode=false; onlineRole=null; onlineGuestConnected=false; onlineReady={host:false,guest:false};
+  if(el.createRoomView) el.createRoomView.hidden=false;
+  if(el.roomCodeView) el.roomCodeView.hidden=true;
+  if(el.onlineSelectView) el.onlineSelectView.hidden=true;
   showScreen('start');
 }
-function showJoinView(){ el.createRoomView.hidden=true; el.joinRoomView.hidden=false; el.onlineSelectView.hidden=true; }
-function showOnlineSelect(){ el.createRoomView.hidden=true; el.joinRoomView.hidden=true; el.onlineSelectView.hidden=false; renderRoster(); setPicker(onlineRole==='host'?'player':'cpu'); renderOnlineReady(); }
+function showOnlineSelect(){
+  if(el.createRoomView) el.createRoomView.hidden=true;
+  if(el.roomCodeView) el.roomCodeView.hidden=true;
+  if(el.onlineSelectView) el.onlineSelectView.hidden=false;
+  renderRoster(); setPicker(onlineRole==='host'?'player':'cpu'); renderOnlineReady();
+}
 function renderOnlineReady(){ if(el.readyStatus) el.readyStatus.textContent='Host: '+(onlineReady.host?'ready':'not ready')+' · Guest: '+(onlineReady.guest?'ready':'not ready'); }
 async function createRoom(){
   const {MultiplayerManager, generateRoomCode}=await import('./net/multiplayerManager.js');
@@ -1107,9 +1117,14 @@ async function createRoom(){
   onlineManager.onOpen=()=>{ onlineGuestConnected=true; showOnlineSelect(); };
   await onlineManager.createHost(onlineCode);
   onlineRole='host'; onlineReady={host:false,guest:false};
-  el.roomCode.textContent=onlineCode;
-  el.createRoomView.hidden=false; el.joinRoomView.hidden=true; el.onlineSelectView.hidden=true;
-  if(el.waitingText) el.waitingText.textContent='Waiting for opponent...';
+  if(el.roomCode) el.roomCode.textContent=onlineCode;
+  if(el.createRoomView) el.createRoomView.hidden=true;
+  if(el.roomCodeView) el.roomCodeView.hidden=false;
+  if(el.onlineSelectView) el.onlineSelectView.hidden=true;
+  if(el.waitingText) el.waitingText.textContent='Waiting for your friend to join...';
+  // wire share whatsapp
+  if(el.shareWhatsappButton){ el.shareWhatsappButton.onclick=()=>{ const url=location.origin+location.pathname+'?room='+onlineCode; const text=encodeURIComponent('Join my Scottish Showdown room! Code: '+onlineCode+' '+url); window.open('https://wa.me/?text='+text,'_blank'); }; }
+  if(el.copyCodeButton){ el.copyCodeButton.onclick=()=>{ navigator.clipboard?.writeText(onlineCode); }; }
 }
 async function joinRoom(code){
   if(!code||code.length!==4){ if(el.connectionStatus) el.connectionStatus.textContent='Enter a 4-character code.'; return; }
@@ -2551,13 +2566,14 @@ function updateCamera(dt,snap=false){
   const left=extent(playerFighter),right=extent(cpuFighter);
   const mid=(left+right)*.5;
   const spread=Math.abs(left-right);
-  const jump=Math.max(0,...[playerFighter,cpuFighter].map(f=>{
+  let jump=0;
+  for(const f of [playerFighter,cpuFighter]){
     const u=f.userData;
-    if(u.action==='knockdown')return Math.max(0,f.position.y-.57);
-    if(u.jumpState!=='airborne')return 0;
-    // The knees tuck at the apex, so the head rises less than the soles.
-    return f.position.y*(u.action==='airKick'?.9:.8);
-  }));
+    let j=0;
+    if(u.action==='knockdown') j=Math.max(0,f.position.y-.57);
+    else if(u.jumpState==='airborne') j=f.position.y*(u.action==='airKick'?.9:.8);
+    if(j>jump)jump=j;
+  }
   const s=activeSuperSequence;
   const wide=Math.max((spread+2.22)/camera.aspect,3.35+spread*.165+jump*1.08);
   const shot=s?.frameCamera&&(!reducedMotion.matches||s.key==='gud-meteor'||multiHitSupers[s.key])
@@ -2614,7 +2630,8 @@ function frame(t){
     }
     updateCamera(dt);
     updateStageAmbient(time);
-    audience?.update(time,reducedMotion.matches);
+    // Throttle the 97-spectator crowd to every other frame to cut CPU cost.
+    if((shadowFrame & 1) === 0) audience?.update(time,reducedMotion.matches);
   }
   // Render continuously only during live combat. Menu and loading screens keep
   // the last scene frame, so their CPU/GPU time goes to asset loading instead.
@@ -2692,10 +2709,10 @@ $('fight-button').addEventListener('click',()=>{ startMatch(); });
 $('friend-button').addEventListener('click',()=>{ openOnlineLobby(); });
 $('close-lobby-button').addEventListener('click',()=>{ closeOnlineLobby(); });
 $('create-room-button').addEventListener('click',()=>{ createRoom(); });
-$('join-room-button').addEventListener('click',()=>{ showJoinView(); });
 $('join-now-button').addEventListener('click',()=>{ joinRoom(el.roomInput.value.trim().toUpperCase()); });
-$('copy-code-button').addEventListener('click',()=>{ navigator.clipboard?.writeText(onlineCode); });
-$('copy-link-button').addEventListener('click',()=>{ navigator.clipboard?.writeText(location.origin+location.pathname+'?room='+onlineCode); });
+if($('back-lobby-button')) $('back-lobby-button').addEventListener('click',()=>{ closeOnlineLobby(); });
+if($('copy-code-button')) $('copy-code-button').addEventListener('click',()=>{ navigator.clipboard?.writeText(onlineCode); });
+if($('share-whatsapp-button')) $('share-whatsapp-button').addEventListener('click',()=>{ const url=location.origin+location.pathname+'?room='+onlineCode; const text=encodeURIComponent('Join my Scottish Showdown room! Code: '+onlineCode+' '+url); window.open('https://wa.me/?text='+text,'_blank'); });
 $('ready-button').addEventListener('click',()=>{ if(onlineManager){ onlineManager.send({type:'ready'}); if(onlineRole==='host')onlineReady.host=true; else onlineReady.guest=true; renderOnlineReady(); if(onlineRole==='host' && onlineReady.host && onlineReady.guest) startOnlineMatch(); } });
 document.querySelectorAll('[data-difficulty]').forEach(b=>b.addEventListener('click',()=>{difficultyKey=b.dataset.difficulty;renderOptions()}));
 $('pause-button').addEventListener('click',()=>setPause(true));$('resume-button').addEventListener('click',()=>setPause(false));
