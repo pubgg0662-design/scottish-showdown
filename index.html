@@ -17,7 +17,7 @@
   <link rel="icon" href="data:," />
   <!-- Bump this revision when publishing a new set of game files. -->
   <link rel="preload" href="./assets/fonts/bebas-neue.woff2" as="font" type="font/woff2" crossorigin />
-  <link id="game-styles" rel="stylesheet" href="./styles.css?v=20261225-5" />
+  <link id="game-styles" rel="stylesheet" href="./styles.css?v=20261225-6" />
 </head>
 <body>
   <dialog id="rotate-phone" aria-labelledby="rotate-title" aria-describedby="rotate-tip">
@@ -123,6 +123,7 @@
     <div id="arena-backdrop"></div>
     <div id="arena-vignette"></div>
     <canvas id="game-canvas" aria-label="Scottish Showdown 3D fighting arena"></canvas>
+    <div id="fps-counter" class="fps-counter hidden" aria-hidden="true">60 FPS</div>
 
     <section id="start-screen" class="screen active">
       <div class="title-lockup">
@@ -130,7 +131,11 @@
         <h1><span data-text="SCOTTISH">SCOTTISH</span> <span data-text="SHOWDOWN">SHOWDOWN</span></h1>
         <div class="tagline">The staffroom rivalry</div>
         <button id="start-button" class="primary-button" disabled aria-busy="true">Loading game…</button>
-        <button id="how-button" class="text-button" disabled>How to play</button>
+        <div class="title-links">
+          <button id="how-button" class="text-button" disabled>How to play</button>
+          <button id="settings-button" class="text-button" disabled>Settings</button>
+          <button id="fullscreen-button" class="text-button" hidden>Fullscreen</button>
+        </div>
       </div>
     </section>
 
@@ -237,6 +242,10 @@
           <button id="graphics-button">
             <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17V21M7 21H17"/></svg>
             Graphics <b>Auto</b>
+          </button>
+          <button id="pause-settings">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7H14M18 7H20M4 17H10M14 17H20"/><circle cx="16" cy="7" r="2"/><circle cx="12" cy="17" r="2"/></svg>
+            Settings
           </button>
           <button id="pause-help">
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 6H17Q20 6 21 11L22 17Q22 22 16 16H8Q2 22 2 17L3 11Q4 6 7 6Z"/><path d="M6 11H10M8 9V13M15 12H15.1M18 10H18.1"/></svg>
@@ -403,6 +412,40 @@
         </div>
       </div>
       <button id="back-lobby-button" class="online-back-btn">BACK</button>
+    </div>
+  </dialog>
+  <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title">
+    <div class="settings-panel">
+      <h2 id="settings-title" class="online-title">Settings</h2>
+      <section class="settings-group">
+        <h3>Graphics quality</h3>
+        <div class="settings-options" role="group" aria-label="Graphics quality">
+          <button type="button" data-quality="high"><b>High</b><small>Full FX, up to 1.5× resolution, shadows and bloom</small></button>
+          <button type="button" data-quality="balanced"><b>Balanced · Smooth</b><small>1.0× cap, lighter FX, ground blob shadows</small></button>
+          <button type="button" data-quality="saver"><b>Power Saver</b><small>0.8× resolution, no shadows or bloom, still crowd</small></button>
+        </div>
+      </section>
+      <section class="settings-group">
+        <h3>Frame rate</h3>
+        <div class="settings-options settings-options--row" role="group" aria-label="Frame rate cap">
+          <button type="button" data-fps="60"><b>60 FPS</b></button>
+          <button type="button" data-fps="30"><b>30 FPS Stable</b></button>
+        </div>
+      </section>
+      <section class="settings-group">
+        <h3>Touch controls</h3>
+        <div class="settings-options settings-options--row" role="group" aria-label="Touch controls">
+          <button type="button" data-touch="auto"><b>Auto</b></button>
+          <button type="button" data-touch="on"><b>Always On</b></button>
+          <button type="button" data-touch="off"><b>Off</b></button>
+        </div>
+      </section>
+      <section class="settings-group">
+        <div class="settings-options settings-options--row">
+          <button type="button" data-show-fps aria-pressed="false"><b>Show FPS</b></button>
+        </div>
+      </section>
+      <button type="button" id="settings-close" class="online-back-btn">DONE</button>
     </div>
   </dialog>
   <noscript>

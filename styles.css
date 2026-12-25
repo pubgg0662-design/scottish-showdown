@@ -66,7 +66,8 @@ h1 span{display:block;position:relative;color:transparent;-webkit-text-stroke:.0
 h1 span::before{content:attr(data-text);position:absolute;inset:0;z-index:-1;color:#241319;-webkit-text-stroke:.09em #241319;text-shadow:0 .067em #8c3414}
 h1 span+span{background-image:linear-gradient(#f6ffff 5%,#afeaff 43%,#3ba8ff 63%,#2461d5 100%);-webkit-text-stroke:.009em #d2f0ff}
 h1 span+span::before{color:#0d193a;-webkit-text-stroke-color:#0d193a;text-shadow:0 .067em #153f8e}
-#how-button{margin-top:2.7vh}
+.title-links{display:flex;flex-wrap:wrap;justify-content:center;gap:.2em .5em;margin-top:2.2vh}
+.title-links .text-button{padding:.42em .72em}
 
 /* Fighter select */
 .select-nav{position:absolute;inset:2.5vh 2vw auto;display:flex;align-items:center;justify-content:space-between}
@@ -142,10 +143,10 @@ h2{font:400 clamp(24px,5vh,66px)/1.14 var(--display);letter-spacing:.045em;trans
 .health-track,.meter-track{background:#1f101ff2;border:2px solid #fff0bd;box-shadow:0 0 0 1px #261120c9,0 3px 7px #110b18a3;transform:skewX(-13deg);overflow:hidden}
 .right-hud .health-track,.power-cpu .meter-track{transform:skewX(13deg)}
 .health-track{height:clamp(12px,3.3vh,36px)}
-.health-fill,.meter-fill{height:100%;transition:width .13s ease-out}
+.health-fill,.meter-fill{height:100%;width:100%;transform-origin:0 50%;transform:scaleX(var(--fill,1));transition:transform .13s ease-out;will-change:transform}
 .health-fill{background:linear-gradient(#fff595,#ffce35 48%,#f49611 96%)}
 .health-fill.danger{background:linear-gradient(#ffba6b,#ff4a25 50%,#b40d19)}
-.right-hud .health-fill,.power-cpu .meter-fill{margin-left:auto}
+.right-hud .health-fill,.power-cpu .meter-fill{transform-origin:100% 50%}
 .power{position:absolute;bottom:0;left:0;width:34%;font:400 clamp(10px,2.1vh,23px) var(--display);letter-spacing:.11em}
 .power-cpu{left:auto;right:0;text-align:right}
 .power:before{content:'SHAKTI'}
@@ -563,15 +564,19 @@ body.android-app{
   .android-app .right-hud{grid-column:3}
   .android-app .meter-track{flex:1;margin:0;height:clamp(5px,1.46vh,12px)}
 }
-.android-joystick,.android-app .touch-movement{display:none}
-.android-app .touch-controls{
+/* One touch layout for the Android app and mobile browsers alike. */
+.touch-ui{--safe-x:max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))}
+.touch-ui #app{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.touch-ui.in-fight #app,.touch-ui .touch-controls,.touch-ui .touch-controls *{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.android-joystick,.touch-ui .touch-movement{display:none}
+.touch-ui .touch-controls{
   --stick:clamp(96px,min(23vw,31dvh),198px);
   --abtn:clamp(48px,min(11vw,15.5dvh),88px);
   --spacing:clamp(6px,1.9dvh,13px);
-  inset:auto max(4.5vw,var(--safe-x),20px) max(6.8dvh,env(safe-area-inset-bottom,0px),12px) max(6vw,var(--safe-x),24px);
+  inset:auto max(4.5vw,env(safe-area-inset-right,0px),20px) max(6.8dvh,env(safe-area-inset-bottom,0px),12px) max(6vw,env(safe-area-inset-left,0px),24px);
   align-items:center;touch-action:none;
 }
-.android-app .android-joystick{
+.touch-ui .android-joystick{
   display:block;position:relative;width:var(--stick);height:var(--stick);border-radius:50%;
   pointer-events:auto;touch-action:none;border:1px solid #ffefbd72;
   background:radial-gradient(closest-side,#29190863,#120c08a3);
@@ -584,8 +589,8 @@ body.android-app{
   background:radial-gradient(circle at 43% 30%,#ffe4a1,#ffbe54 48%,#e27e1a 95%);
   box-shadow:inset 0 1px 2px #fff8c6b3,0 3px 6px #1d0d0573;
 }
-.android-app .android-actions{grid-template-columns:repeat(2,var(--abtn));gap:var(--spacing)}
-.android-app .android-actions button{
+.touch-ui .android-actions{grid-template-columns:repeat(2,var(--abtn));gap:var(--spacing)}
+.touch-ui .android-actions button{
   grid-area:auto;display:grid;place-items:center;width:var(--abtn);height:var(--abtn);
   border:clamp(1px,.36vh,2px) solid var(--rim);color:#fff8e7;
   font:400 calc(.285 * var(--abtn))/1 "Bebas Neue",var(--display);letter-spacing:.045em;
@@ -597,8 +602,8 @@ body.android-app{
 .android-actions .action-super{--fill:#2f2b2bc9;--rim:#d0c4ac}
 .android-actions .action-punch{--fill:#b76012dc;--rim:#ffca6c}
 .android-actions .action-kick{--fill:#165b97d6;--rim:#85c7ff}
-.android-app .android-actions button.pressed{transform:scale(.91);filter:brightness(1.45)}
-.android-app .touch-controls.charged .action-super{
+.touch-ui .android-actions button.pressed{transform:scale(.91);filter:brightness(1.45)}
+.touch-ui .touch-controls.charged .action-super{
   --rim:#fff2b3;color:#31130a;text-shadow:0 1px #fff6;
   background:linear-gradient(#ffed8b,#ff9e17);box-shadow:0 0 13px #ffb124d9;
 }
@@ -682,6 +687,48 @@ body.android-app{
   #notice-continue{width:100%}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Graphics presets: lighter UI compositing when the player picks a lower mode. */
+body.quality-balanced .overlay,body.quality-saver .overlay{backdrop-filter:none}
+body.quality-saver .glass-panel,body.quality-saver .online-lobby,body.quality-saver .settings-dialog{backdrop-filter:none}
+body.quality-saver h1,body.quality-saver #pause-title,body.quality-saver .combat-banner{filter:none}
+body.quality-saver .signature-banner{box-shadow:none}
+
+.fps-counter{
+  position:absolute;top:max(8px,env(safe-area-inset-top,0px));left:max(8px,env(safe-area-inset-left,0px));z-index:30;
+  pointer-events:none;padding:.22em .5em;border-radius:5px;background:#070c18c9;color:#9fffb6;
+  font:700 11px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.04em;white-space:nowrap
+}
+
+.settings-dialog{
+  border:1px solid #ffd68988;border-radius:16px;padding:0;background:linear-gradient(150deg,#1c1726,#0b1324);
+  color:#fff5e2;width:min(520px,94vw);max-height:94dvh;overflow:auto;box-shadow:0 18px 60px #000a
+}
+.settings-dialog::backdrop{background:#04060f9c}
+.settings-panel{display:grid;gap:1rem;padding:1.15rem 1.2rem 1.25rem;text-align:center}
+.settings-panel .online-title{font:400 clamp(22px,4vh,38px)/1.1 'Bebas Neue',Anton,sans-serif;letter-spacing:.06em;color:#fff;text-shadow:0 .05em #000;transform:skewX(-6deg)}
+.settings-group{display:grid;gap:.45rem;text-align:left}
+.settings-group h3{font:700 clamp(11px,1.6vh,14px)/1 Arial,sans-serif;letter-spacing:.16em;color:#ffcf7a;text-transform:uppercase}
+.settings-options{display:grid;gap:.45rem}
+.settings-options--row{grid-template-columns:repeat(3,minmax(0,1fr))}
+.settings-options button{
+  display:grid;gap:.18em;padding:.55em .7em;border:1px solid #ffffff2e;border-radius:9px;
+  background:#0b1220;color:#f4ead8;text-align:left;line-height:1.15;letter-spacing:.02em;text-transform:none
+}
+.settings-options--row button{text-align:center}
+.settings-options button b{font:700 clamp(13px,1.9vh,16px)/1.15 Arial,sans-serif;letter-spacing:.03em}
+.settings-options button small{font:400 clamp(10px,1.5vh,12px)/1.3 Arial,sans-serif;color:#c9c2b6}
+.settings-options button[aria-pressed=true]{border-color:var(--gold);background:#ffaf2322;box-shadow:inset 0 0 0 1px #ffbe3755}
+.settings-options button[aria-pressed=true] b{color:var(--gold)}
+#settings-close{justify-self:center;padding:.5em 2.2em}
+@media(max-height:460px){
+  .settings-panel{gap:.55rem;padding:.7rem .8rem .8rem}
+  .settings-options button{padding:.38em .55em}
+  .settings-options button small{display:none}
+}
+@media(max-aspect-ratio:97/100){
+  .settings-dialog{width:96vw}
+}
 
 .fight-actions{display:flex;gap:.6rem;justify-content:center;align-items:center;width:100%}
 #fight-button{width:42%}

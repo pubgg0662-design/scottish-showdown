@@ -1,25 +1,26 @@
-# Scottish Showdown · Build 1.1.5
+# Scottish Showdown · Build 1.1.6
 
-[Play in your browser](https://pubgg0662-design.github.io/scottish-showdown/) · [Download the Android APK](https://github.com/pubgg0662-design/scottish-showdown/releases/latest/download/ScottishShowdown.apk) · [Release notes](https://github.com/pubgg0662-design/scottish-showdown/releases/tag/v1.1.5)
+[Play in your browser](https://pubgg0662-design.github.io/scottish-showdown/) · [Download the Android APK](https://github.com/pubgg0662-design/scottish-showdown/releases/latest/download/ScottishShowdown.apk) · [Release notes](https://github.com/pubgg0662-design/scottish-showdown/releases/tag/v1.1.6)
 
 Scottish Showdown is a 2.5D fighting game for the Scottish Public School, Katihar computer exhibition. Pick one of six fighters and take on the CPU or a friend in the 3D school playground.
 
-## What's new in Build 1.1.5
+## What's new in Build 1.1.6
 
-- The game draws repeated parts of the school together and spends less time keeping each fighter’s feet on the court. All 97 spectators remain in the arena.
-- Phone browsers and the Android app use smaller fighter textures, lighter shadows and no bloom. Auto graphics adjusts the 3D resolution when frame times stay high. The controls and HUD stay at screen resolution.
-- Fast taps on the court are reserved for the game. The iPhone room code field uses larger text to prevent zoom on focus.
-- The game loads PeerJS only when you open **Play with a Friend**.
+- **Graphics Quality presets:** choose **High**, **Balanced** or **Power Saver** in Settings (title screen and Pause). Your choice is saved. First launch picks Power Saver on low-end phones and Balanced on standard phones. High renders up to 1.5x pixel density with shadows and bloom; Balanced uses 1.0x and no post-processing; Power Saver lowers the render scale, turns off antialiasing, shadows, bloom and extra lights, freezes the crowd and uses about 25–30% of the particles. All six Super Moves stay clear and synced in every preset.
+- **Frame pacing:** an optional FPS cap (**60 FPS** / **30 FPS Stable**, Power Saver defaults to 30) and a **Show FPS** toggle live in Settings. Adaptive resolution still lowers the 3D scale if frames stay slow.
+- **Lighter rendering:** sharper pixel-density caps, GPU-friendly HUD meters, pooled hit and super particles, reused geometry and materials, shader warm-up during match load, a slower crowd tick and automatic pause when the tab is in the background.
+- **Smoother online play:** the host sends compact 20 Hz step batches and the guest replays them through a small playout buffer, so a 30 FPS phone and a 60 FPS laptop stay in time. Movement uses an unreliable realtime channel with backpressure drops; attacks, supers, rounds, pauses and match end use the reliable channel.
+- **Same touch controls on web and Android:** phone browsers now show the exact joystick and four action buttons of the APK, with multi-touch Pointer Events, no text selection or browser zoom, safe-area padding, a landscape rotate prompt and a Fullscreen button. Set **Touch Controls** to Auto, Always On or Off in Settings.
 
 ### Play on a phone
 
-Open the [browser game](https://pubgg0662-design.github.io/scottish-showdown/) and turn your phone sideways. If the rotation prompt stays up, enable auto-rotate. Tap **I understand · Continue** on first launch or use the title screen on later visits. If your browser blocks fullscreen, you can still play in landscape.
+Open the [browser game](https://pubgg0662-design.github.io/scottish-showdown/) and turn your phone sideways. If the rotation prompt stays up, enable auto-rotate. Tap **I understand · Continue** on first launch. The **Fullscreen** button is at the bottom of the title screen; if your browser blocks fullscreen, you can still play in landscape.
 
-The [Android APK](https://github.com/pubgg0662-design/scottish-showdown/releases/latest/download/ScottishShowdown.apk) opens directly in landscape. Use the left joystick in the app or the direction pad in a browser. Tap **Super** when Shakti reaches 100. If the game still stutters, pause and switch **Graphics** from **Auto** to **Smooth**.
+The [Android APK](https://github.com/pubgg0662-design/scottish-showdown/releases/latest/download/ScottishShowdown.apk) and the mobile browser use the same touch layout: the left joystick moves, blocks and crouches, and the four buttons on the right jump, punch, kick and fire **Super** when Shakti reaches 100. If the game still stutters, open **Settings** from the title screen or Pause, choose **Power Saver**, and try **30 FPS Stable**.
 
 ### Play with a friend
 
-Reload the web game or install the latest APK before creating a room. **Build 1.1.5** uses the same multiplayer rules as 1.1.4. Earlier versions calculate blocked supers differently and cannot join.
+Reload the web game or install the latest APK before creating a room. **Build 1.1.6** uses new compact multiplayer rules; both players must be on 1.1.6.
 
 1. Open **Play with a Friend** on the fighter selection screen.
 2. One player chooses **Host a Room** and shares the four-character code. The other enters it and chooses **Join**.
@@ -95,7 +96,7 @@ Then open `http://localhost:8080`.
 
 ### Recess and match results
 
-Recess freezes the match, including the clock. Open Controls to check a move, then close it to return to Recess. Sound toggles the announcer, attacks and super clips. Graphics starts on Auto, which adapts the render quality during play. Smooth keeps the render scale at 70% and turns off bloom. These choices carry over to rematches until you reload the page.
+Recess freezes the match, including the clock. Open Controls to check a move, then close it to return to Recess. Sound toggles the announcer, attacks and super clips. The Pause and title **Settings** panels hold Graphics Quality (High, Balanced, Power Saver), FPS Cap (60 or 30), Show FPS, and Touch Controls (Auto, Always On, Off). These choices are saved in the browser and carry over to rematches. When no setting is saved yet, graphics is chosen automatically for the device.
 
 The first fighter to win two rounds makes the front page of *The Scottish Times*. The report shows the winner’s portrait, the final score and whether the match ended by knockout, time or sudden death. Choose Rematch to keep the fighters and CPU level, or Character Select to change them.
 

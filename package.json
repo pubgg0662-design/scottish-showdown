@@ -1,6 +1,6 @@
 {
   "name": "scottish-showdown",
-  "version": "0.5.0",
+  "version": "1.1.6",
   "private": true,
   "description": "A school-themed 2.5D browser fighting game with rigged 3D teacher roster characters, retargeted combat animation, and one fully modelled school playground arena.",
   "scripts": {

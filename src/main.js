@@ -16,6 +16,29 @@ import {buildAudience} from './audience.js';
 const androidApp=navigator.userAgent.includes('ScottishShowdownAndroid');
 const mobileGraphics=document.body.classList.contains('mobile-game');
 document.body.classList.toggle('android-app',androidApp);
+// Graphics presets, FPS cap, touch override and the FPS counter persist locally.
+// First launch (no saved preference) auto-detects a safe preset for the device.
+const SETTINGS_KEY='scottish-showdown:settings-v1';
+const lowEndDevice=mobileGraphics&&(((navigator.deviceMemory!==undefined)&&navigator.deviceMemory<=4)||(Number(navigator.hardwareConcurrency)||8)<=2);
+const QUALITY_PRESETS={
+  high:{label:'High',dprCap:1.5,renderScale:1,shadows:true,shadowSize:1024,bloom:true,lights:true,crowdEvery:2,particleScale:1},
+  balanced:{label:'Smooth',dprCap:1,renderScale:.85,shadows:false,shadowSize:512,bloom:false,lights:true,crowdEvery:3,particleScale:.6},
+  saver:{label:'Power Saver',dprCap:1,renderScale:.8,shadows:false,shadowSize:512,bloom:false,lights:false,crowdEvery:0,particleScale:.25}
+};
+const defaultSettings={quality:lowEndDevice?'saver':mobileGraphics?'balanced':'high',fpsCap:lowEndDevice?30:60,showFps:false,touch:'auto'};
+const settings={...defaultSettings};
+try{
+  const saved=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'null');
+  if(saved&&typeof saved==='object'){
+    if(['high','balanced','saver'].includes(saved.quality))settings.quality=saved.quality;
+    if(saved.fpsCap===60||saved.fpsCap===30)settings.fpsCap=saved.fpsCap;
+    if(typeof saved.showFps==='boolean')settings.showFps=saved.showFps;
+    if(['auto','on','off'].includes(saved.touch))settings.touch=saved.touch;
+  }
+}catch{}
+let quality=settings.quality;
+let fpsCap=settings.fpsCap;
+let uiReady=false;
 let THREE, GLTFLoader = null, SkeletonUtils = null;
 try {
   THREE = await import('three');
@@ -46,7 +69,7 @@ const characterAssetCache = new Map();
 // they cannot be loaded (offline/CI environments).
 let EffectComposer = null, RenderPass = null, UnrealBloomPass = null, OutputPass = null;
 // Mobile uses the direct renderer to avoid full-screen blur buffers.
-if(!mobileGraphics)try {
+if(!mobileGraphics && settings.quality!=='saver')try {
   const [composerModule, renderPassModule, bloomModule, outputModule] = await Promise.all([
     import('three/addons/postprocessing/EffectComposer.js'),
     import('three/addons/postprocessing/RenderPass.js'),
@@ -110,7 +133,8 @@ const el = {
   createRoomView:$('create-room-view'), roomCodeView:$('room-code-view'), onlineSelectView:$('online-select-view'), roomCode:$('room-code'),
   copyCodeButton:$('copy-code-button'), shareWhatsappButton:$('share-whatsapp-button'), waitingText:$('waiting-text'), roomInput:$('room-input'),
   joinNowButton:$('join-now-button'), connectionStatus:$('connection-status'), readyStatus:$('ready-status'), readyButton:$('ready-button'),
-  backLobbyButton:$('back-lobby-button')
+  backLobbyButton:$('back-lobby-button'), settings:$('settings-dialog'), settingsButton:$('settings-button'),
+  pauseSettings:$('pause-settings'), settingsClose:$('settings-close'), fullscreenButton:$('fullscreen-button')
 };
 
 let selectedPlayer = roster[0];
@@ -133,7 +157,7 @@ const joystick={pointerId:null,x:0,y:0,cx:0,cy:0,radius:0};
 let lastTime = 0, gameTime = 0, roundTimer = 0, matchOver = false;
 let matchStarting = false;
 // Both peers simulate damage locally. Reject clients with older guard rules.
-const duelVersion=3;
+const duelVersion=4;
 let room=null;
 const round=new Round(playAnnouncement);
 const callFiles=Object.fromEntries(['round-1','round-2','final-round','fight','ghee-khatam']
@@ -143,7 +167,7 @@ let announcer=null;
 let toastTimer = null, roundTransitionTimer = null;
 let roundTransitionPending = false;
 let audioCtx = null;
-let soundEnabled=true, smoothGraphics=false;
+let soundEnabled=true;
 const effects = [];
 let activeSuperSequence = null;
 let bapuFigure = null;
@@ -157,7 +181,7 @@ const multiHitSupers={bapu,jhatka,campus,sahil};
 // Three.js scene: perspective 2.5D camera with a deep, fully modelled school playground.
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({canvas:el.canvas,alpha:false,antialias:true,powerPreference:'high-performance'});
+  renderer = new THREE.WebGLRenderer({canvas:el.canvas,alpha:false,antialias:quality!=='saver',powerPreference:'high-performance'});
 } catch (webglErr) {
   console.error('Scottish Showdown: WebGL renderer could not be created', webglErr);
   document.body.innerHTML = '<main style="min-height:100vh;display:grid;place-items:center;background:#07101b;color:#f5f7fb;font:16px system-ui;padding:24px;text-align:center"><section><h1>Scottish Showdown could not start</h1><p>Your browser could not create the 3D renderer (WebGL). Please try a modern browser with hardware acceleration enabled.</p></section></main>';
@@ -168,17 +192,19 @@ const rendererInfo=gl.getExtension('WEBGL_debug_renderer_info');
 const softwareGraphics=rendererInfo && /SwiftShader|llvmpipe|software/i.test(gl.getParameter(rendererInfo.UNMASKED_RENDERER_WEBGL));
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 function displayScale(){
-  if(softwareGraphics)return Math.min(1,860/window.innerWidth);
+  const q=QUALITY_PRESETS[quality];
+  if(softwareGraphics)return Math.min(1,560/window.innerWidth)*q.renderScale;
   // Cap only the 3D buffer on phones. The HUD and text stay at native resolution.
-  const cap=mobileGraphics?Math.min(1.35,Math.sqrt(720000/(innerWidth*innerHeight))):1.65;
-  return Math.min(window.devicePixelRatio||1,cap);
+  const cap=mobileGraphics?Math.min(q.dprCap,Math.sqrt(960000/(innerWidth*innerHeight))):q.dprCap;
+  return Math.min(window.devicePixelRatio||1,cap)*q.renderScale;
 }
 renderer.setPixelRatio(displayScale());
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
-renderer.shadowMap.enabled = !softwareGraphics;
+const shadowsAllowed=QUALITY_PRESETS[quality].shadows&&!softwareGraphics;
+renderer.shadowMap.enabled = shadowsAllowed;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // Phone clients reuse the court's static shadows and the fighters' animated
 // ground shadows. Desktop also renders moving shadows on alternate frames.
@@ -223,8 +249,8 @@ camera.lookAt(0,1.3,-.75);
 scene.add(new THREE.HemisphereLight(0xfff7e9,0xb4c5df,1.25));
 const keyLight = new THREE.DirectionalLight(0xffe2be,2.45);
 keyLight.position.set(-8,14,8);
-keyLight.castShadow=true;
-keyLight.shadow.mapSize.setScalar(mobileGraphics?768:1024);
+keyLight.castShadow=shadowsAllowed;
+keyLight.shadow.mapSize.setScalar(QUALITY_PRESETS[quality].shadowSize);
 keyLight.shadow.camera.left=-13;keyLight.shadow.camera.right=13;
 keyLight.shadow.camera.top=12;keyLight.shadow.camera.bottom=-9;
 keyLight.shadow.camera.near=.5;keyLight.shadow.camera.far=38;
@@ -232,6 +258,7 @@ keyLight.shadow.bias=-.00018;keyLight.shadow.normalBias=.025;
 scene.add(keyLight);
 const fillLight = new THREE.DirectionalLight(0xffdda4,2.35);fillLight.position.set(8,6,-5);scene.add(fillLight);
 const rimLight = new THREE.PointLight(0xffbf7a,.7,28);rimLight.position.set(0,5.5,-4);scene.add(rimLight);
+fillLight.visible=rimLight.visible=QUALITY_PRESETS[quality].lights;
 // Cinematic post-processing: subtle bloom on emissive lights plus a clean final pass.
 // Created only when the optional modules loaded; otherwise the base renderer is used.
 let composer = null;
@@ -879,8 +906,9 @@ async function fitPhoneTextures(asset){
   });
   await Promise.all([...sources].map(async source=>{
     const image=source.data;
-    if(!image||Math.max(image.width,image.height)<=1024)return;
-    const scale=1024/Math.max(image.width,image.height);
+    const maxSide=quality==='saver'?512:1024;
+    if(!image||Math.max(image.width,image.height)<=maxSide)return;
+    const scale=maxSide/Math.max(image.width,image.height);
     const width=Math.max(1,Math.round(image.width*scale)),height=Math.max(1,Math.round(image.height*scale));
     if(window.createImageBitmap){
       try{
@@ -961,7 +989,7 @@ function buildRiggedFighter(profile, side, asset, library, extras) {
   const materials = new Map();
   model.traverse(node => {
     if (!node.isMesh) return;
-    node.castShadow = !mobileGraphics;
+    node.castShadow = QUALITY_PRESETS[quality].shadows;
     node.receiveShadow = false;
     node.frustumCulled = false;
     // Hit flashes belong to one fighter even in a mirror match.
@@ -1121,7 +1149,8 @@ function showScreen(name){
   el.start.classList.toggle('active',name==='start');
   el.select.classList.toggle('active',name==='select');
   el.hud.classList.toggle('hidden',name!=='fight');
-  el.touch.classList.toggle('hidden',name!=='fight'||!isTouchDevice());
+  if(name==='fight')audienceFrozen=false;
+  el.touch.classList.toggle('hidden',name!=='fight'||!usesTouchControls());
   if(name!=='fight'){
     stopAnnouncement();
     clearTimeout(toastTimer);
@@ -1328,7 +1357,11 @@ function enterOnlineArena(){
   clearTimeout(session.timeout);
   session.phase='fight';
   el.select.inert=false;
-  session.duel=new Duel(session.host,msg=>session.transport.send({...msg,match:session.match}),simulateDuel);
+  session.duel=new Duel(session.host,(msg,fast)=>{
+    const payload={...msg,match:session.match};
+    if(fast&&session.transport.sendFast)session.transport.sendFast(payload);
+    else session.transport.send(payload);
+  },simulateDuel);
   clearInput();
   gameTime=0;
   round.reset(1);
@@ -1338,49 +1371,56 @@ function enterOnlineArena(){
 }
 
 function handleOnlineMessage(msg){
-  if(!msg||typeof msg.type!=='string')return;
-  if(room.host&&msg.type==='JOIN_HELLO'&&['connecting','picking'].includes(room.phase)){
-    if(msg.version!==duelVersion){leaveRoom('Both players need the same game version. Refresh and retry.');return;}
-    publishRoster();
-    return;
-  }
-  if(!room.host&&msg.type==='roster'&&msg.match===room.match&&
-     ['connecting','picking','results','fight'].includes(room.phase)){
-    const p=roster.find(f=>f.id===msg.player),c=roster.find(f=>f.id===msg.cpu);
-    if(!p||!c||p===c||!msg.ready||matchStarting)return;
-    selectedPlayer=p;
-    selectedCpu=c;
-    room.ready={host:msg.ready.host===true,guest:msg.ready.guest===true};
-    if(msg.reply)room.pending=false;
-    showRoomPicks();
-    return;
-  }
-  if(room.phase==='picking'&&room.host){
-    if(msg.type==='pick'){
-      const pick=roster.find(f=>f.id===msg.id);
-      if(!room.ready.guest&&pick&&pick!==selectedPlayer)selectedCpu=pick;
-      publishRoster(true);
-    }else if(msg.type==='ready'){
-      if(msg.id===selectedCpu.id)room.ready.guest=msg.ready===true;
-      publishRoster(true);
+  if(!msg)return;
+  // Duel messages use compact `t` keys; control messages use `type`.
+  if(typeof msg.type==='string'){
+    if(room.host&&msg.type==='JOIN_HELLO'&&['connecting','picking'].includes(room.phase)){
+      if(msg.version!==duelVersion){leaveRoom('Both players need the same game version. Refresh and retry.');return;}
+      publishRoster();
+      return;
+    }
+    if(!room.host&&msg.type==='roster'&&msg.match===room.match&&
+       ['connecting','picking','results','fight'].includes(room.phase)){
+      const p=roster.find(f=>f.id===msg.player),c=roster.find(f=>f.id===msg.cpu);
+      if(!p||!c||p===c||!msg.ready||matchStarting)return;
+      selectedPlayer=p;
+      selectedCpu=c;
+      room.ready={host:msg.ready.host===true,guest:msg.ready.guest===true};
+      if(msg.reply)room.pending=false;
+      showRoomPicks();
+      return;
+    }
+    if(room.phase==='picking'&&room.host){
+      if(msg.type==='pick'){
+        const pick=roster.find(f=>f.id===msg.id);
+        if(!room.ready.guest&&pick&&pick!==selectedPlayer)selectedCpu=pick;
+        publishRoster(true);
+      }else if(msg.type==='ready'){
+        if(msg.id===selectedCpu.id)room.ready.guest=msg.ready===true;
+        publishRoster(true);
+      }
+      return;
+    }
+    if(msg.match!==room.match)return;
+    if(room.phase==='loading'){
+      if(room.host&&msg.type==='loaded'){room.peerLoaded=true;enterOnlineArena()}
+      if(!room.host&&msg.type==='go'&&room.loaded)enterOnlineArena();
+      return;
+    }
+    if(msg.type==='reselect'&&room.host&&['fight','results'].includes(room.phase)){
+      return returnToRoster(msg.ready===true,false);
+    }
+    if(room.phase!=='fight')return;
+    if(msg.type==='pause'&&typeof msg.value==='boolean'){
+      setPause(msg.value,true);
+    }else if(msg.type==='over'&&!room.host){
+      room.duel?.drain?.();
+      if(matchOver&&gameState==='fight')finishMatch();
     }
     return;
   }
-  if(msg.match!==room.match)return;
-  if(room.phase==='loading'){
-    if(room.host&&msg.type==='loaded'){room.peerLoaded=true;enterOnlineArena()}
-    if(!room.host&&msg.type==='go'&&room.loaded)enterOnlineArena();
-    return;
-  }
-  if(msg.type==='reselect'&&room.host&&['fight','results'].includes(room.phase)){
-    return returnToRoster(msg.ready===true,false);
-  }
-  if(room.phase!=='fight')return;
-  if(msg.type==='pause'&&typeof msg.value==='boolean'){
-    setPause(msg.value,true);
-    return;
-  }
-  if(!paused)room.duel.receive(msg);
+  if(msg.match!==room.match||room.phase!=='fight'||paused)return;
+  room.duel.receive(msg);
 }
 
 function returnToRoster(ready=false,local=true){
@@ -1393,7 +1433,14 @@ function returnToRoster(ready=false,local=true){
   }else room.transport.send({type:'reselect',match:room.match,ready});
 }
 
-function isTouchDevice(){return androidApp||('ontouchstart' in window)||navigator.maxTouchPoints>0}
+function touchRequested(){
+  if(settings.touch==='on')return true;
+  if(settings.touch==='off')return false;
+  return androidApp||mobileGraphics||matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0||('ontouchstart' in window);
+}
+function usesTouchControls(){return touchRequested();}
+function isTouchDevice(){return usesTouchControls();}
+function lowFx(){return reducedMotion.matches||quality==='saver';}
 function updateStageBackdrop(){el.backdrop.className='';el.backdrop.style.background='linear-gradient(180deg,#2b6788 0%,#8fb9bf 48%,#f0d2a2 78%,#7f9388 100%)';$('stage-label').textContent='PLAYGROUND';addSchoolCourt();stageGroup.position.y=-.1;}
 function setPicker(side){
   if(room?.phase==='picking')side=room.host?'player':'cpu';
@@ -1517,10 +1564,7 @@ async function startMatch(){
     el.result.classList.add('hidden');
     el.pause.classList.add('hidden');
     // Clear leftover impact particles / timers from an interrupted match.
-    for (const e of effects) {
-      try { scene.remove(e.mesh); e.mesh.geometry?.dispose?.(); e.mesh.material?.dispose?.(); } catch {}
-    }
-    effects.length = 0;
+    clearEffects();
     clearTimeout(toastTimer);
     el.banner.classList.add('hidden');
     el.toast.classList.add('hidden');
@@ -1571,6 +1615,9 @@ async function startMatch(){
     if(session&&(!playerFighter.userData.rigged||!cpuFighter.userData.rigged)){
       throw new Error('Both fighter models must load for online play. Please retry.');
     }
+    // Compile the fighter, crowd and stage programs during loading so the first
+    // live frame starts warm instead of stalling mid-fight.
+    if(renderer.compileAsync&&!softwareGraphics){try{await renderer.compileAsync(scene,camera);}catch{}}
     $('player-face').src=selectedPlayer.portrait;
     $('cpu-face').src=selectedCpu.portrait;
     $('player-name').textContent = selectedPlayer.name.toUpperCase();
@@ -1621,11 +1668,12 @@ function updateHUD(){
   const stage=grapple?.landings?'THROW '+grapple.landings+' / '+THROW_COUNT:selectedStage.name;
   if(hudState.ph===p.health&&hudState.ch===c.health&&hudState.pm===p.meter&&hudState.cm===c.meter&&
      hudState.player===roundPlayer&&hudState.cpu===roundCpu&&hudState.title===round.title&&hudState.stage===stage)return;
+  // Bars use composited transforms instead of layout-thrashing width writes.
   const bars=(side,u)=>{
     const health=$(side+'-health'),meter=$(side+'-meter');
-    health.style.width=Math.max(0,u.health)+'%';
+    health.style.setProperty('--fill',String(Math.max(0,Math.min(1,u.health/100))));
     health.classList.toggle('danger',u.health<=25);
-    meter.style.width=u.meter+'%';
+    meter.style.setProperty('--fill',String(Math.max(0,Math.min(1,u.meter/100))));
     meter.parentElement.classList.toggle('full',u.meter>=100);
   };
   if(hudState.ph!==p.health||hudState.pm!==p.meter){
@@ -1995,28 +2043,76 @@ function impactSound(heavy,blocked){
   source.connect(filter).connect(ctx.destination);source.start(now);
 }
 
-function spawnImpact(pos,big=false,blocked=false){
-  const count=big?19:11;
-  const colors=blocked?[0x52c9ff,0xe8fbff]:[0xff8020,0xffdb59,0xfffbe8];
-  for(let i=0;i<count;i++){
-    const mesh=new THREE.Mesh(new THREE.OctahedronGeometry(1),new THREE.MeshBasicMaterial({
-      color:colors[i%colors.length],transparent:true,depthWrite:false,toneMapped:false
-    }));
-    const angle=(i+Math.random()*.7)*2*Math.PI/count;
-    mesh.scale.set(big?.18:.11,.015+Math.random()*.018,.016);
-    mesh.rotation.z=angle;
-    const v=new THREE.Vector3(Math.cos(angle),Math.sin(angle),.12).multiplyScalar(1.1+Math.random()*(big?4:2.5));
-    mesh.position.copy(pos).addScaledVector(v,.025);
-    scene.add(mesh);
-    effects.push({mesh,v,life:big?.34:.24});
-  }
-  const ring=new THREE.Mesh(new THREE.RingGeometry(.123,.14,36),new THREE.MeshBasicMaterial({
-    color:blocked?0x96edff:0xffebac,transparent:true,opacity:.9,depthWrite:false,toneMapped:false
-  }));
-  ring.position.copy(pos);scene.add(ring);
-  effects.push({mesh:ring,life:.2,ring:true});
+// Hit sparks reuse a fixed set of meshes, materials and geometry. Nothing is
+// allocated or disposed per hit, so fights do not trigger GC hitching.
+let impactKit=null;
+const effectPool=[];
+function getImpactKit(){
+  if(impactKit)return impactKit;
+  const basic=color=>new THREE.MeshBasicMaterial({color,transparent:true,depthWrite:false,toneMapped:false});
+  impactKit={
+    geometry:new THREE.OctahedronGeometry(1),
+    ringGeometry:new THREE.RingGeometry(.123,.14,36),
+    shards:[basic(0xff8020),basic(0xffdb59),basic(0xfffbe8),basic(0x52c9ff),basic(0xe8fbff)],
+    rings:[basic(0xffebac),basic(0x96edff)]
+  };
+  impactKit.rings[0].opacity=impactKit.rings[1].opacity=.9;
+  return impactKit;
 }
-function updateEffects(dt){for(let i=effects.length-1;i>=0;i--){const e=effects[i];e.life-=dt;if(e.ring){e.mesh.scale.setScalar(1+(.2-e.life)*14);e.mesh.material.opacity=Math.max(0,e.life/.2)}else{e.mesh.position.addScaledVector(e.v,dt);e.v.y-=6*dt;e.mesh.material.opacity=Math.min(1,e.life/.16)}if(e.life<=0){scene.remove(e.mesh);e.mesh.geometry.dispose();e.mesh.material.dispose();effects.splice(i,1)}}}
+function takeEffect(kit,ring){
+  const e=effectPool.pop()||{mesh:new THREE.Mesh(kit.geometry,kit.shards[0]),v:new THREE.Vector3(),life:0,maxLife:1,ring:false,sx:1,sy:1,sz:1,turned:false};
+  e.mesh.geometry=ring?kit.ringGeometry:kit.geometry;
+  e.mesh.visible=true;e.ring=ring;e.turned=false;
+  return e;
+}
+function clearEffects(){
+  for(const e of effects){scene.remove(e.mesh);e.mesh.visible=false;effectPool.push(e);}
+  effects.length=0;
+}
+function spawnImpact(pos,big=false,blocked=false){
+  const kit=getImpactKit();
+  const count=Math.max(3,Math.round((big?19:11)*QUALITY_PRESETS[quality].particleScale));
+  const group=blocked?3:0, life=big?.34:.24;
+  for(let i=0;i<count;i++){
+    const e=takeEffect(kit,false);
+    e.life=e.maxLife=life;
+    const mesh=e.mesh;
+    mesh.material=kit.shards[group+(i%3)];
+    const angle=(i+Math.random()*.7)*2*Math.PI/count;
+    const sx=big?.18:.11,sy=.015+Math.random()*.018,sz=.016;
+    e.sx=sx;e.sy=sy;e.sz=sz;
+    mesh.scale.set(sx,sy,sz);
+    mesh.rotation.z=angle;
+    e.v.set(Math.cos(angle),Math.sin(angle),.12).multiplyScalar(1.1+Math.random()*(big?4:2.5));
+    mesh.position.copy(pos).addScaledVector(e.v,.025);
+    scene.add(mesh);
+    effects.push(e);
+  }
+  const ring=takeEffect(kit,true);
+  ring.life=ring.maxLife=.2;
+  ring.mesh.material=kit.rings[blocked?1:0];
+  ring.mesh.position.copy(pos);
+  ring.mesh.rotation.set(0,0,0);
+  ring.mesh.scale.setScalar(1);
+  scene.add(ring.mesh);
+  effects.push(ring);
+}
+function updateEffects(dt){
+  for(let i=effects.length-1;i>=0;i--){
+    const e=effects[i];e.life-=dt;
+    if(e.ring){
+      e.mesh.scale.setScalar(1+(.2-e.life)*14);
+    }else{
+      e.mesh.position.addScaledVector(e.v,dt);e.v.y-=6*dt;
+      const fade=Math.min(1,Math.max(0,e.life/e.maxLife)*2.4);
+      e.mesh.scale.set(e.sx*fade,e.sy*Math.max(.4,fade),e.sz);
+    }
+    if(e.life<=0){
+      scene.remove(e.mesh);e.mesh.visible=false;
+      effects.splice(i,1);effectPool.push(e);
+    }
+  }
+}
 
 function disposeSuperSequence(){
   if(!activeSuperSequence)return;
@@ -2082,22 +2178,22 @@ function startCharacterSuper(owner,target){
   }
   if(strikes[v.action]){beginPose(target,'idle',0);v.cooldown=0;}
   if(key==='sahil'){
-    activeSuperSequence=buildSahil(THREE,scene,owner,target,sahilKit,reducedMotion.matches,rimLight);
+    activeSuperSequence=buildSahil(THREE,scene,owner,target,sahilKit,lowFx(),rimLight);
     scene.add(activeSuperSequence.group);
   }else if(key==='campus'){
-    activeSuperSequence=buildCampus(THREE,scene,stageGroup,owner,target,campusKit,reducedMotion.matches,rimLight);
+    activeSuperSequence=buildCampus(THREE,scene,stageGroup,owner,target,campusKit,lowFx(),rimLight);
     scene.add(activeSuperSequence.group);
   }else if(key==='jhatka'){
-    activeSuperSequence=buildJhatka(THREE,scene,owner,target,jhatkaKit,reducedMotion.matches,rimLight);
+    activeSuperSequence=buildJhatka(THREE,scene,owner,target,jhatkaKit,lowFx(),rimLight);
     scene.add(activeSuperSequence.group);
   }else if(key==='bapu'){
-    activeSuperSequence=buildBapu(THREE,scene,owner,target,bapuFigure,reducedMotion.matches);
+    activeSuperSequence=buildBapu(THREE,scene,owner,target,bapuFigure,lowFx());
     scene.add(activeSuperSequence.group);
   }else if(key==='kesari'){
     activeSuperSequence=buildKesariSequence(THREE,owner,target,kesariAudio?.clips.voice);
     scene.add(activeSuperSequence.group);
   }else if(key==='gud-meteor'){
-    activeSuperSequence=buildGudMeteor(THREE,owner,target,reducedMotion.matches,meteorAudio?.clips.voice);
+    activeSuperSequence=buildGudMeteor(THREE,owner,target,lowFx(),meteorAudio?.clips.voice);
     scene.add(activeSuperSequence.group);
   }else{
     activeSuperSequence={owner,target,name,key:'standard',duration:durations.superAttack,elapsed:0,group:new THREE.Group()};
@@ -2616,6 +2712,12 @@ function finishMatch(){
   const won=room&&!room.host?!p1Won:p1Won;
   const champion=p1Won?selectedPlayer:selectedCpu;
   if(room)room.phase='results';
+  // Tell the guest to finish too: flush the final steps first so its replay
+  // reaches matchOver, then the guest drains its buffer and closes the match.
+  if(room?.host){
+    room.duel?.flush?.();
+    room.transport.send({type:'over',match:room.match});
+  }
   const sweep=roundPlayer+roundCpu===2;
   const seconds=Math.ceil(round.seconds);
   const knockout=Math.min(playerFighter.userData.health,cpuFighter.userData.health)<=0;
@@ -2791,11 +2893,49 @@ function updateCamera(dt,snap=false){
 let renderRequested=true,shadowFrame=0,renderQuality=1,lastPreview=0;
 let sampleTime=0,sampleFrames=0,fastWindows=0;
 const defaultBloom=(!navigator.webdriver||new URLSearchParams(location.search).has('bloom'))&&!!composer;
-let bloomEnabled=defaultBloom;
+let bloomEnabled=false;
+let audienceFrozen=false;
+let lastFrame=0,fpsFrames=0,fpsTime=0,fpsLabel='60 FPS';
+function markMaterialsDirty(){
+  scene.traverse(node=>{
+    const materials=Array.isArray(node.material)?node.material:node.material?[node.material]:[];
+    for(const material of materials)material.needsUpdate=true;
+  });
+}
+function updateFpsCounter(){
+  const node=$('fps-counter');
+  if(!node)return;
+  node.classList.toggle('hidden',!settings.showFps);
+  if(settings.showFps)node.textContent=fpsLabel+' · '+QUALITY_PRESETS[quality].label+(fpsCap===30?' · 30 cap':'');
+}
 function applyRenderQuality(){
   renderer.setPixelRatio(displayScale()*renderQuality);
   composer?.setPixelRatio(renderer.getPixelRatio());
   renderRequested=true;
+}
+function applyGraphics(){
+  const q=QUALITY_PRESETS[quality];
+  for(const name of Object.keys(QUALITY_PRESETS))document.body.classList.toggle('quality-'+name,name===quality);
+  const shadows=!!q.shadows&&!softwareGraphics;
+  if(renderer.shadowMap.enabled!==shadows){renderer.shadowMap.enabled=shadows;markMaterialsDirty();}
+  if(keyLight.castShadow!==shadows){keyLight.castShadow=shadows;markMaterialsDirty();}
+  if(keyLight.shadow.mapSize.x!==q.shadowSize){
+    keyLight.shadow.mapSize.setScalar(q.shadowSize);
+    if(keyLight.shadow.map){keyLight.shadow.map.dispose();keyLight.shadow.map=null;}
+    renderer.shadowMap.needsUpdate=true;
+  }
+  fillLight.visible=rimLight.visible=!!q.lights;
+  bloomEnabled=!!q.bloom&&defaultBloom;
+  fpsCap=settings.fpsCap;
+  audienceFrozen=false;
+  renderQuality=1;sampleTime=sampleFrames=fastWindows=0;
+  applyRenderQuality();
+  updateFpsCounter();
+  if(uiReady){syncSettingsUI();syncTouchUI();}
+  renderRequested=true;
+}
+function saveSettings(){
+  try{localStorage.setItem(SETTINGS_KEY,JSON.stringify({quality,fpsCap:settings.fpsCap,showFps:settings.showFps,touch:settings.touch}));}catch{}
 }
 // Average sustained load, including alternating expensive and cheap frames.
 // Never change the simulation timestep or the size of the HTML controls.
@@ -2805,8 +2945,10 @@ function adaptGraphics(dt){
   if(++sampleFrames<30)return;
   const avg=sampleTime/sampleFrames;
   sampleTime=sampleFrames=0;
-  fastWindows=avg<.0185?fastWindows+1:0;
-  if(avg>.024){
+  // Compare against the active frame budget so a 30 FPS cap is not seen as lag.
+  const budget=1/Math.max(30,fpsCap||60);
+  fastWindows=avg<budget*1.1?fastWindows+1:0;
+  if(avg>budget*1.28){
     if(bloomEnabled){bloomEnabled=false;return;}
     if(renderQuality<=.7)return;
     renderQuality=renderQuality===1?.85:.7;
@@ -2818,8 +2960,17 @@ function adaptGraphics(dt){
 }
 function frame(t){
   requestAnimationFrame(frame);
+  // Background tabs do not simulate or draw. Online pings keep their own timer.
+  if(document.hidden){lastTime=t;lastFrame=t;return;}
+  // Optional frame cap: whole frames are skipped, then the next processed frame
+  // catches up with the real elapsed time so match speed never changes.
+  if(fpsCap>0&&lastFrame&&t-lastFrame<1000/fpsCap-1.5)return;
+  if(!lastFrame)lastFrame=t-1000/(fpsCap||60);
+  lastFrame=t;
   const time=t/1000, rawDt=(t-lastTime)/1000;
-  const dt=Math.min(.08,rawDt||.016);
+  // Clamp long spikes but allow several fixed substeps below so very slow
+  // devices advance in real time instead of drifting into slow motion.
+  const dt=Math.min(.05,rawDt||.016);
   lastTime=t;
   const live=gameState==='fight'&&!paused&&el.result.classList.contains('hidden');
   if(live){
@@ -2841,16 +2992,28 @@ function frame(t){
       }
     }
     updateCamera(dt);
-    updateStageAmbient(time);
-    // Throttle the 97-spectator crowd to every other frame to cut CPU cost.
-    if(stageGroup.visible&&(shadowFrame & 1)===0) audience?.update(time,reducedMotion.matches);
+    const q=QUALITY_PRESETS[quality];
+    if(q.lights)updateStageAmbient(time);
+    // High animates the crowd often, Balanced less, Power Saver freezes it.
+    if(stageGroup.visible){
+      if(q.crowdEvery>0){if(shadowFrame%q.crowdEvery===0)audience?.update(time,reducedMotion.matches);}
+      else if(!audienceFrozen){audience?.update(time,true);audienceFrozen=true;}
+    }
+    // Sample the real frame interval for adaptive resolution and the FPS readout.
+    fpsFrames++;fpsTime+=rawDt;
+    if(fpsTime>=.5){
+      fpsLabel=Math.round(fpsFrames/fpsTime)+' FPS';
+      fpsFrames=0;fpsTime=0;
+      if(settings.showFps)updateFpsCounter();
+    }
+    if(rawDt<.1)adaptGraphics(rawDt);
   }
   // Render continuously only during live combat. Menu and loading screens keep
   // the last scene frame, so their CPU/GPU time goes to asset loading instead.
-  if(live&&!smoothGraphics)adaptGraphics(rawDt);
   if(gameState!=='fight' && !matchStarting && !reducedMotion.matches && !softwareGraphics &&
-     !el.notice.open && !el.rotate.open && !el.onlineLobby.open && el.help.classList.contains('hidden') &&
-     (!mobileGraphics||time-lastPreview>=.032)){
+     !el.notice.open && !el.rotate.open && !el.onlineLobby.open && !el.settings?.open &&
+     el.help.classList.contains('hidden') &&
+     (quality==='high'||time-lastPreview>=(quality==='balanced'?.032:.066))){
     const previewDt=Math.min(.08,time-lastPreview);
     lastPreview=time;
     for(const actor of Object.values(previews)){
@@ -2860,21 +3023,30 @@ function frame(t){
       renderRequested=true;
     }
   }
-  if(live||renderRequested){
+  // Software WebGL is a fallback only; keep the simulation at full speed but
+  // rasterise occasionally so the canvas does not stall the main thread.
+  const renderThisFrame=!softwareGraphics||shadowFrame%30===0;
+  if((live||renderRequested)&&renderThisFrame){
     shadowFrame++;
-    if(!mobileGraphics&&shadowFrame%2===0)renderer.shadowMap.needsUpdate=true;
+    if(QUALITY_PRESETS[quality].shadows&&(shadowFrame&1)===0)renderer.shadowMap.needsUpdate=true;
     if(bloomEnabled&&composer)composer.render();else renderer.render(scene,camera);
     renderRequested=false;
+  }else if(live||renderRequested){
+    shadowFrame++;
   }
 }
+applyGraphics();
 requestAnimationFrame(frame);
 
 function setPause(value,fromPeer=false){
   if(activeSuperSequence||matchOver||gameState!=='fight')return;
   if(room){
+    // Flush unsent steps before the pause message so the guest replays them
+    // after resume and never misses a step.
+    if(value&&room.host)room.duel?.flush?.();
     if(room.host||!fromPeer)room.transport.send({type:'pause',match:room.match,value});
     if(!room.host&&!fromPeer)return;
-    room.duel.clear();
+    if(value)room.duel?.pauseClear?.();
     if(!value&&!el.help.classList.contains('hidden')){
       resumeAfterHelp=false;closeHelp();
     }
@@ -2942,19 +3114,20 @@ el.readyButton.addEventListener('click',toggleReady);
 document.querySelectorAll('[data-difficulty]').forEach(b=>b.addEventListener('click',()=>{difficultyKey=b.dataset.difficulty;renderOptions()}));
 $('pause-button').addEventListener('click',()=>setPause(true));$('resume-button').addEventListener('click',()=>setPause(false));
 $('pause-help').addEventListener('click',openHelp);
+$('pause-settings')?.addEventListener('click',openSettings);
 $('sound-button').addEventListener('click',({currentTarget:button})=>{
   soundEnabled=!soundEnabled;
   button.setAttribute('aria-pressed',String(soundEnabled));
   button.querySelector('b').textContent=soundEnabled?'On':'Off';
   if(soundEnabled&&audioCtx?.state==='suspended')audioCtx.resume().catch(()=>{});
 });
-$('graphics-button').addEventListener('click',({currentTarget:button})=>{
-  smoothGraphics=!smoothGraphics;
-  button.querySelector('b').textContent=smoothGraphics?'Smooth':'Auto';
-  renderQuality=smoothGraphics ? .7 : 1;
-  bloomEnabled=!smoothGraphics&&defaultBloom;
-  sampleTime=sampleFrames=fastWindows=0;
-  applyRenderQuality();
+$('graphics-button').addEventListener('click',()=>{
+  // Quick switch between full and smooth. Power Saver lives in Settings.
+  quality=quality==='high'?'balanced':'high';
+  settings.quality=quality;
+  settings.fpsCap=quality==='saver'?30:60;
+  saveSettings();
+  applyGraphics();
 });
 $('quit-button').addEventListener('click',()=>returnToRoster());
 $('rematch-button').addEventListener('click',()=>{
@@ -3036,7 +3209,10 @@ el.rotate.addEventListener('toggle',()=>{
   if(!paused)setPause(true);
 });
 window.addEventListener('blur',clearInput);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput();});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)clearInput();
+  else{lastTime=performance.now();lastFrame=0;}
+});
 // Mobile controls: momentary directional keys and action buttons.
 document.querySelectorAll('.touch-movement [data-key]').forEach(btn=>{
   const key=btn.dataset.key.toLowerCase();const down=e=>{e.preventDefault();if(movementKeys.has(key)&&!activeSuperSequence&&!(gameState==='fight'&&paused))heldKeys.add(key);holdKey(key)};const up=e=>{e.preventDefault();heldKeys.delete(key);keys.delete(key)};
@@ -3050,6 +3226,7 @@ const actionPointers=new Map();
 function joystickWantsBlock(){
   if(joystick.x===0||joystick.y<0)return false;
   const self=room&&!room.host?cpuFighter:playerFighter;
+  if(!self||!rivalOf(self))return false;
   const away=joystick.x*(rivalOf(self).position.x-self.position.x)<0;
   const rival=rivalOf(self).userData;
   // Backpedal on open ground, guard through an attack, or hold down-back.
@@ -3098,24 +3275,23 @@ function resetTouchInput(){
   for(const button of actionPointers.values())button.classList.remove('pressed');
   actionPointers.clear();
 }
-if(androidApp){
-  joystickPad.addEventListener('pointerdown',e=>{
-    if(e.button!==0||joystick.pointerId!==null||inputLocked())return;
-    e.preventDefault();
-    // Read geometry once per drag, never during the pointermove hot path.
-    const rect=joystickPad.getBoundingClientRect();
-    joystick.cx=rect.left+rect.width/2;
-    joystick.cy=rect.top+rect.height/2;
-    joystick.radius=rect.width/2;
-    joystick.pointerId=e.pointerId;
-    joystickPad.classList.add('active');
-    try{joystickPad.setPointerCapture(e.pointerId);}catch{}
-    moveStick(e);
-  });
-  joystickPad.addEventListener('pointermove',e=>{
-    if(e.pointerId===joystick.pointerId)moveStick(e);
-  });
-}
+// The same joystick drives the Android app and every touch browser.
+joystickPad.addEventListener('pointerdown',e=>{
+  if(e.button!==0||joystick.pointerId!==null||inputLocked())return;
+  e.preventDefault();
+  // Read geometry once per drag, never during the pointermove hot path.
+  const rect=joystickPad.getBoundingClientRect();
+  joystick.cx=rect.left+rect.width/2;
+  joystick.cy=rect.top+rect.height/2;
+  joystick.radius=rect.width/2;
+  joystick.pointerId=e.pointerId;
+  joystickPad.classList.add('active');
+  try{joystickPad.setPointerCapture(e.pointerId);}catch{}
+  moveStick(e);
+});
+joystickPad.addEventListener('pointermove',e=>{
+  if(e.pointerId===joystick.pointerId)moveStick(e);
+});
 
 function endTouch(e){
   if(e.pointerId===joystick.pointerId)resetJoystick();
@@ -3150,16 +3326,109 @@ window.addEventListener('resize',()=>{
 });
 
 // Title, character select and Recess all open the same device-specific guide.
-if(isTouchDevice()){
+// Mobile browsers and the Android app share one joystick + four-button layout.
+const keyboardGuideHTML=$('keyboard-guide').innerHTML;
+const touchGuideHTML=$('touch-guide').innerHTML;
+function syncHelpGuide(){
   const panel=el.help.querySelector('.help-card');
-  panel.classList.add('phone-help');
-  $('keyboard-guide').replaceWith($('touch-guide').content);
-  if(!androidApp){
-    $('move-heading').textContent='Direction pad';
-    $('move-tip').textContent='Hold the left or right arrow';
-    $('guard-tip').textContent='Hold Block before the hit';
+  const guide=$('keyboard-guide');
+  if(!guide)return;
+  if(touchRequested()){
+    panel.classList.add('phone-help');
+    if(guide.dataset.mode!=='touch'){guide.innerHTML=touchGuideHTML;guide.dataset.mode='touch';}
+  }else{
+    panel.classList.remove('phone-help');
+    if(guide.dataset.mode==='touch'){guide.innerHTML=keyboardGuideHTML;guide.dataset.mode='keyboard';}
   }
 }
+function syncTouchUI(){
+  const touch=touchRequested();
+  document.body.classList.toggle('touch-ui',touch);
+  el.touch.classList.toggle('hidden',gameState!=='fight'||!touch);
+  syncHelpGuide();
+}
+function syncSettingsUI(){
+  for(const button of document.querySelectorAll('#settings-dialog [data-quality]')){
+    button.setAttribute('aria-pressed',String(button.dataset.quality===quality));
+  }
+  for(const button of document.querySelectorAll('#settings-dialog [data-fps]')){
+    button.setAttribute('aria-pressed',String(Number(button.dataset.fps)===settings.fpsCap));
+  }
+  for(const button of document.querySelectorAll('#settings-dialog [data-touch]')){
+    button.setAttribute('aria-pressed',String(button.dataset.touch===settings.touch));
+  }
+  const showFps=document.querySelector('#settings-dialog [data-show-fps]');
+  if(showFps)showFps.setAttribute('aria-pressed',String(settings.showFps));
+  const graphics=$('graphics-button');
+  if(graphics)graphics.querySelector('b').textContent=QUALITY_PRESETS[quality].label;
+  const fps=$('fps-counter');
+  if(fps)fps.classList.toggle('hidden',!settings.showFps);
+}
+function openSettings(){
+  if(!el.settings)return;
+  syncSettingsUI();
+  if(el.settings.showModal&&!el.settings.open)el.settings.showModal();
+}
+function closeSettings(){
+  try{el.settings?.close();}catch{}
+}
+if(el.settings){
+  el.settings.addEventListener('cancel',()=>syncSettingsUI());
+  el.settingsClose?.addEventListener('click',closeSettings);
+  el.settings.addEventListener('click',event=>{if(event.target===el.settings)closeSettings();});
+  document.querySelectorAll('#settings-dialog [data-quality]').forEach(button=>button.addEventListener('click',()=>{
+    const next=button.dataset.quality;
+    if(!QUALITY_PRESETS[next])return;
+    if(next===quality){syncSettingsUI();return;}
+    quality=next;
+    settings.quality=next;
+    settings.fpsCap=next==='saver'?30:60;
+    saveSettings();
+    applyGraphics();
+  }));
+  document.querySelectorAll('#settings-dialog [data-fps]').forEach(button=>button.addEventListener('click',()=>{
+    settings.fpsCap=Number(button.dataset.fps)===30?30:60;
+    saveSettings();
+    applyGraphics();
+  }));
+  document.querySelectorAll('#settings-dialog [data-touch]').forEach(button=>button.addEventListener('click',()=>{
+    settings.touch=button.dataset.touch;
+    saveSettings();
+    syncSettingsUI();
+    syncTouchUI();
+  }));
+  document.querySelector('#settings-dialog [data-show-fps]')?.addEventListener('click',()=>{
+    settings.showFps=!settings.showFps;
+    saveSettings();
+    updateFpsCounter();
+    syncSettingsUI();
+  });
+  $('settings-button')?.addEventListener('click',openSettings);
+}
+const fullscreenButton=el.fullscreenButton;
+if(fullscreenButton){
+  const root=document.documentElement;
+  const request=root.requestFullscreen||root.webkitRequestFullscreen;
+  const exit=document.exitFullscreen||document.webkitExitFullscreen;
+  const fsElement=()=>document.fullscreenElement||document.webkitFullscreenElement;
+  if(request&&document.fullscreenEnabled!==false&&!androidApp){
+    fullscreenButton.hidden=false;
+    const sync=()=>{fullscreenButton.textContent=fsElement()?'Exit fullscreen':'Fullscreen';};
+    fullscreenButton.addEventListener('click',()=>{
+      try{
+        if(fsElement())exit?.call(document)?.catch?.(()=>{});
+        else request.call(root,{navigationUI:'hide'})?.catch?.(()=>{});
+      }catch{}
+      queueMicrotask(sync);
+    });
+    document.addEventListener('fullscreenchange',sync);
+    document.addEventListener('webkitfullscreenchange',sync);
+    sync();
+  }
+}
+uiReady=true;
+syncSettingsUI();
+syncTouchUI();
 
 // Build the single school playground once; it remains loaded for the whole session.
 updateStageBackdrop();renderRoster();renderOptions();showScreen('start');
@@ -3213,13 +3482,25 @@ window.__SCOTTISH_SHOWDOWN__ = {
     };
   },
   // Read-only crowd state for visual and behaviour checks.
-  get audience(){return audience?.info()||null}
+  get audience(){return audience?.info()||null},
+  // Read-only graphics and network diagnostics for the acceptance tests.
+  get graphics(){
+    return {preset:quality,fpsCap:settings.fpsCap,showFps:settings.showFps,touch:settings.touch,
+      effectiveTouch:usesTouchControls(),pixelRatio:renderer.getPixelRatio(),shadows:renderer.shadowMap.enabled,
+      bloom:!!bloomEnabled,lights:QUALITY_PRESETS[quality].lights,crowdEvery:QUALITY_PRESETS[quality].crowdEvery,
+      particleScale:QUALITY_PRESETS[quality].particleScale};
+  },
+  get network(){
+    return room?{role:room.host?'host':'guest',code:room.code,phase:room.phase,
+      queued:room.duel?.queued?.()??0,ping:room.transport?.pingMs??0}:null;
+  }
 };
 
 // The static start screen is visible before this module's top-level imports finish.
 // Enable it only after the engine, listeners, roster and debug hooks are initialized.
 const startButton = $('start-button');
 $('how-button').disabled = false;
+$('settings-button').disabled = false;
 startButton.disabled = false;
 startButton.removeAttribute('aria-busy');
 startButton.innerHTML = 'Enter the arena <span>»</span>';
