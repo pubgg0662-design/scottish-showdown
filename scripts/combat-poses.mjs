@@ -154,7 +154,7 @@ export function combatPoses(skeleton, clips, id) {
     [gud.floor+.26,floor],[gud.duration,floor]
   ].map(([t,p])=>[t-gud.lift,p]));
 
-  // S.K.T. draws the near hand across his chest, opens his stance to cast
+  // Dahi chura king draws the near hand across his chest, opens his stance to cast
   // upwards, then snaps his arm down as the jaggery falls.
   if(bone('UpperArm_R')){
     function align(){

@@ -71,7 +71,7 @@ const roster = [
   {id:2,name:'BODYBUILDER',role:'Science Teacher',superName:sahil.title,superKey:'sahil',superDuration:sahil.end,bannerDuration:sahil.transform,portrait:'./assets/3d/portraits/sahil.webp',skin:'#9a684e',hair:'#17191a',shirt:'#e9e8e2',pants:'#3e4e3a',build:1.24,hairStyle:'short',beard:true,sleeveless:true},
   {id:4,name:'BAPUU FAN',role:'SST Teacher',superName:bapu.title,superKey:'bapu',superDuration:bapu.end,bannerDuration:bapu.banner,portrait:'./assets/3d/portraits/sanjay-biswas.webp',skin:'#a56f50',hair:'#272320',shirt:'#f1eee8',pants:'#253143',build:1.02,hairStyle:'short',moustache:true,glasses:true},
   {id:11,name:'DIRECTOR BABU',role:'Director',superName:campus.title,bannerTitle:campus.title,superKey:'campus',superDuration:campus.end,bannerDuration:campus.barrier,portrait:'./assets/3d/portraits/geet-avinash.webp',skin:'#986c51',hair:'#211d1b',shirt:'#c5d3da',pants:'#252b34',build:1.13,hairStyle:'short',beard:true,glasses:true,coat:true},
-  {id:14,name:'S.K.T.',role:'Sanskrit Teacher',superName:'GUD METEOR',superKey:'gud-meteor',superDuration:signature.duration,portrait:'./assets/3d/portraits/skt.webp',skin:'#a27359',hair:'#28211e',shirt:'#71899a',pants:'#303745',build:.98,hairStyle:'short',moustache:true,accessory:'lanyard'},
+  {id:14,name:'Dahi chura king',role:'Sanskrit Teacher',superName:'GUD METEOR',superKey:'gud-meteor',superDuration:signature.duration,portrait:'./assets/3d/portraits/skt.webp',skin:'#a27359',hair:'#28211e',shirt:'#71899a',pants:'#303745',build:.98,hairStyle:'short',moustache:true,accessory:'lanyard'},
   {id:21,name:'BHUBHU',role:'Robotics',superName:jhatka.title,superKey:'jhatka',superDuration:jhatka.end,bannerDuration:jhatka.snare,portrait:'./assets/3d/portraits/bihu.webp',skin:'#a7775c',hair:'#151719',shirt:'#344c65',pants:'#202832',build:.97,hairStyle:'short',accessory:'lanyard'}
 ];
 
@@ -1227,6 +1227,8 @@ async function startMatch(){
     $('cpu-face').src=selectedCpu.portrait;
     $('player-name').textContent = selectedPlayer.name.toUpperCase();
     $('cpu-name').textContent = selectedCpu.name.toUpperCase();
+    playerFighter.userData.meter=50;
+    cpuFighter.userData.meter=50;
     round.reset(1);
     updateHUD();
     cpuFighter.userData.aiThink=difficulties[difficultyKey].opener;
@@ -2216,8 +2218,8 @@ function advanceRound(){
   round.reset(roundNumber);
   playerFighter.userData.health=100;
   cpuFighter.userData.health=100;
-  playerFighter.userData.meter=0;
-  cpuFighter.userData.meter=0;
+  playerFighter.userData.meter=50;
+  cpuFighter.userData.meter=50;
   playerFighter.position.set(-2.45,0,.12);
   cpuFighter.position.set(2.45,0,-.12);
   updateFighterFacing(playerFighter,cpuFighter,0,true);

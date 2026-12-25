@@ -66,7 +66,7 @@ All model URLs below are hosted by Vinish.dev and are released under Creative Co
 | 11 | Geet Avinash | Man in Blazer and Chinos |
 | 12 | Pradip | Casual Man |
 | 13 | Retired | Man Walking with Phone |
-| 14 | S.K.T. | Man Carrying Laptop |
+| 14 | Dahi chura king | Man Carrying Laptop |
 | 15 | Salace | Older Man in Overcoat |
 | 16 | Pawan | Male Presenter |
 | 17 | Coach 3 | Man in Shorts and Cap |

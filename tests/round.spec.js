@@ -507,7 +507,7 @@ test('Gud Meteor and Kesari King hit across the entire arena and finish before K
   await loadFight(page);
   await page.locator('#start-button').click();
   await page.locator('[data-picker=cpu]').click();
-  await page.locator('#cpu-grid .roster-card').filter({hasText:'S.K.T.'}).click();
+  await page.locator('#cpu-grid .roster-card').filter({hasText:'Dahi chura king'}).click();
   await expect(page.locator('#cpu-preview')).toContainText('GUD METEOR');
   await page.evaluate(()=>testFight.startMatch());
   const results=await page.evaluate(()=>{
@@ -958,7 +958,7 @@ test('Sahil breaks the school over the rival and restores it after a hit, guard,
   await page.locator('#player-grid .roster-card').filter({hasText:'BODYBUILDER'}).click();
   await expect(page.locator('#player-preview')).toContainText('LEGENDARY SUPER BODYBUILDER');
   await page.locator('[data-picker=cpu]').click();
-  await page.locator('#cpu-grid .roster-card').filter({hasText:'S.K.T.'}).click();
+  await page.locator('#cpu-grid .roster-card').filter({hasText:'Dahi chura king'}).click();
   await page.evaluate(()=>testFight.startMatch());
   const result=await page.evaluate(async()=>{
     const {scene,step,camera,setAction,stageGroup,startMatch}=testFight;
@@ -1075,7 +1075,7 @@ test('CPU Sahil still lands the slab with a missing recording, reduced motion an
 for(const pair of [
   [['DIRECTOR BABU',65],['KESARI KING',101]],
   [['BODYBUILDER',65],['BAPUU FAN',65]],
-  [['BHUBHU',65],['S.K.T.',65]]
+  [['BHUBHU',65],['Dahi chura king',65]]
 ]){
   test(pair.map(([name])=>name).join(' and ')+' face the opponent through supers on either side',async({page})=>{
     test.setTimeout(120000);
@@ -1162,7 +1162,7 @@ for(const pair of [
       expect(result.voice.filter(n=>Math.abs(n-5.36)<.06)).toHaveLength(2);
       expect(result.voice.filter(n=>Math.abs(n-6.06)<.06)).toHaveLength(2);
     }
-    if(pair[1][0]==='S.K.T.'){
+    if(pair[1][0]==='Dahi chura king'){
       expect(result.voice.filter(n=>Math.abs(n-6)<.01)).toHaveLength(2);
     }
     if(pair[0][0]==='BHUBHU'){

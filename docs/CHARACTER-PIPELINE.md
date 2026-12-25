@@ -5,7 +5,7 @@
 The game loads an animation-only GLB alongside a character model. Named tracks bind directly to nodes in the cloned model. Each fighter has an independent mixer, materials and action state. The loader caches immutable assets for the picker and rematches.
 
 - Chandra Mohan uses `assets/3d/characters/chandra-mohan-punch.glb`, with 65 humanoid joints and 36 cloth helpers, and `assets/3d/animations/chandra-combat.glb`.
-- Sahil, Sanjay Biswas, Geet Avinash, S.K.T. and Bihu each use a supplied 65-joint model with an individual animation library named `sahil-combat.glb`, `sanjay-combat.glb`, `geet-combat.glb`, `skt-combat.glb` or `bihu-combat.glb`.
+- Sahil, Sanjay Biswas, Geet Avinash, Dahi chura king and Bihu each use a supplied 65-joint model with an individual animation library named `sahil-combat.glb`, `sanjay-combat.glb`, `geet-combat.glb`, `skt-combat.glb` or `bihu-combat.glb`.
 - Chandra falls back to the original cardigan model and `assets/3d/animations/roster-combat.glb` if the custom rig fails. A failed shared rig or animation load falls back to the procedural fighter. The full stunt set requires the skinned rigs.
 - `window.__SCOTTISH_SHOWDOWN__.characterPipeline` reports the active models and floor contacts. The `animation` getter reports the current logical actions.
 
@@ -63,11 +63,11 @@ All supers target the rival directly, regardless of distance. At activation the 
 
 `src/kesari.js` draws the sachet with a canvas texture and animates it from the wrist. The pour, chewing motion, discard and spray follow the same gameplay clock as the body, including pauses and hit stops. The spray starts at the head-local mouth anchor and tracks the rival until impact. Long shots release earlier. The spray hits once for 40 HP, or 2 HP through a block. The rival's attack queue is cleared at activation. A knockout resolves after the cinematic finishes.
 
-**S.K.T. · Gud Meteor** uses a 4.45-second source clip. `scripts/combat-poses.mjs` bakes the raised hand and downward strike into `gudMeteor` on S.K.T.’s supplied 65-joint rig. The launch glow follows `RightHand`. All six rigs have a `churaToss` reaction that ends in the starting pose of `getUp`.
+**Dahi chura king · Gud Meteor** uses a 4.45-second source clip. `scripts/combat-poses.mjs` bakes the raised hand and downward strike into `gudMeteor` on Dahi chura king’s supplied 65-joint rig. The launch glow follows `RightHand`. All six rigs have a `churaToss` reaction that ends in the starting pose of `getUp`.
 
 `src/gud-meteor.js` uses distance at activation only to decide whether a block holds. Within 1.65 court units the whirlwind always catches the rival. Farther away, an existing guard prevents the lift and limits damage to 2 HP. The whirlwind travels from the caster to the rival before lifting them three times. The first lift starts between 1.76 and 2.58 seconds depending on distance. The block stays over the target, hits for 40 HP once, then drives the rival to the floor. A knockout waits for the shot to finish.
 
-`src/gud-art.js` draws the comic backdrop, jaggery texture, impact burst and lettering. S.K.T. starts `assets/audio/skt-madara.mp3` at activation. The six-second excerpt retains the quiet opening and ends before the drop at 6.85 seconds. `src/meteor-sound.js` lowers the wind and reveal effects under the recording and keeps the falling whistle, thud and shatter at full volume. Without the recording the original effects play at their usual levels.
+`src/gud-art.js` draws the comic backdrop, jaggery texture, impact burst and lettering. Dahi chura king starts `assets/audio/skt-madara.mp3` at activation. The six-second excerpt retains the quiet opening and ends before the drop at 6.85 seconds. `src/meteor-sound.js` lowers the wind and reveal effects under the recording and keeps the falling whistle, thud and shatter at full volume. Without the recording the original effects play at their usual levels.
 
 **Sanjay Biswas · Reanimation Jutsu** uses the `bapuCast` clip in `sanjay-combat.glb`. Edit the move title, damage and phase times in `src/bapu.js`. Only matches featuring Sanjay preload the summon. `src/bapu-sketch.js` poses the repaired skin, renders a silhouette offscreen, traces the exterior and extracts detail from the rendered folds and glasses. The chalk plane and the model share a mirrored parent. Two head-local points on the glasses supply the beam origins. The registered figure and texture stay cached between casts.
 

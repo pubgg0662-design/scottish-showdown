@@ -26,7 +26,7 @@ Then open `http://localhost:8080`.
 
 ## What's in Build 1.0
 
-- The six fighters are Kesari King, Bodybuilder, Bapuu Fan, Director Babu, S.K.T. and Bhubhu.
+- The six fighters are Kesari King, Bodybuilder, Bapuu Fan, Director Babu, Dahi chura king and Bhubhu.
 - The picker shows the full roster and 3D previews on landscape screens. Use the player and CPU tabs to choose either fighter.
 - Kesari King uses the supplied 101-joint KinemIQ character. The other five fighters use their own 65-joint models with individual combat animations. See [the animation pipeline](docs/CHARACTER-PIPELINE.md) for the source files, baking command and fallback behavior.
 - Fighters dynamically orient toward their opponent with a slight camera-side bias for a readable three-quarter combat profile; the camera never drives fighter facing. A perspective three-quarter camera reveals playground depth while preserving 2.5D movement.
@@ -65,7 +65,7 @@ Then open `http://localhost:8080`.
 | Kesari King’s Bolo Zubaan Kesari | Use Super on the ground. The spray follows the rival across the arena for 40 HP or 2 HP through a block. |
 | Legendary Super Bodybuilder | Bodybuilder powers up, sends waves across the ground and tears the school apart above the rival. Six 3 HP hits lead to a 22 HP crush. A guard held at activation limits damage to 2 HP and prevents launch. |
 | Bapuu Fan’s Reanimation Jutsu | Bapuu Fan draws M. Bapu in the air. Four laser hits deal 4 HP each. The 24 HP finisher launches the rival. A guard held at activation reduces the entire move to 2 HP and prevents the launch. |
-| S.K.T.’s Gud Meteor | The gud lands on the rival anywhere in the arena. The whirlwind juggles them three times before one 40 HP hit. It breaks guard within kicking distance. Farther away, a guard prevents the lift and reduces the hit to 2 HP. |
+| Dahi chura king’s Gud Meteor | The gud lands on the rival anywhere in the arena. The whirlwind juggles them three times before one 40 HP hit. It breaks guard within kicking distance. Farther away, a guard prevents the lift and reduces the hit to 2 HP. |
 | Bhubhu’s Arduino Ka Jhatka | Six wires trap the rival. Six shocks deal 3 HP each, followed by a 22 HP launch. A guard held at activation limits the hit to 2 HP and stops the launch. |
 | Director Babu’s Domain Expansion · Malevolent Campus | The school rises from dark water. Ten 2 HP hits lead into a 20 HP cross-slash. A guard held at activation limits the move to 2 HP and prevents launch. |
 | Pause or resume | `Esc` or the pause button on the court |
@@ -102,7 +102,7 @@ Movement, attacks, pause, help, touch controls and the CPU are locked during eve
 
 ### Roster order
 
-01 Kesari King · 02 Bodybuilder · 04 Bapuu Fan · 11 Director Babu · 14 S.K.T. · 21 Bhubhu.
+01 Kesari King · 02 Bodybuilder · 04 Bapuu Fan · 11 Director Babu · 14 Dahi chura king · 21 Bhubhu.
 
 ## School playground reference
 

@@ -143,7 +143,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     await expect(page.locator('#select-screen')).toHaveClass(/active/);
     await expect(page.locator('#start-screen')).not.toHaveClass(/active/);
 
-    const names = ['KESARI KING', 'BODYBUILDER', 'BAPUU FAN', 'DIRECTOR BABU', 'S.K.T.', 'BHUBHU'];
+    const names = ['KESARI KING', 'BODYBUILDER', 'BAPUU FAN', 'DIRECTOR BABU', 'Dahi chura king', 'BHUBHU'];
     for (const side of ['player', 'cpu']) {
       const cards = page.locator('#' + side + '-grid .roster-card');
       await expect(cards).toHaveText(names);
@@ -637,7 +637,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     expect(comboResults.recovered).toMatchObject({action:'idle',animation:'idleCombat'});
   });
 
-  test('Chandra Mohan and S.K.T. trigger their signature super sequences', async ({ page }) => {
+  test('Chandra Mohan and Dahi chura king trigger their signature super sequences', async ({ page }) => {
     test.setTimeout(180000);
     const pageErrors = [];
     page.on('pageerror', (err) => pageErrors.push(String(err)));
@@ -706,12 +706,12 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     expect(sequence.meter).toBe(0);
     expect(sequence.action).toBe('idle');
 
-    // Return to selection and load S.K.T. as Player 1.
+    // Return to selection and load Dahi chura king as Player 1.
     await page.locator('#pause-button').click();
     await expect(page.locator('#pause-overlay')).toBeVisible();
     await page.locator('#quit-button').click();
     await expect(page.locator('#select-screen')).toHaveClass(/active/);
-    await page.locator('#player-grid .roster-card').filter({ hasText: 'S.K.T.' }).click();
+    await page.locator('#player-grid .roster-card').filter({ hasText: 'Dahi chura king' }).click();
     await page.locator('#fight-button').click();
     await expect(page.locator('#fight-hud')).toBeVisible({ timeout: 60000 });
     await page.waitForFunction(()=>window.__SCOTTISH_SHOWDOWN__.match.ready);
