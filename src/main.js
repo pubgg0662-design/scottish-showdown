@@ -102,7 +102,12 @@ const el = {
   backdrop:$('arena-backdrop'), canvas:$('game-canvas'), start:$('start-screen'), select:$('select-screen'), hud:$('fight-hud'),
   playerGrid:$('player-grid'), cpuGrid:$('cpu-grid'), playerPreview:$('player-preview'), cpuPreview:$('cpu-preview'),
   fightButton:$('fight-button'), touch:$('touch-controls'), banner:$('combat-banner'), toast:$('toast'),
-  pause:$('pause-overlay'), result:$('result-overlay'), help:$('help-overlay'), notice:$('satire-notice')
+  pause:$('pause-overlay'), result:$('result-overlay'), help:$('help-overlay'), notice:$('satire-notice'),
+  friendButton:$('friend-button'), onlineLobby:$('online-lobby'), createRoomButton:$('create-room-button'), joinRoomButton:$('join-room-button'),
+  createRoomView:$('create-room-view'), joinRoomView:$('join-room-view'), onlineSelectView:$('online-select-view'), roomCode:$('room-code'),
+  copyCodeButton:$('copy-code-button'), copyLinkButton:$('copy-link-button'), waitingText:$('waiting-text'), roomInput:$('room-input'),
+  joinNowButton:$('join-now-button'), connectionStatus:$('connection-status'), readyStatus:$('ready-status'), readyButton:$('ready-button'),
+  closeLobbyButton:$('close-lobby-button')
 };
 
 let selectedPlayer = roster[0];
@@ -124,6 +129,15 @@ const movementKeys = new Set(['w','a','s','d','arrowup','arrowdown','arrowleft',
 const joystick={pointerId:null,x:0,y:0,cx:0,cy:0,radius:0};
 let lastTime = 0, gameTime = 0, roundTimer = 0, matchOver = false;
 let matchStarting = false;
+let onlineManager = null;
+let onlineMode = false;
+let onlineRole = null; // 'host' | 'guest'
+let onlineCode = '';
+let onlineGuestConnected = false;
+let onlineReady = { host: false, guest: false };
+let onlineRemoteInput = { left:false, right:false, jump:false, block:false, light:false, heavy:false, super:false };
+let onlineRemoteState = null;
+let onlineInterp = null;
 const round=new Round(playAnnouncement);
 const callFiles=Object.fromEntries(['round-1','round-2','final-round','fight','ghee-khatam']
   .map(name=>[name,'./assets/audio/announcer/'+name+'.mp3'+combatRevision]));
@@ -1065,6 +1079,99 @@ function showScreen(name){
   }
   renderRequested=true;
 }
+function openOnlineLobby(){
+  onlineMode=true;
+  if(el.onlineLobby.showModal)el.onlineLobby.showModal();
+  el.createRoomView.hidden=false; el.joinRoomView.hidden=true; el.onlineSelectView.hidden=true;
+  // Auto-fill from URL.
+  const params=new URLSearchParams(location.search);
+  const room=params.get('room');
+  if(room){ el.roomInput.value=room.toUpperCase(); showJoinView(); }
+}
+function closeOnlineLobby(){
+  try{el.onlineLobby.close();}catch{}
+  if(onlineManager){onlineManager.destroy();onlineManager=null;}
+  onlineMode=false; onlineRole=null; onlineGuestConnected=false; onlineReady={host:false,guest:false};
+  showScreen('start');
+}
+function showJoinView(){ el.createRoomView.hidden=true; el.joinRoomView.hidden=false; el.onlineSelectView.hidden=true; }
+function showOnlineSelect(){ el.createRoomView.hidden=true; el.joinRoomView.hidden=true; el.onlineSelectView.hidden=false; renderRoster(); setPicker(onlineRole==='host'?'player':'cpu'); renderOnlineReady(); }
+function renderOnlineReady(){ if(el.readyStatus) el.readyStatus.textContent='Host: '+(onlineReady.host?'ready':'not ready')+' · Guest: '+(onlineReady.guest?'ready':'not ready'); }
+async function createRoom(){
+  const {MultiplayerManager, generateRoomCode}=await import('./net/multiplayerManager.js');
+  onlineCode=generateRoomCode();
+  onlineManager=new MultiplayerManager();
+  onlineManager.onMessage=handleOnlineMessage;
+  onlineManager.onClose=()=>{ alert('Opponent Disconnected'); closeOnlineLobby(); };
+  onlineManager.onError=(e)=>{ if(el.connectionStatus) el.connectionStatus.textContent='Connection error'; };
+  onlineManager.onOpen=()=>{ onlineGuestConnected=true; showOnlineSelect(); };
+  await onlineManager.createHost(onlineCode);
+  onlineRole='host'; onlineReady={host:false,guest:false};
+  el.roomCode.textContent=onlineCode;
+  el.createRoomView.hidden=false; el.joinRoomView.hidden=true; el.onlineSelectView.hidden=true;
+  if(el.waitingText) el.waitingText.textContent='Waiting for opponent...';
+}
+async function joinRoom(code){
+  if(!code||code.length!==4){ if(el.connectionStatus) el.connectionStatus.textContent='Enter a 4-character code.'; return; }
+  const {MultiplayerManager}=await import('./net/multiplayerManager.js');
+  onlineManager=new MultiplayerManager();
+  onlineManager.onMessage=handleOnlineMessage;
+  onlineManager.onClose=()=>{ alert('Opponent Disconnected'); closeOnlineLobby(); };
+  onlineManager.onError=(e)=>{ if(el.connectionStatus) el.connectionStatus.textContent='Connection timed out'; };
+  if(el.connectionStatus) el.connectionStatus.textContent='Connecting...';
+  try{
+    await onlineManager.joinGuest(code);
+    onlineCode=code; onlineRole='guest'; onlineReady={host:false,guest:false};
+    if(el.connectionStatus) el.connectionStatus.textContent='Connected!';
+    showOnlineSelect();
+  }catch(e){
+    if(el.connectionStatus) el.connectionStatus.textContent='Room not found or timed out';
+  }
+}
+function handleOnlineMessage(msg){
+  if(!msg||!msg.type)return;
+  if(msg.type==='select'){
+    const p=roster.find(x=>x.id===msg.id);
+    if(onlineRole==='host'){ if(p)selectedCpu=p; }
+    else { if(p)selectedPlayer=p; }
+    renderRoster(); renderOnlineReady();
+  }
+  if(msg.type==='ready'){
+    if(onlineRole==='host') onlineReady.guest=true; else onlineReady.host=true;
+    renderOnlineReady();
+    if(onlineRole==='host' && onlineReady.host && onlineReady.guest) startOnlineMatch();
+  }
+  if(msg.type==='matchStart'){
+    const p=roster.find(x=>x.id===msg.payload.player); const c=roster.find(x=>x.id===msg.payload.cpu);
+    if(p)selectedPlayer=p; if(c)selectedCpu=c;
+    onlineMode=true; onlineRole='guest';
+    startMatch();
+  }
+  if(msg.type==='input'){ onlineRemoteInput=msg.state||onlineRemoteInput; }
+  if(msg.type==='state'){ onlineRemoteState=msg.state; }
+  if(msg.type==='rematch'){ startMatch(); }
+  if(msg.type==='event'){
+    // Basic event handling; state already drives visuals.
+  }
+}
+function startOnlineMatch(){
+  if(!onlineManager)return;
+  onlineMode=true; onlineRole='host'; onlineReady={host:true,guest:true};
+  onlineManager.send({type:'matchStart',payload:{player:selectedPlayer.id,cpu:selectedCpu.id}});
+  // sync selections
+  onlineManager.send({type:'select',id:selectedPlayer.id});
+  startMatch();
+}
+// Send local selection changes in online mode.
+const _origChooseFighter=chooseFighter;
+function chooseFighterOnline(side,profile){
+  _origChooseFighter(side,profile);
+  if(onlineMode && onlineManager){
+    const id = side==='player' ? selectedPlayer.id : selectedCpu.id;
+    onlineManager.send({type:'select',id});
+  }
+}
+// Replace chooseFighter globally by reassigning is not possible; instead hook roster cards? We'll monkeypatch via wrapper not used. Keep simple: call send in chooseFighter by editing below.
 function isTouchDevice(){return androidApp||('ontouchstart' in window)||navigator.maxTouchPoints>0}
 function updateStageBackdrop(){el.backdrop.className='';el.backdrop.style.background='linear-gradient(180deg,#2b6788 0%,#8fb9bf 48%,#f0d2a2 78%,#7f9388 100%)';$('stage-label').textContent='PLAYGROUND';addSchoolCourt();stageGroup.position.y=-.1;}
 function setPicker(side){
@@ -1083,6 +1190,10 @@ function chooseFighter(side,profile){
     selectedCpu=profile;
   }
   renderRoster();
+  if(onlineMode && onlineManager){
+    const id = side==='player' ? selectedPlayer.id : selectedCpu.id;
+    onlineManager.send({type:'select',id});
+  }
 }
 function cycleFighter(side,step){
   setPicker(side);
@@ -2277,8 +2388,80 @@ function finishMatch(){
   $('rematch-button').focus({preventScroll:true});
   renderRequested=true;
 }
+let onlineStateTimer = 0, onlineInputTimer = 0;
+let onlinePrevInput = {};
+function captureInput(){
+  return {
+    left: keys.has('a') || keys.has('arrowleft'),
+    right: keys.has('d') || keys.has('arrowright'),
+    down: keys.has('s') || keys.has('arrowdown'),
+    jump: keys.has('w') || keys.has('arrowup'),
+    block: keys.has('shift'),
+    light: keys.has('j'),
+    heavy: keys.has('k'),
+    super: keys.has('l') || keys.has(' '),
+    grab: keys.has('i')
+  };
+}
+function applyFighterState(f, s){
+  if(!f||!s)return;
+  const u=f.userData;
+  f.position.x=s.x; f.position.y=s.y;
+  u.walkSpeed=s.vx; u.facing=s.facing; f.rotation.y=u.facing*Math.PI/2;
+  u.health=s.hp; u.meter=s.shakti; u.blocking=s.blocking; u.crouching=s.crouching; u.jumpState=s.jumpState;
+  u.action=s.anim; u.actionElapsed=s.actionElapsed; u.actionTime=s.hitstun;
+}
+function onlineCpuStep(dt){
+  if(!cpuFighter)return;
+  const input=onlineRemoteInput||{};
+  const f=cpuFighter,u=f.userData;
+  if(u.action!=='idle' && u.action!=='airKick'){ u.move=0; u.blocking=!!input.block && u.jumpState==='grounded'; }
+  else {
+    const left=!!input.left, right=!!input.right, down=!!input.down, up=!!input.jump;
+    u.blocking=!!input.block && u.jumpState==='grounded';
+    u.crouching=down && !u.blocking && u.jumpState==='grounded';
+    let move=0;
+    if(left&&!right)move=-1; else if(right&&!left)move=1;
+    if(up && u.jumpState==='grounded' && u.action==='idle' && !u.blocking && !u.crouching){ beginFighterJump(f,(right?1:0)-(left?1:0)); }
+    if(u.jumpState==='anticipation'&&move)u.jumpDirection=move;
+    const canMove=!u.blocking&&!u.crouching&&u.jumpState!=='anticipation';
+    u.move=canMove?move:0;
+    moveFighter(f,dt);
+  }
+  if(input.light && !onlinePrevInput.light) setAction(f,'punch');
+  if(input.heavy && !onlinePrevInput.heavy) setAction(f,'kick');
+  if(input.super && !onlinePrevInput.super) setAction(f,'super');
+  if(input.grab && !onlinePrevInput.grab) setAction(f,'grab');
+  onlinePrevInput={...input};
+}
+function serializeFighter(f){
+  const u=f.userData;
+  return {x:f.position.x,y:f.position.y,vx:u.walkSpeed||0,facing:u.facing,anim:u.action,actionElapsed:u.actionElapsed,hp:u.health,shakti:u.meter,hitstun:u.actionTime,grounded:u.jumpState==='grounded',jumpState:u.jumpState,blocking:u.blocking,crouching:u.crouching};
+}
+function onlineSendState(){
+  if(!onlineManager||onlineRole!=='host'||!playerFighter||!cpuFighter)return;
+  onlineManager.sendState({
+    roundTimer, roundPlayer, roundCpu, roundNumber, matchOver, paused,
+    player: serializeFighter(playerFighter),
+    cpu: serializeFighter(cpuFighter)
+  });
+}
 function updateGame(dt,time){
-  if(gameState!=='fight'||paused||!playerFighter||!cpuFighter)return;
+  if(gameState!=='fight'||!playerFighter||!cpuFighter)return;
+  if(onlineMode && onlineRole==='guest'){
+    if(onlineRemoteState){
+      roundTimer=onlineRemoteState.roundTimer; roundPlayer=onlineRemoteState.roundPlayer; roundCpu=onlineRemoteState.roundCpu; roundNumber=onlineRemoteState.roundNumber; matchOver=onlineRemoteState.matchOver;
+      applyFighterState(playerFighter, onlineRemoteState.cpu);
+      applyFighterState(cpuFighter, onlineRemoteState.player);
+    }
+    onlineInputTimer += dt;
+    if(onlineInputTimer >= 1/30){ onlineInputTimer=0; if(onlineManager) onlineManager.sendInput(captureInput()); }
+    animateModel(playerFighter,time,dt);
+    animateModel(cpuFighter,time,dt);
+    updateHUD();
+    return;
+  }
+  if(paused)return;
   round.tick(dt);
   if(roundTimer>0){
     // Continue skeletal one-shots during the short round-result hold.
@@ -2302,7 +2485,10 @@ function updateGame(dt,time){
     animateModel(cpuFighter,time,dt);
     return;
   }
-  if(!grapple&&!activeSuperSequence){playerInput(dt);cpuAI(dt);}
+  if(!grapple&&!activeSuperSequence){
+    if(onlineMode && onlineRole==='host'){ playerInput(dt); onlineCpuStep(dt); }
+    else { playerInput(dt); cpuAI(dt); }
+  }
   if(activeSuperSequence?.clipAt)prepareSignature(activeSuperSequence,dt);
   animateModel(playerFighter,time,dt);
   animateModel(cpuFighter,time,dt);
@@ -2343,6 +2529,7 @@ function updateGame(dt,time){
     }
   }
   updateHUD();
+  if(onlineMode && onlineRole==='host'){ onlineStateTimer += dt; if(onlineStateTimer >= .04){ onlineStateTimer=0; onlineSendState(); } }
 }
 function updateCamera(dt,snap=false){
   if(gameState!=='fight'||!playerFighter||!cpuFighter)return;
@@ -2502,6 +2689,14 @@ $('start-button').addEventListener('click',()=>{renderRoster();renderOptions();s
 $('how-button').addEventListener('click',openHelp);$('select-help').addEventListener('click',openHelp);$('close-help').addEventListener('click',closeHelp);
 $('back-start').addEventListener('click',()=>showScreen('start'));
 $('fight-button').addEventListener('click',()=>{ startMatch(); });
+$('friend-button').addEventListener('click',()=>{ openOnlineLobby(); });
+$('close-lobby-button').addEventListener('click',()=>{ closeOnlineLobby(); });
+$('create-room-button').addEventListener('click',()=>{ createRoom(); });
+$('join-room-button').addEventListener('click',()=>{ showJoinView(); });
+$('join-now-button').addEventListener('click',()=>{ joinRoom(el.roomInput.value.trim().toUpperCase()); });
+$('copy-code-button').addEventListener('click',()=>{ navigator.clipboard?.writeText(onlineCode); });
+$('copy-link-button').addEventListener('click',()=>{ navigator.clipboard?.writeText(location.origin+location.pathname+'?room='+onlineCode); });
+$('ready-button').addEventListener('click',()=>{ if(onlineManager){ onlineManager.send({type:'ready'}); if(onlineRole==='host')onlineReady.host=true; else onlineReady.guest=true; renderOnlineReady(); if(onlineRole==='host' && onlineReady.host && onlineReady.guest) startOnlineMatch(); } });
 document.querySelectorAll('[data-difficulty]').forEach(b=>b.addEventListener('click',()=>{difficultyKey=b.dataset.difficulty;renderOptions()}));
 $('pause-button').addEventListener('click',()=>setPause(true));$('resume-button').addEventListener('click',()=>setPause(false));
 $('pause-help').addEventListener('click',openHelp);
@@ -2520,7 +2715,7 @@ $('graphics-button').addEventListener('click',({currentTarget:button})=>{
   applyRenderQuality();
 });
 $('quit-button').addEventListener('click',()=>{setPause(false);disposeSuperSequence();audience?.clearWinner();el.result.classList.add('hidden');showScreen('select');renderOptions()});
-$('rematch-button').addEventListener('click',()=>{el.result.classList.add('hidden');startMatch()});
+$('rematch-button').addEventListener('click',()=>{el.result.classList.add('hidden');if(onlineMode&&onlineManager)onlineManager.send({type:'rematch'});startMatch()});
 $('result-select-button').addEventListener('click',()=>{disposeSuperSequence();audience?.clearWinner();el.result.classList.add('hidden');showScreen('select');renderOptions()});
 
 // Start jumps on the press edge so a short tap between two frames is

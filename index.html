@@ -15,6 +15,7 @@
   <meta name="twitter:title" content="Scottish Showdown — Free Browser 3D Fighting Game" />
   <meta name="twitter:description" content="Play Scottish Showdown free in your browser — a 3D/2.5D school-life parody fighting game with custom characters, cinematic supers, and an Android APK." />
   <link rel="icon" href="data:," />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
   <!-- Bump this revision when publishing a new set of game files. -->
   <link rel="preload" href="./assets/fonts/bebas-neue.woff2" as="font" type="font/woff2" crossorigin />
   <link id="game-styles" rel="stylesheet" href="./styles.css?v=20261225-1" />
@@ -98,7 +99,10 @@
             <button class="option-button" data-difficulty="hard">Hard</button>
           </div>
         </div>
-        <button id="fight-button" class="primary-button">Fight!</button>
+        <div class="fight-actions">
+          <button id="friend-button" class="friend-button"><span class="friend-globe" aria-hidden="true"></span> PLAY WITH A FRIEND</button>
+          <button id="fight-button" class="primary-button">Fight!</button>
+        </div>
       </div>
       <div class="selected-profile cpu-profile" id="cpu-preview"></div>
     </section>
@@ -299,6 +303,35 @@
     document.head.appendChild(map);
     await import('./src/main.js');
   </script>
+  <dialog id="online-lobby" class="online-lobby">
+    <div class="online-panel">
+      <h2>ONLINE 1v1</h2>
+      <div class="online-row">
+        <button id="create-room-button" class="friend-button">CREATE ROOM</button>
+        <button id="join-room-button" class="primary-button">JOIN ROOM</button>
+      </div>
+      <div id="create-room-view" hidden>
+        <p>Room code</p>
+        <div id="room-code" class="room-code">----</div>
+        <div class="online-row">
+          <button id="copy-code-button">Copy Code</button>
+          <button id="copy-link-button">Copy Invite Link</button>
+        </div>
+        <p id="waiting-text">Waiting for opponent...</p>
+      </div>
+      <div id="join-room-view" hidden>
+        <input id="room-input" maxlength="4" placeholder="CODE" />
+        <button id="join-now-button">Join</button>
+        <p id="connection-status">Enter a 4-character code.</p>
+      </div>
+      <div id="online-select-view" hidden>
+        <p>Both players: choose your fighter and press Ready.</p>
+        <div id="ready-status">Host: not ready · Guest: not ready</div>
+        <button id="ready-button">Ready / Fight</button>
+      </div>
+      <button id="close-lobby-button">Close</button>
+    </div>
+  </dialog>
   <noscript>
     <h1>Scottish Showdown</h1>
     <p>Scottish Showdown is a free browser 3D fighting game. It is a school-life parody with custom characters, cinematic supers, and an Android APK.</p>

@@ -659,3 +659,14 @@ body.android-app{
   #notice-continue{width:100%}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.fight-actions{display:flex;gap:.6rem;justify-content:center;align-items:center;width:100%}
+#fight-button{width:42%}
+.friend-button{display:inline-flex;align-items:center;gap:.45rem;padding:.4em .9em;border-radius:12px;border:1px solid rgba(255,255,255,.35);background:linear-gradient(180deg,#5aa9ff,#1e4fa3);color:#fff;font-weight:800;cursor:pointer}
+.friend-globe{width:1.1em;height:1.1em;border-radius:50%;border:2px solid #fff;position:relative}
+.friend-globe::before,.friend-globe::after{content:"";position:absolute;inset:0;border:1px solid rgba(255,255,255,.7);border-radius:50%}
+.online-lobby{border:none;border-radius:16px;padding:1rem;background:#101827;color:#fff;max-width:420px;width:90vw}
+.online-panel{display:grid;gap:.75rem}
+.room-code{font-size:2rem;letter-spacing:.35em;text-align:center;font-weight:900}
+.online-row{display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap}
+.online-lobby input{font-size:1.4rem;text-transform:uppercase;text-align:center;letter-spacing:.2em;padding:.3em;border-radius:8px;border:1px solid #555;background:#0b1220;color:#fff}
