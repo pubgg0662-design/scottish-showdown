@@ -82,7 +82,7 @@ tasks.named('preBuild') {
 tasks.register('gameApk') {
   dependsOn('assembleRelease')
   def releaseApk = layout.buildDirectory.file('outputs/apk/release/app-release.apk')
-  def game = new File(repoRoot, 'Scottish Showdown.apk')
+  def game = new File(repoRoot, 'ScottishShowdown.apk')
   inputs.file(releaseApk)
   outputs.file(game)
   doLast {
