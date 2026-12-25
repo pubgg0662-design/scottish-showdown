@@ -213,10 +213,49 @@ function supportIndices(geometry) {
   return indices;
 }
 
+// For an attached skin the inverse bind transform cancels the mesh's world
+// transform. Store each support point in bone space once, then evaluate only
+// the Y row of each moving bone. Keep Three's path for morphs and detached rigs.
+function bindSupports(THREE,mesh,indices){
+  if(mesh.bindMode!==THREE.AttachedBindMode)return null;
+  const {position,skinIndex,skinWeight}=mesh.geometry.attributes;
+  const {bones,boneInverses}=mesh.skeleton;
+  const point=new THREE.Vector3(),local=new THREE.Vector3();
+  const weights=[],matrices=[],ends=[];
+  for(const i of indices){
+    point.fromBufferAttribute(position,i).applyMatrix4(mesh.bindMatrix);
+    for(let j=0;j<4;j++){
+      const weight=skinWeight.getComponent(i,j);
+      if(!weight)continue;
+      const index=skinIndex.getComponent(i,j);
+      local.copy(point).applyMatrix4(boneInverses[index]).multiplyScalar(weight);
+      weights.push(local.x,local.y,local.z,weight);
+      matrices.push(bones[index].matrixWorld.elements);
+    }
+    ends.push(matrices.length);
+  }
+  return {weights:new Float64Array(weights),matrices,ends};
+}
+
+function lowestSupport({weights,matrices,ends}){
+  let bottom=Infinity,j=0;
+  for(let i=0;i<ends.length;i++){
+    let y=0;
+    for(;j<ends[i];j++){
+      const m=matrices[j],k=j*4;
+      y+=m[1]*weights[k]+m[5]*weights[k+1]+m[9]*weights[k+2]+m[13]*weights[k+3];
+    }
+    bottom=Math.min(bottom,y);
+  }
+  return bottom;
+}
+
 export function groundProbes(THREE, model) {
   const samples = [];
   model.traverse(mesh => {
-    if (mesh.isSkinnedMesh) samples.push({mesh,indices:supportIndices(mesh.geometry)});
+    if(!mesh.isSkinnedMesh)return;
+    const indices=supportIndices(mesh.geometry);
+    samples.push({mesh,indices,bound:bindSupports(THREE,mesh,indices)});
   });
   return {samples, point:new THREE.Vector3(), rawMinY:0, correctedMinY:0, correction:0};
 }
@@ -227,7 +266,11 @@ export function plantFeet(fighter) {
   if (!contact) return;
   fighter.updateMatrixWorld(true);
   let bottom = Infinity;
-  for (const {mesh,indices} of contact.samples) {
+  for (const {mesh,indices,bound} of contact.samples) {
+    if(bound&&!mesh.morphTargetInfluences?.some(Boolean)){
+      bottom=Math.min(bottom,lowestSupport(bound));
+      continue;
+    }
     for (const i of indices) {
       mesh.getVertexPosition(i,contact.point).applyMatrix4(mesh.matrixWorld);
       bottom = Math.min(bottom,contact.point.y);

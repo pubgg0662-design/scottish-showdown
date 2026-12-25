@@ -14,6 +14,7 @@ import {kesari, buildKesariSequence} from './kesari.js';
 import {stabilizeTrousers, combatMixer, durations, groundProbes, plantFeet} from './motion.js';
 import {buildAudience} from './audience.js';
 const androidApp=navigator.userAgent.includes('ScottishShowdownAndroid');
+const mobileGraphics=document.body.classList.contains('mobile-game');
 document.body.classList.toggle('android-app',androidApp);
 let THREE, GLTFLoader = null, SkeletonUtils = null;
 try {
@@ -45,7 +46,7 @@ const characterAssetCache = new Map();
 // they cannot be loaded (offline/CI environments).
 let EffectComposer = null, RenderPass = null, UnrealBloomPass = null, OutputPass = null;
 // Mobile uses the direct renderer to avoid full-screen blur buffers.
-if(!androidApp)try {
+if(!mobileGraphics)try {
   const [composerModule, renderPassModule, bloomModule, outputModule] = await Promise.all([
     import('three/addons/postprocessing/EffectComposer.js'),
     import('three/addons/postprocessing/RenderPass.js'),
@@ -169,7 +170,7 @@ const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 function displayScale(){
   if(softwareGraphics)return Math.min(1,860/window.innerWidth);
   // Cap only the 3D buffer on phones. The HUD and text stay at native resolution.
-  const cap=androidApp?Math.min(1.5,Math.sqrt(960000/(innerWidth*innerHeight))):1.65;
+  const cap=mobileGraphics?Math.min(1.35,Math.sqrt(720000/(innerWidth*innerHeight))):1.65;
   return Math.min(window.devicePixelRatio||1,cap);
 }
 renderer.setPixelRatio(displayScale());
@@ -179,8 +180,8 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = !softwareGraphics;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-// Shadows refresh on every other rendered frame; the stage and fighters are
-// static between updates, so this halves shadow-pass cost with no visible lag.
+// Phone clients reuse the court's static shadows and the fighters' animated
+// ground shadows. Desktop also renders moving shadows on alternate frames.
 renderer.shadowMap.autoUpdate = false;
 const scene = new THREE.Scene();
 function createSkyTexture(){
@@ -223,7 +224,7 @@ scene.add(new THREE.HemisphereLight(0xfff7e9,0xb4c5df,1.25));
 const keyLight = new THREE.DirectionalLight(0xffe2be,2.45);
 keyLight.position.set(-8,14,8);
 keyLight.castShadow=true;
-keyLight.shadow.mapSize.setScalar(androidApp?768:1024);
+keyLight.shadow.mapSize.setScalar(mobileGraphics?768:1024);
 keyLight.shadow.camera.left=-13;keyLight.shadow.camera.right=13;
 keyLight.shadow.camera.top=12;keyLight.shadow.camera.bottom=-9;
 keyLight.shadow.camera.near=.5;keyLight.shadow.camera.far=38;
@@ -254,9 +255,30 @@ function stageMaterial(color,roughness=.82,metalness=.02,transparent=false,opaci
   if(!stageMaterialCache.has(key))stageMaterialCache.set(key,new THREE.MeshStandardMaterial({color,roughness,metalness,transparent,opacity}));
   return stageMaterialCache.get(key);
 }
+// The court and the breakable school must stay in separate batches. Within
+// each section, solid boxes with identical lighting share one draw call.
+const stageBoxes=new Map();
 function stageBox(parent,w,h,d,color,x,y,z,opts={}){
-  const m=new THREE.Mesh(stageBoxGeometry,stageMaterial(color,opts.roughness??.82,opts.metalness??.02,opts.transparent??false,opts.opacity??1));
-  m.position.set(x,y,z);m.scale.set(w,h,d);m.castShadow=opts.castShadow!==false;m.receiveShadow=opts.receiveShadow!==false;parent.add(m);return m;
+  const mat=stageMaterial(0xffffff,opts.roughness??.82,opts.metalness??.02);
+  const cast=opts.castShadow!==false;
+  const key=mat.id+':'+cast;
+  if(!stageBoxes.has(key))stageBoxes.set(key,{parent,mat,cast,items:[]});
+  stageBoxes.get(key).items.push({w,h,d,color,x,y,z});
+}
+function flushStageBoxes(){
+  const tint=new THREE.Color();
+  for(const {parent,mat,cast,items} of stageBoxes.values()){
+    const mesh=new THREE.InstancedMesh(stageBoxGeometry,mat,items.length);
+    items.forEach(({w,h,d,color,x,y,z},i)=>{
+      stageDummy.matrix.makeScale(w,h,d).setPosition(x,y,z);
+      mesh.setMatrixAt(i,stageDummy.matrix);
+      mesh.setColorAt(i,tint.setHex(color));
+    });
+    mesh.castShadow=cast;
+    mesh.receiveShadow=true;
+    parent.add(mesh);
+  }
+  stageBoxes.clear();
 }
 function stageSphere(parent,r,color,x,y,z,sx=1,sy=1,sz=1){
   const m=new THREE.Mesh(stageSphereGeometry,stageMaterial(color,.9));m.position.set(x,y,z);m.scale.set(r*sx,r*sy,r*sz);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
@@ -406,6 +428,7 @@ function addSchoolCourt(){
   for(let r=0;r<3;r++)for(let c=-7;c<=7;c++)tileRows.push([c*1.55,-.004,5.55+r*.70,1.48,.018,.62]);
   stageInstancedBoxes(stageGroup,0x9ca99e,tileRows,{roughness:.96});
   stageBox(stageGroup,13.9,.055,.18,0x596b68,0,-.01,5.05);
+  flushStageBoxes();
   const facadeStart=stageGroup.children.length;
   // School building: separate wings, central entrance block, roof fascia and recessed veranda.
   stageBox(stageGroup,17.3,4.05,.92,0xe2d3b8,0,2.08,-10.05);
@@ -459,6 +482,7 @@ function addSchoolCourt(){
   const pilasters=[];
   for(const x of [-8.1,-5.0,-2.65,2.65,5.0,8.1])pilasters.push([x,2.05,-9.47,.13,3.85,.18]);
   stageInstancedBoxes(stageGroup,0xf0e3cc,pilasters);
+  flushStageBoxes();
   const facade=stageGroup.children.slice(facadeStart);
   // Perimeter wall and metal fencing, with a central gate opening aligned to the entrance.
   stageBox(stageGroup,7.65,.64,.24,0xbaa98f,-5.65,.34,-6.30);
@@ -499,12 +523,14 @@ function addSchoolCourt(){
   const distant=[];
   for(let x=-12;x<=12;x+=1.6)distant.push([x,2.9,-13.1,1.1,2.6,1.0]);
   stageInstancedBoxes(stageGroup,0x4f775c,distant,{roughness:1});
+  flushStageBoxes();
   addCourtEmblem();
   const flagsStart=stageGroup.children.length;
   addBunting();
   stageGroup.userData.facade=facade.concat(stageGroup.children.slice(flagsStart));
   addAmbientMotes();
   audience=buildAudience(THREE,stageGroup);
+  renderer.shadowMap.needsUpdate=true;
 }
 // Fighter-model helpers (procedural 3D character parts; no image textures).
 function material(color, roughness = .8, metalness = .05) {
@@ -841,10 +867,44 @@ function findSkinnedMesh(root) {
   return result;
 }
 
+// Four 2K maps per fighter can fill a phone's graphics memory after cycling
+// through the roster. Resize each shared source once, before its first upload.
+async function fitPhoneTextures(asset){
+  const sources=new Set();
+  asset.scene.traverse(node=>{
+    if(!node.isSkinnedMesh)return;
+    for(const texture of Object.values(node.material)){
+      if(texture?.isTexture)sources.add(texture.source);
+    }
+  });
+  await Promise.all([...sources].map(async source=>{
+    const image=source.data;
+    if(!image||Math.max(image.width,image.height)<=1024)return;
+    const scale=1024/Math.max(image.width,image.height);
+    const width=Math.max(1,Math.round(image.width*scale)),height=Math.max(1,Math.round(image.height*scale));
+    if(window.createImageBitmap){
+      try{
+        const bitmap=await createImageBitmap(image,{resizeWidth:width,resizeHeight:height,colorSpaceConversion:'none'});
+        if(bitmap.width===width&&bitmap.height===height){source.data=bitmap;return;}
+        bitmap.close();
+      }catch{ /* Some WebKit versions lack bitmap resizing. */ }
+    }
+    const canvas=document.createElement('canvas');
+    canvas.width=width;canvas.height=height;
+    const ctx=canvas.getContext('2d');
+    if(!ctx)return;
+    ctx.drawImage(image,0,0,width,height);
+    source.data=canvas;
+  }));
+  return asset;
+}
+
 function loadCharacterGltf(url) {
   if (!gltfLoader || !url) return Promise.reject(new Error('GLTFLoader or model URL is unavailable.'));
   if (!characterAssetCache.has(url)) {
-    const pending = gltfLoader.loadAsync(url).catch(error => {
+    const loaded=gltfLoader.loadAsync(url);
+    const model=mobileGraphics&&url.includes('/characters/')?loaded.then(fitPhoneTextures):loaded;
+    const pending = model.catch(error => {
       characterAssetCache.delete(url);
       throw error;
     });
@@ -901,7 +961,7 @@ function buildRiggedFighter(profile, side, asset, library, extras) {
   const materials = new Map();
   model.traverse(node => {
     if (!node.isMesh) return;
-    node.castShadow = true;
+    node.castShadow = !mobileGraphics;
     node.receiveShadow = false;
     node.frustumCulled = false;
     // Hit flashes belong to one fighter even in a mirror match.
@@ -2728,13 +2788,33 @@ function updateCamera(dt,snap=false){
   s?.afterCamera?.(camera);
   shake*=Math.exp(-15*dt);
 }
-let renderRequested=true,shadowFrame=0,renderQuality=1,slowRenderFrames=0;
+let renderRequested=true,shadowFrame=0,renderQuality=1,lastPreview=0;
+let sampleTime=0,sampleFrames=0,fastWindows=0;
 const defaultBloom=(!navigator.webdriver||new URLSearchParams(location.search).has('bloom'))&&!!composer;
-let bloomEnabled=defaultBloom,fastRenderFrames=0;
+let bloomEnabled=defaultBloom;
 function applyRenderQuality(){
   renderer.setPixelRatio(displayScale()*renderQuality);
   composer?.setPixelRatio(renderer.getPixelRatio());
   renderRequested=true;
+}
+// Average sustained load, including alternating expensive and cheap frames.
+// Never change the simulation timestep or the size of the HTML controls.
+function adaptGraphics(dt){
+  if(dt<=0||dt>.1)return;
+  sampleTime+=dt;
+  if(++sampleFrames<30)return;
+  const avg=sampleTime/sampleFrames;
+  sampleTime=sampleFrames=0;
+  fastWindows=avg<.0185?fastWindows+1:0;
+  if(avg>.024){
+    if(bloomEnabled){bloomEnabled=false;return;}
+    if(renderQuality<=.7)return;
+    renderQuality=renderQuality===1?.85:.7;
+  }else if(fastWindows>=6&&renderQuality<1){
+    renderQuality=renderQuality===.7?.85:1;
+    fastWindows=0;
+  }else return;
+  applyRenderQuality();
 }
 function frame(t){
   requestAnimationFrame(frame);
@@ -2763,35 +2843,26 @@ function frame(t){
     updateCamera(dt);
     updateStageAmbient(time);
     // Throttle the 97-spectator crowd to every other frame to cut CPU cost.
-    if((shadowFrame & 1) === 0) audience?.update(time,reducedMotion.matches);
+    if(stageGroup.visible&&(shadowFrame & 1)===0) audience?.update(time,reducedMotion.matches);
   }
   // Render continuously only during live combat. Menu and loading screens keep
   // the last scene frame, so their CPU/GPU time goes to asset loading instead.
-  if(live&&!smoothGraphics){
-    // Drop bloom and reduce render scale when frames stay slow.
-    if(rawDt>(androidApp ? .036 : .048)){slowRenderFrames++;fastRenderFrames=0;}else{slowRenderFrames=Math.max(0,slowRenderFrames-1);fastRenderFrames++;}
-    if(slowRenderFrames>=8&&bloomEnabled)bloomEnabled=false;
-    if(slowRenderFrames>=8&&renderQuality>.7){
-      renderQuality=Math.max(.7,renderQuality-.15);slowRenderFrames=0;
-      applyRenderQuality();
-    }
-    // Disable the expensive bloom pass on slow (software) renderers, and bring
-    // it back once the machine sustains a smooth frame rate for a while.
-    if(composer&&!navigator.webdriver){
-      if(!bloomEnabled&&fastRenderFrames>=120&&renderQuality===1)bloomEnabled=true;
-    }
-  }
-  if(gameState!=='fight' && !matchStarting && !reducedMotion.matches && !softwareGraphics){
+  if(live&&!smoothGraphics)adaptGraphics(rawDt);
+  if(gameState!=='fight' && !matchStarting && !reducedMotion.matches && !softwareGraphics &&
+     !el.notice.open && !el.rotate.open && !el.onlineLobby.open && el.help.classList.contains('hidden') &&
+     (!mobileGraphics||time-lastPreview>=.032)){
+    const previewDt=Math.min(.08,time-lastPreview);
+    lastPreview=time;
     for(const actor of Object.values(previews)){
       if(!actor?.visible)continue;
-      actor.userData.mixer.update(dt*.83);
+      actor.userData.mixer.update(previewDt*.83);
       plantFeet(actor);
       renderRequested=true;
     }
   }
   if(live||renderRequested){
     shadowFrame++;
-    if(renderRequested||shadowFrame%2===0)renderer.shadowMap.needsUpdate=true;
+    if(!mobileGraphics&&shadowFrame%2===0)renderer.shadowMap.needsUpdate=true;
     if(bloomEnabled&&composer)composer.render();else renderer.render(scene,camera);
     renderRequested=false;
   }
@@ -2882,7 +2953,7 @@ $('graphics-button').addEventListener('click',({currentTarget:button})=>{
   button.querySelector('b').textContent=smoothGraphics?'Smooth':'Auto';
   renderQuality=smoothGraphics ? .7 : 1;
   bloomEnabled=!smoothGraphics&&defaultBloom;
-  fastRenderFrames=slowRenderFrames=0;
+  sampleTime=sampleFrames=fastWindows=0;
   applyRenderQuality();
 });
 $('quit-button').addEventListener('click',()=>returnToRoster());

@@ -15,10 +15,9 @@
   <meta name="twitter:title" content="Scottish Showdown — Free Browser 3D Fighting Game" />
   <meta name="twitter:description" content="Play Scottish Showdown free in your browser — a 3D/2.5D school-life parody fighting game with custom characters, cinematic supers, and an Android APK." />
   <link rel="icon" href="data:," />
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" async></script>
   <!-- Bump this revision when publishing a new set of game files. -->
   <link rel="preload" href="./assets/fonts/bebas-neue.woff2" as="font" type="font/woff2" crossorigin />
-  <link id="game-styles" rel="stylesheet" href="./styles.css?v=20261225-4" />
+  <link id="game-styles" rel="stylesheet" href="./styles.css?v=20261225-5" />
 </head>
 <body>
   <dialog id="rotate-phone" aria-labelledby="rotate-title" aria-describedby="rotate-tip">
@@ -66,7 +65,14 @@
       const phone = navigator.userAgentData?.mobile || /iPhone|iPod|Android.*Mobile/i.test(ua) ||
         (navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches &&
           Math.min(screen.width, screen.height) < 600);
-      if (!phone || ua.includes('ScottishShowdownAndroid')) return;
+      const nativeApp = ua.includes('ScottishShowdownAndroid');
+      document.body.classList.toggle('mobile-game', phone || nativeApp);
+      if (!phone || nativeApp) return;
+
+      // Cancel Safari's double-tap default without swallowing either individual tap.
+      document.addEventListener('dblclick', event => {
+        if (!event.target.closest('input, textarea, a, [contenteditable]')) event.preventDefault();
+      });
 
       const rotate = document.getElementById('rotate-phone');
       const portrait = matchMedia('(orientation: portrait)');
@@ -341,6 +347,15 @@
     const hasLocal = await fetch(local + 'build/three.module.js', {method:'HEAD'})
       .then(r => r.ok && r.headers.get('content-type')?.includes('javascript')).catch(() => false);
     const base = hasLocal ? local : 'https://cdn.jsdelivr.net/npm/three@0.161.0/';
+    // Start loading while the room dialog is open. Solo play needs no PeerJS.
+    document.getElementById('friend-button').addEventListener('click', () => {
+      if (window.Peer || document.getElementById('peer-sdk')) return;
+      const sdk = document.createElement('script');
+      sdk.id = 'peer-sdk';
+      sdk.src = hasLocal ? './node_modules/peerjs/dist/peerjs.min.js' : 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+      sdk.onerror = () => sdk.remove();
+      document.head.appendChild(sdk);
+    });
     const map = document.createElement('script');
     map.type = 'importmap';
     const imports = {

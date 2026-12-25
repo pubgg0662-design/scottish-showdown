@@ -134,7 +134,8 @@ test('both rigs play the imported moves at contact, through recovery and KO',asy
   expect(results.recovered).toEqual([{player:'idleCombat',cpu:'idleCombat'},62]);
   expect(results.meter).toBe(12);
   expect(results.atRelease).toBe(62);
-  expect(results.guarded).toEqual([0,60]);
+  // The spray breaks guard once for 40 HP, even from the mirrored side.
+  expect(results.guarded).toEqual([0,22]);
   expect(results.reverse).toBe('flyingKick');
   expect(results.ko).toEqual([0,1]);
   expect(errors).toEqual([]);
@@ -172,5 +173,6 @@ test('a roster fighter steps into a grab and an early KO ends the chain',async({
   expect(result.startup).toBeLessThan(result.walking[1]);
   expect(result.walking[0]).toBe('walkForward');
   expect(result.walking[1]).toBeCloseTo(1.54,1);
-  expect(result).toMatchObject({health:0,meter:8,down:true,winner:'victory',rounds:1});
+  // Start at 50 Shakti and gain four for each of the two landings before KO.
+  expect(result).toMatchObject({health:0,meter:58,down:true,winner:'victory',rounds:1});
 });

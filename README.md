@@ -1,23 +1,25 @@
-# Scottish Showdown · Build 1.1.4
+# Scottish Showdown · Build 1.1.5
 
-[Play in your browser](https://pubgg0662-design.github.io/scottish-showdown/) · [Download the Android APK](https://github.com/pubgg0662-design/scottish-showdown/releases/latest/download/ScottishShowdown.apk) · [Release notes](https://github.com/pubgg0662-design/scottish-showdown/releases/tag/v1.1.4)
+[Play in your browser](https://pubgg0662-design.github.io/scottish-showdown/) · [Download the Android APK](https://github.com/pubgg0662-design/scottish-showdown/releases/latest/download/ScottishShowdown.apk) · [Release notes](https://github.com/pubgg0662-design/scottish-showdown/releases/tag/v1.1.5)
 
 Scottish Showdown is a 2.5D fighting game for the Scottish Public School, Katihar computer exhibition. Pick one of six fighters and take on the CPU or a friend in the 3D school playground.
 
-## What's new in Build 1.1.4
+## What's new in Build 1.1.5
 
-- All six supers break guard and deal **40 HP** at any distance, in solo and online matches. Holding Block still stops punches and kicks.
-- On phones, the browser waits for landscape orientation before loading the arena. The first tap in landscape requests fullscreen and still activates the button you tapped.
+- The game draws repeated parts of the school together and spends less time keeping each fighter’s feet on the court. All 97 spectators remain in the arena.
+- Phone browsers and the Android app use smaller fighter textures, lighter shadows and no bloom. Auto graphics adjusts the 3D resolution when frame times stay high. The controls and HUD stay at screen resolution.
+- Fast taps on the court are reserved for the game. The iPhone room code field uses larger text to prevent zoom on focus.
+- The game loads PeerJS only when you open **Play with a Friend**.
 
 ### Play on a phone
 
 Open the [browser game](https://pubgg0662-design.github.io/scottish-showdown/) and turn your phone sideways. If the rotation prompt stays up, enable auto-rotate. Tap **I understand · Continue** on first launch or use the title screen on later visits. If your browser blocks fullscreen, you can still play in landscape.
 
-The [Android APK](https://github.com/pubgg0662-design/scottish-showdown/releases/latest/download/ScottishShowdown.apk) opens directly in landscape. Use the left joystick in the app or the direction pad in a browser. Tap **Super** when Shakti reaches 100.
+The [Android APK](https://github.com/pubgg0662-design/scottish-showdown/releases/latest/download/ScottishShowdown.apk) opens directly in landscape. Use the left joystick in the app or the direction pad in a browser. Tap **Super** when Shakti reaches 100. If the game still stutters, pause and switch **Graphics** from **Auto** to **Smooth**.
 
 ### Play with a friend
 
-Both players need **Build 1.1.4**. Reload the web game or install the latest APK before creating a room. Older versions calculate blocked supers differently and cannot join this build.
+Reload the web game or install the latest APK before creating a room. **Build 1.1.5** uses the same multiplayer rules as 1.1.4. Earlier versions calculate blocked supers differently and cannot join.
 
 1. Open **Play with a Friend** on the fighter selection screen.
 2. One player chooses **Host a Room** and shares the four-character code. The other enters it and chooses **Join**.
