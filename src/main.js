@@ -102,7 +102,7 @@ const el = {
   backdrop:$('arena-backdrop'), canvas:$('game-canvas'), start:$('start-screen'), select:$('select-screen'), hud:$('fight-hud'),
   playerGrid:$('player-grid'), cpuGrid:$('cpu-grid'), playerPreview:$('player-preview'), cpuPreview:$('cpu-preview'),
   fightButton:$('fight-button'), touch:$('touch-controls'), banner:$('combat-banner'), toast:$('toast'),
-  pause:$('pause-overlay'), result:$('result-overlay'), help:$('help-overlay')
+  pause:$('pause-overlay'), result:$('result-overlay'), help:$('help-overlay'), notice:$('satire-notice')
 };
 
 let selectedPlayer = roster[0];
@@ -2533,6 +2533,7 @@ function holdKey(key){
 }
 const keyAliases={' ':'space'};
 window.addEventListener('keydown',e=>{
+  if(el.notice.open)return;
   const k=keyAliases[e.key]||e.key.toLowerCase();
   if(k==='space'&&e.target.closest?.('.overlay button'))return;
   if(['arrowleft','arrowright','arrowup','arrowdown',' '].includes(e.key.toLowerCase()))e.preventDefault();
@@ -2750,6 +2751,7 @@ window.__SCOTTISH_SHOWDOWN__ = {
 // The static start screen is visible before this module's top-level imports finish.
 // Enable it only after the engine, listeners, roster and debug hooks are initialized.
 const startButton = $('start-button');
+$('how-button').disabled = false;
 startButton.disabled = false;
 startButton.removeAttribute('aria-busy');
 startButton.innerHTML = 'Enter the arena <span>»</span>';

@@ -24,6 +24,7 @@ async function loadFight(page){
       };`});
   });
   await page.goto('/');
+  await page.locator('#notice-continue').click();
   await page.waitForFunction(()=>window.testFight);
 }
 

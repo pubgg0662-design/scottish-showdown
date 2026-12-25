@@ -19,6 +19,7 @@ test('a normal refresh loads matching combat files and Kesari returns control', 
   const errors = [];
   page.on('pageerror', err => errors.push(String(err)));
   await page.goto('/');
+  await page.locator('#notice-continue').click();
   await page.waitForFunction(() => window.__SCOTTISH_SHOWDOWN_READY__);
   const combatFiles = () => page.evaluate(() => performance.getEntriesByType('resource')
     .map(entry => new URL(entry.name))
@@ -127,6 +128,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
 
     // Serve the game from a static server root.
     await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+    await page.locator('#notice-continue').click();
     // The start screen is present in static HTML; wait for async Three.js imports,
     // game listeners, roster initialization and the explicit ready signal.
     await page.waitForFunction(() => window.__SCOTTISH_SHOWDOWN_READY__ === true, null, { timeout: 30000 });
@@ -274,6 +276,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
 
   test('quit to select then start a second match works (no duplicate listeners/loops)', async ({ page }) => {
     await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+    await page.locator('#notice-continue').click();
     // The start screen is present in static HTML; wait for async Three.js imports,
     // game listeners, roster initialization and the explicit ready signal.
     await page.waitForFunction(() => window.__SCOTTISH_SHOWDOWN_READY__ === true, null, { timeout: 30000 });
@@ -312,6 +315,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     page.on('pageerror', (err) => pageErrors.push(String(err)));
 
     await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+    await page.locator('#notice-continue').click();
     // The start screen is present in static HTML; wait for async Three.js imports,
     // game listeners, roster initialization and the explicit ready signal.
     await page.waitForFunction(() => window.__SCOTTISH_SHOWDOWN_READY__ === true, null, { timeout: 30000 });
@@ -449,6 +453,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     test.setTimeout(180000);
     test.skip(!fs.existsSync(CHANDRA_PUNCH_ASSET) || !fs.existsSync(CHANDRA_CROSS_ASSET) || !fs.existsSync(CHANDRA_UPPERCUT_ASSET), 'Add Chandra model, cross and uppercut GLBs under assets/3d/characters to run this integration test.');
     await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+    await page.locator('#notice-continue').click();
     await page.waitForFunction(() => window.__SCOTTISH_SHOWDOWN_READY__ === true, null, { timeout: 30000 });
     await expect(page.locator('#start-screen')).toHaveClass(/active/, { timeout: 15000 });
     await page.locator('#start-button').click();
@@ -638,6 +643,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
     page.on('pageerror', (err) => pageErrors.push(String(err)));
 
     await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+    await page.locator('#notice-continue').click();
     await page.waitForFunction(() => window.__SCOTTISH_SHOWDOWN_READY__ === true, null, { timeout: 30000 });
     await expect(page.locator('#start-screen')).toHaveClass(/active/, { timeout: 15000 });
     await page.locator('#start-button').click();
@@ -733,6 +739,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
 
   test('A moves left, D moves right, and Shift blocks independently', async ({ page }) => {
     await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+    await page.locator('#notice-continue').click();
     // The start screen is present in static HTML; wait for async Three.js imports,
     // game listeners, roster initialization and the explicit ready signal.
     await page.waitForFunction(() => window.__SCOTTISH_SHOWDOWN_READY__ === true, null, { timeout: 30000 });
@@ -757,6 +764,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
 
   test('fighters can exchange sides and both keep facing the opponent', async ({ page }) => {
     await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+    await page.locator('#notice-continue').click();
     // The start screen is present in static HTML; wait for async Three.js imports,
     // game listeners, roster initialization and the explicit ready signal.
     await page.waitForFunction(() => window.__SCOTTISH_SHOWDOWN_READY__ === true, null, { timeout: 30000 });
@@ -822,6 +830,7 @@ test.describe('Scottish Showdown - Fight button regression', () => {
 
   test('forward jump at point-blank range lands an air kick and keeps the takeoff side', async ({ page }) => {
     await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+    await page.locator('#notice-continue').click();
     // The start screen is present in static HTML; wait for async Three.js imports,
     // game listeners, roster initialization and the explicit ready signal.
     await page.waitForFunction(() => window.__SCOTTISH_SHOWDOWN_READY__ === true, null, { timeout: 30000 });

@@ -9,9 +9,50 @@
   <link rel="icon" href="data:," />
   <!-- Bump this revision when publishing a new set of game files. -->
   <link rel="preload" href="./assets/fonts/bebas-neue.woff2" as="font" type="font/woff2" crossorigin />
-  <link id="game-styles" rel="stylesheet" href="./styles.css?v=20261224-12" />
+  <link id="game-styles" rel="stylesheet" href="./styles.css?v=20261225-1" />
 </head>
 <body>
+  <dialog id="satire-notice" aria-labelledby="notice-title">
+    <h2 id="notice-title">Satire notice <span lang="hi">व्यंग्य सूचना</span></h2>
+    <div class="notice-copy" role="region" aria-labelledby="notice-title" tabindex="0" autofocus>
+      <p lang="hi"><strong>यह खेल स्कूल की ज़िंदगी पर एक मज़ाकिया व्यंग्य है। इसमें दिखाई गई लड़ाइयाँ, संवाद और घटनाएँ काल्पनिक हैं।</strong></p>
+      <p><strong>Scottish Showdown</strong> is an independent parody of school life. We’ve turned everyday school rivalries into over-the-top battles for fun.</p>
+      <ul>
+        <li>The dialogue, fights and newspaper headlines are made up. Even if you recognise a face or a place, the game makes no claims about anyone’s real words or actions.</li>
+        <li>We made this game independently. It doesn’t speak for the school, its staff or its students.</li>
+        <li>Keep the fighting on screen. Please don’t try these moves in real life or use the game to bully or harass anyone.</li>
+      </ul>
+      <p>By continuing, you acknowledge that this game is satire.</p>
+      <section lang="hi">
+        <h3>व्यंग्य सूचना</h3>
+        <p>स्कॉटिश शोडाउन मनोरंजन के लिए बनाया गया एक स्वतंत्र खेल है। इसमें रोज़मर्रा की नोकझोंक को बढ़ा-चढ़ाकर दिखाया गया है।</p>
+        <p>खेल के संवाद, लड़ाइयाँ और अख़बार की सुर्खियाँ काल्पनिक हैं। कोई चेहरा या जगह जानी-पहचानी लगे तो भी इन दृश्यों को किसी के असली बयान या व्यवहार का चित्रण न समझें।</p>
+        <p>यह खेल स्कूल या उसके कर्मचारियों की ओर से जारी नहीं किया गया है। कृपया असल ज़िंदगी में इन करतबों की नकल न करें और खेल के ज़रिए किसी को परेशान न करें।</p>
+        <p>किसी सवाल या सामग्री हटाने के अनुरोध के लिए नीचे दिए गए पते पर ईमेल करें।</p>
+        <p>आगे बढ़कर आप स्वीकार करते हैं कि यह खेल व्यंग्य है।</p>
+      </section>
+    </div>
+    <footer class="notice-actions">
+      <p>Questions or removal requests<br><a href="mailto:pubgg0662@gmail.com">pubgg0662@gmail.com</a></p>
+      <button type="button" id="notice-continue">I understand · Continue</button>
+    </footer>
+  </dialog>
+  <script>
+    // Decide before painting the menu, independently of the 3D engine and its cache revision.
+    (() => {
+      const key = 'scottish-showdown:notice-accepted';
+      const notice = document.getElementById('satire-notice');
+      try {
+        if (localStorage.getItem(key) === '1') return;
+      } catch { /* A browser can disable site storage. The game must still open. */ }
+      notice.addEventListener('cancel', event => event.preventDefault());
+      document.getElementById('notice-continue').addEventListener('click', () => {
+        try { localStorage.setItem(key, '1'); } catch { /* Accepted for this page only. */ }
+        notice.close();
+      }, {once: true});
+      notice.showModal();
+    })();
+  </script>
   <main id="app">
     <div id="arena-backdrop"></div>
     <div id="arena-vignette"></div>
@@ -23,7 +64,7 @@
         <h1><span data-text="SCOTTISH">SCOTTISH</span> <span data-text="SHOWDOWN">SHOWDOWN</span></h1>
         <div class="tagline">The staffroom rivalry</div>
         <button id="start-button" class="primary-button" disabled aria-busy="true">Loading game…</button>
-        <button id="how-button" class="text-button">How to play</button>
+        <button id="how-button" class="text-button" disabled>How to play</button>
       </div>
     </section>
 

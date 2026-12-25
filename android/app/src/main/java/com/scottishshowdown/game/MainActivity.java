@@ -2,6 +2,10 @@ package com.scottishshowdown.game;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -17,6 +21,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -181,6 +186,20 @@ public class MainActivity extends Activity {
     @Override
     public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
       Uri uri = request.getUrl();
+      // Only a direct tap on the notice's contact link can leave the game.
+      if (request.isForMainFrame() && request.hasGesture()
+          && "mailto:pubgg0662@gmail.com".equals(String.valueOf(uri))) {
+        try {
+          startActivity(new Intent(Intent.ACTION_SENDTO, uri));
+        } catch (ActivityNotFoundException noEmailApp) {
+          getSystemService(ClipboardManager.class).setPrimaryClip(
+              ClipData.newPlainText("Scottish Showdown", uri.getSchemeSpecificPart()));
+          if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            Toast.makeText(MainActivity.this, "Email address copied", Toast.LENGTH_SHORT).show();
+          }
+        }
+        return true;
+      }
       return uri == null || !APP_HOST.equals(uri.getHost());
     }
 

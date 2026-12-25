@@ -1,4 +1,4 @@
-# Scottish Showdown · Build 0.5.0
+# Scottish Showdown · Build 1.0.0
 
 A browser-playable 2.5D fighting game for the Scottish Public School, Katihar computer exhibition. The only arena is a fully modelled 3D school playground.
 
@@ -24,7 +24,7 @@ py -m http.server 8080
 
 Then open `http://localhost:8080`.
 
-## What's in Build 0.5
+## What's in Build 1.0
 
 - The six fighters are Kesari King, Bodybuilder, Bapuu Fan, Director Babu, S.K.T. and Bhubhu.
 - The picker shows the full roster and 3D previews on landscape screens. Use the player and CPU tabs to choose either fighter.

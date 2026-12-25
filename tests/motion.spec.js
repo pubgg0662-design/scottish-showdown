@@ -10,6 +10,7 @@ test('both rigs play the imported moves at contact, through recovery and KO',asy
     if(/PropertyBinding|Falling back to the procedural|Trying shared Chandra/.test(m.text()))errors.push(m.text());
   });
   await page.goto('/');
+  await page.locator('#notice-continue').click();
   await page.locator('#start-button').tap();
   await page.locator('[data-picker=cpu]').tap();
   await page.locator('#cpu-grid .roster-card').nth(2).tap();
@@ -142,6 +143,7 @@ test('both rigs play the imported moves at contact, through recovery and KO',asy
 test('a roster fighter steps into a grab and an early KO ends the chain',async({page})=>{
   test.setTimeout(240000);
   await page.goto('/');
+  await page.locator('#notice-continue').click();
   await page.locator('#start-button').tap();
   await page.locator('#player-grid .roster-card').nth(1).tap();
   await page.locator('[data-picker=cpu]').tap();
