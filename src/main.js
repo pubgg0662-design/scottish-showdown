@@ -1143,6 +1143,7 @@ async function previewFighters(){
 }
 
 function showScreen(name){
+  const wasFight = gameState === 'fight';
   gameState=name;
   document.body.classList.toggle('in-fight',name==='fight');
   document.body.dataset.screen=name;
@@ -1150,6 +1151,8 @@ function showScreen(name){
   el.select.classList.toggle('active',name==='select');
   el.hud.classList.toggle('hidden',name!=='fight');
   if(name==='fight')audienceFrozen=false;
+  if(name==='fight')window.CG?.gameplayStart?.();
+  else if(wasFight)window.CG?.gameplayStop?.();
   el.touch.classList.toggle('hidden',name!=='fight'||!usesTouchControls());
   if(name!=='fight'){
     stopAnnouncement();
@@ -2700,6 +2703,7 @@ function advanceRound(){
 }
 function finishMatch(){
   if(!matchOver||!playerFighter||!cpuFighter)return;
+  window.CG?.gameplayStop?.();
   if(!el.result.classList.contains('hidden'))return;
   disposeSuperSequence();
   if(roundTransitionTimer!==null){clearTimeout(roundTransitionTimer);roundTransitionTimer=null;}
@@ -3059,6 +3063,7 @@ function setPause(value,fromPeer=false){
   }
   if(value&&roundTransitionTimer!==null){clearTimeout(roundTransitionTimer);roundTransitionTimer=null;}
   paused=value;
+  if(value)window.CG?.gameplayStop?.();else window.CG?.gameplayStart?.();
   el.pause.classList.toggle('hidden',!value);
   el.hud.inert=value;
   el.touch.inert=value;
@@ -3120,6 +3125,13 @@ $('sound-button').addEventListener('click',({currentTarget:button})=>{
   button.setAttribute('aria-pressed',String(soundEnabled));
   button.querySelector('b').textContent=soundEnabled?'On':'Off';
   if(soundEnabled&&audioCtx?.state==='suspended')audioCtx.resume().catch(()=>{});
+});
+window.addEventListener('cg-mute',({detail})=>{
+  const muted=!!detail?.muted;
+  if(soundEnabled === !muted)return;
+  soundEnabled=!muted;
+  const button=$('sound-button');
+  if(button){button.setAttribute('aria-pressed',String(soundEnabled));const b=button.querySelector('b');if(b)b.textContent=soundEnabled?'On':'Off';}
 });
 $('graphics-button').addEventListener('click',()=>{
   // Quick switch between full and smooth. Power Saver lives in Settings.

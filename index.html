@@ -18,6 +18,8 @@
   <!-- Bump this revision when publishing a new set of game files. -->
   <link rel="preload" href="./assets/fonts/bebas-neue.woff2" as="font" type="font/woff2" crossorigin />
   <link id="game-styles" rel="stylesheet" href="./styles.css?v=20261225-6" />
+  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+  <script src="./cg-sdk.js"></script>
 </head>
 <body>
   <dialog id="rotate-phone" aria-labelledby="rotate-title" aria-describedby="rotate-tip">
@@ -351,6 +353,8 @@
   </main>
   <script type="module">
     await landscapeReady;
+    await window.CG?.init?.();
+    window.CG?.loadingStart?.();
     // npm installs can run offline. Static deployments can still use the CDN.
     const local = './node_modules/three/';
     const hasLocal = await fetch(local + 'build/three.module.js', {method:'HEAD'})
@@ -386,6 +390,7 @@
     map.textContent = JSON.stringify({imports});
     document.head.appendChild(map);
     await import('./src/main.js');
+    window.CG?.loadingStop?.();
   </script>
   <dialog id="online-lobby" class="online-lobby" aria-labelledby="online-title">
     <div class="online-panel">
