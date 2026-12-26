@@ -1122,23 +1122,26 @@ function positionPreviews(){
   renderRequested=true;
 }
 
-async function previewFighters(){
+function previewFighters(){
   const version=++previewVersion;
   document.body.classList.remove('preview-ready');
   const chosen=gameState==='start'?{player:roster[0],cpu:roster[1]}:{player:selectedPlayer,cpu:selectedCpu};
   positionPreviews();
-  await Promise.all(Object.entries(chosen).map(async ([slot,profile])=>{
-    if(previews[slot]?.userData.profile===profile)return;
-    // Avoid showing the previous choice under a new name during GLB loading.
+  // Keep the heavy rigged character models out of the initial download: the
+  // start/select screens use the lightweight procedural fighters for preview,
+  // and the rigged models load later, during a match (after gameplayStart).
+  for(const [slot,profile] of Object.entries(chosen)){
+    if(previews[slot]?.userData.profile===profile)continue;
+    // Avoid showing the previous choice under a new name during loading.
     if(previews[slot])previews[slot].visible=false;
-    const actor=await loadRiggedFighter(profile,slot==='player'?'left':'right');
-    if(version!==previewVersion){disposeFighter(actor);return;}
+    const actor=buildFighter(profile,slot==='player'?'left':'right');
+    if(version!==previewVersion){disposeFighter(actor);continue;}
     disposeFighter(previews[slot]);
     previews[slot]=actor;
     actor.userData.mixer.update(slot==='player'?.18:1.26);
     plantFeet(actor);
     positionPreviews();
-  }));
+  }
   if(version===previewVersion)document.body.classList.add('preview-ready');
 }
 
