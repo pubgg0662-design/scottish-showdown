@@ -63,4 +63,60 @@
   CG.loadingStop = safe('loadingStop');
   CG.gameplayStart = safe('gameplayStart');
   CG.gameplayStop = safe('gameplayStop');
+
+  // CrazyGames SDK v3 multiplayer ("Online with Friends") helpers.
+  CG.isInstantMultiplayer = function () {
+    try {
+      const s = sdk();
+      return Boolean(s && s.game && s.game.isInstantMultiplayer);
+    } catch (e) {
+      return false;
+    }
+  };
+
+  CG.getInviteRoomId = function () {
+    try {
+      const s = sdk();
+      const game = s && s.game;
+      if (game && typeof game.getInviteParam === 'function') {
+        return game.getInviteParam('roomId') || null;
+      }
+      return null;
+    } catch (e) {
+      return null;
+    }
+  };
+
+  CG.getInviteLink = function (roomId) {
+    try {
+      const s = sdk();
+      const game = s && s.game;
+      if (game && typeof game.inviteLink === 'function') {
+        return game.inviteLink({ roomId: roomId }) || null;
+      }
+      return null;
+    } catch (e) {
+      return null;
+    }
+  };
+
+  CG.showInviteButton = function (roomId) {
+    try {
+      const s = sdk();
+      const game = s && s.game;
+      if (game && typeof game.showInviteButton === 'function') {
+        game.showInviteButton({ roomId: roomId });
+      }
+    } catch (e) { /* ignore */ }
+  };
+
+  CG.hideInviteButton = function () {
+    try {
+      const s = sdk();
+      const game = s && s.game;
+      if (game && typeof game.hideInviteButton === 'function') {
+        game.hideInviteButton();
+      }
+    } catch (e) { /* ignore */ }
+  };
 })();

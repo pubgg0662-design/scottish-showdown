@@ -1182,6 +1182,7 @@ function roomBusy(busy){
 }
 
 function leaveRoom(reason=''){
+  try { window.CG?.hideInviteButton?.(); } catch(e) {}
   const old=room;
   room=null;
   clearTimeout(old?.timeout);
@@ -1301,6 +1302,8 @@ async function connectRoom(host){
       el.createRoomView.hidden=true;
       el.roomCodeView.hidden=false;
       el.waitingText.textContent='Waiting for your friend to join…';
+      // CrazyGames invite button for hosted rooms.
+      try { window.CG?.showInviteButton?.(code); } catch(e) {}
     }else await transport.joinGuest(code);
   }catch(err){fail(err)}
 }
@@ -1528,6 +1531,7 @@ async function preloadBapu(){
 }
 
 async function startMatch(){
+  try { if(room) window.CG?.hideInviteButton?.(); } catch(e) {}
   if (matchStarting || (room && room.phase!=='loading')) return;
   const session=room;
   matchStarting = true;
@@ -3102,15 +3106,17 @@ el.backLobbyButton.addEventListener('click',()=>leaveRoom());
 el.onlineLobby.addEventListener('cancel',e=>{e.preventDefault();leaveRoom()});
 el.copyCodeButton.addEventListener('click',async()=>{
   if(!room)return;
+  const text = (typeof window.CG?.getInviteLink === 'function' ? window.CG.getInviteLink(room.code) : null) || room.code;
   try{
-    await navigator.clipboard.writeText(room.code);
+    await navigator.clipboard.writeText(text);
     el.waitingText.textContent='Code copied! Waiting for your friend…';
   }catch{el.waitingText.textContent='Share the code above with your friend.'}
 });
 el.shareWhatsappButton.addEventListener('click',()=>{
   if(!room)return;
+  const inviteLink = (typeof window.CG?.getInviteLink === 'function') ? window.CG.getInviteLink(room.code) : null;
   const base=androidApp?document.querySelector('link[rel=canonical]').href:location.origin+location.pathname;
-  const url=base+'?room='+room.code;
+  const url=inviteLink || (base+'?room='+room.code);
   const text=encodeURIComponent('Join my Scottish Showdown room! Code: '+room.code+' '+url);
   if(androidApp)location.href='https://wa.me/?text='+text;
   else window.open('https://wa.me/?text='+text,'_blank','noopener');
@@ -3444,6 +3450,30 @@ syncTouchUI();
 
 // Build the single school playground once; it remains loaded for the whole session.
 updateStageBackdrop();renderRoster();renderOptions();showScreen('start');
+
+// CrazyGames multiplayer auto-join / instant multiplayer.
+// Off-platform these helpers return null/false, so normal flow is unchanged.
+(function setupCrazyGamesMultiplayer(){
+  const roomId = (typeof window.CG?.getInviteRoomId === 'function') ? window.CG.getInviteRoomId() : null;
+  const instant = (typeof window.CG?.isInstantMultiplayer === 'function') ? window.CG.isInstantMultiplayer() : false;
+  if(!roomId && !instant) return;
+  // Load PeerJS the same way the friend button does.
+  if(!window.Peer && !document.getElementById('peer-sdk')){
+    const sdk = document.createElement('script');
+    sdk.id = 'peer-sdk';
+    sdk.src = './node_modules/peerjs/dist/peerjs.min.js';
+    sdk.onerror = () => { sdk.remove(); const s2 = document.createElement('script'); s2.id='peer-sdk'; s2.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'; document.head.appendChild(s2); };
+    document.head.appendChild(sdk);
+  }
+  // Open the lobby dialog (also wires friend button handling).
+  try { el.friendButton.click(); } catch(e) {}
+  if(roomId){
+    el.roomInput.value = String(roomId).toUpperCase();
+    setTimeout(() => { try { connectRoom(false); } catch(e) {} }, 0);
+  } else if(instant){
+    setTimeout(() => { try { connectRoom(true); } catch(e) {} }, 0);
+  }
+})();
 
 // Read-only inspection hook used by the local acceptance test; it does not alter gameplay.
 window.__SCOTTISH_SHOWDOWN__ = {
